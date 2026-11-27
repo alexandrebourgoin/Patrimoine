@@ -2,6 +2,9 @@
 // La clé doit correspondre à APP_VERSION (mon-patrimoine.js). Sans entrée pour la version courante, aucun popup.
 
 const CHANGELOG = {
+  '1.11.125': [
+    { type:'fix', text:"Changer le type d'un compte : un type impossible pour ce compte est grisé avec sa raison (ex. un compte-titres avec des actions ne peut pas devenir un Livret A ; un seul Livret A par personne). Les autres types restent accessibles ; un compte vide peut prendre n'importe quel type. Les fenêtres de création et de modification d'un compte défilent au doigt." },
+  ],
   '1.11.124': [
     { type:'new', text:"Comptes liés à un service : un compte eToro peut être mis à jour automatiquement en lecture seule (solde, positions, copies de traders). Lien « Mettre à jour via un service » à la création du compte ; la clé reste sur l'appareil." },
     { type:'fix', text:"Un compte lié ne peut plus être modifié à la main (mouvements, ordres, import CSV, titres) : la prochaine synchro aurait effacé la saisie. « Supprimer tous les comptes » et la restauration d'une sauvegarde effacent aussi les clés devenues inutiles." },
