@@ -190,6 +190,7 @@ document.getElementById('pos-submit').addEventListener('click',()=>{
 // ═══════════════════════════════════════════════
 let _ehAccId=null,_ehHoldId=null,_ehManual=false;
 function openEditHolding(accId,holdId){
+  if(typeof linkedGuard==='function'&&linkedGuard(S.accounts.find(a=>a.id===accId))) return;   // compte lié : lecture seule
   _ehAccId=accId; _ehHoldId=holdId;
   const acc=S.accounts.find(a=>a.id===accId);
   const h=acc?.holdings.find(h=>h.id===holdId); if(!h) return;

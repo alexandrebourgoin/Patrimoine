@@ -124,7 +124,7 @@ describe('eToro : réseau, erreurs et clés', () => {
     const st = storage();
     L.linkedKeysSave('a', { apiKey: ' ABCDEFGHIJKL ', userKey: 'u123456789xyz' }, st);
     expect(L.linkedKeys('a', st)).toEqual({ apiKey: 'ABCDEFGHIJKL', userKey: 'u123456789xyz' });
-    expect(L.linkedMask('ABCDEFGHIJKL')).toBe('ABCD…IJKL');
+    expect(L.linkedMask('ABCDEFGHIJKL')).toBe('••••IJKL');   // 4 derniers caractères seulement
     L.linkedKeysDelete('a', st);
     expect(L.linkedKeys('a', st)).toBeNull();
   });

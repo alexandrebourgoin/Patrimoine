@@ -70,6 +70,18 @@ function parseBackup(text) {
   return b;
 }
 
+// Après une restauration : les clés des comptes liés (js/services/linked.js, hors sauvegarde) ne sont gardées que pour
+// les comptes restaurés (ids des trois emplacements : actif, démo, réel). Les autres seraient des clés orphelines.
+function _bkPruneLinkedKeys(storage) {
+  if (typeof linkedKeysPrune !== 'function') return;
+  const ids = [];
+  ['patrimoine-accounts', 'patrimoine-accounts-demo', 'patrimoine-accounts-real'].forEach(k => {
+    const o = _bkJson(storage.getItem(k));
+    (Array.isArray(o) ? o : (o && o.accounts) || []).forEach(a => { if (a && a.id) ids.push(a.id); });
+  });
+  try { linkedKeysPrune(ids, storage); } catch (e) {}
+}
+
 // Remplace les données de l'appareil par celles de la sauvegarde. Les clés exclues (caches…) et les réglages privés
 // de l'appareil sont conservés. Renvoie le nombre de clés restaurées.
 function restoreBackup(storage, backup) {
@@ -85,6 +97,7 @@ function restoreBackup(storage, backup) {
     }
     storage.setItem(k, raw);
   });
+  _bkPruneLinkedKeys(storage);
   return Object.keys(backup.data).length;
 }
 

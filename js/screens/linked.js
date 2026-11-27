@@ -172,6 +172,8 @@ async function linkedAccCreate(acc) {
   const btn = document.getElementById('acc-submit'); btn.disabled = true; btn.textContent = `Connexion à ${svc.label}…`;
   try {
     if (!(await svc.sync(acc, { keys: _accLink.keys, quiet: true }))) { toast(acc.sync.error); return true; }
+    // Fiche fermée (retour Android, fond) pendant la connexion : création annulée, rien n'est enregistré
+    if (!document.getElementById('acc-modal-sheet').classList.contains('show')) return true;
     linkedKeysSave(acc.id, _accLink.keys);
     S.accounts.push(acc); saveData();
     closeAccModal(); refreshMain();

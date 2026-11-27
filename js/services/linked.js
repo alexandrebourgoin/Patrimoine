@@ -34,8 +34,27 @@ function linkedKeysDelete(accId, storage = localStorage) {
   const all = linkedKeysAll(storage); delete all[accId];
   storage.setItem(LINKED_KEYS_STORE, JSON.stringify(all));   // hors sauvegarde : clés d'API (secrets), jamais exportées
 }
-// Clé affichée masquée : 4 premiers et 4 derniers caractères
-function linkedMask(k) { k = String(k || ''); return k.length > 10 ? k.slice(0, 4) + '…' + k.slice(-4) : (k ? '••••' : ''); }
+// Efface les clés de tous les comptes qui ne sont pas dans keepIds (réinitialisation, restauration d'une sauvegarde)
+function linkedKeysPrune(keepIds, storage = localStorage) {
+  const keep = new Set(keepIds || []), all = linkedKeysAll(storage);
+  let n = 0;
+  Object.keys(all).forEach(id => { if (!keep.has(id)) { delete all[id]; n++; } });
+  if (n) storage.setItem(LINKED_KEYS_STORE, JSON.stringify(all));   // hors sauvegarde : clés d'API (secrets), jamais exportées
+  return n;
+}
+// Clé affichée masquée : seulement les 4 derniers caractères (un secret ne s'affiche jamais en partie haute)
+function linkedMask(k) { k = String(k || ''); return k.length > 10 ? '••••' + k.slice(-4) : (k ? '••••' : ''); }
+
+// ── Lecture seule ──
+// Un compte lié est écrasé à chaque synchro (positions, mouvements, liquidités) : toute saisie serait perdue.
+// Les points d'entrée d'écriture (fiches, import CSV…) appellent linkedGuard(acc) et s'arrêtent s'il renvoie true.
+function accReadOnly(acc) { return !!(acc && acc.sync); }
+function linkedGuard(acc) {
+  if (!accReadOnly(acc)) return false;
+  const svc = linkedService(acc);
+  if (typeof toast === 'function') toast(`Compte géré par ${svc ? svc.label : 'un service'} (lecture seule)`);
+  return true;
+}
 
 // ── Réseau ──
 // Message clair pour chaque échec (affiché sur le compte et dans « À surveiller »)

@@ -2,6 +2,10 @@
 // La clé doit correspondre à APP_VERSION (mon-patrimoine.js). Sans entrée pour la version courante, aucun popup.
 
 const CHANGELOG = {
+  '1.11.124': [
+    { type:'new', text:"Comptes liés à un service : un compte eToro peut être mis à jour automatiquement en lecture seule (solde, positions, copies de traders). Lien « Mettre à jour via un service » à la création du compte ; la clé reste sur l'appareil." },
+    { type:'fix', text:"Un compte lié ne peut plus être modifié à la main (mouvements, ordres, import CSV, titres) : la prochaine synchro aurait effacé la saisie. « Supprimer tous les comptes » et la restauration d'une sauvegarde effacent aussi les clés devenues inutiles." },
+  ],
   '1.11.123': [
     { type:'fix', text:"Actualisation des cours : les symboles spéciaux (indices comme ^FCHI, devises comme EURUSD=X) sont maintenant correctement transmis au service de cours." },
   ],

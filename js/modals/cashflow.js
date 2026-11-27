@@ -60,6 +60,7 @@ function _cfSyncSavings(acc){
   cap.classList.toggle('hidden',!max&&!room);
 }
 function openCfModal(accId){
+  if(typeof linkedGuard==='function'&&linkedGuard(S.accounts.find(a=>a.id===accId))) return;   // compte lié : lecture seule
   _cfAccId=accId; _cfType='DEP';
   document.getElementById('cf-amount').value='';
   document.getElementById('cf-note').value='';
