@@ -2,6 +2,9 @@
 // La clé doit correspondre à APP_VERSION (mon-patrimoine.js). Sans entrée pour la version courante, aucun popup.
 
 const CHANGELOG = {
+  '1.11.123': [
+    { type:'fix', text:"Actualisation des cours : les symboles spéciaux (indices comme ^FCHI, devises comme EURUSD=X) sont maintenant correctement transmis au service de cours." },
+  ],
   '1.11.122': [
     { type:'fix', text:"Graphiques : si l'application se lance dans une fenêtre pas encore dimensionnée, la courbe ne devient plus invisible (largeur minimale garantie)." },
   ],
