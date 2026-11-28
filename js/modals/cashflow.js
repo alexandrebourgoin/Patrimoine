@@ -54,7 +54,10 @@ function _cfSyncSavings(acc){
     const left=savingsRoomAt(acc,day,(v,c)=>toRefCcy(v,c));
     cap.textContent=`Plafond ${masked(max)} · encore ${masked(left)} à verser au ${day.split('-').reverse().join('/')} (solde, intérêts compris).`;
   }
-  cap.classList.toggle('hidden',!max);
+  // PEA, PEA-PME : plafond d'apports (un retrait ne libère pas de place), js/features/tax-envelope.js
+  const room=!max&&envelopeDepositRoom(acc,S.accounts,(v,c)=>toRefCcy(v,c));
+  if(room) cap.textContent=`Plafond ${room.short} ${masked(room.ceiling)} d'apports · déjà versé ${masked(room.used)} · encore ${masked(room.left)}${room.shared?` (plafond commun PEA + PEA-PME ${masked(room.shared)})`:''}. Un retrait ne libère pas de place.`;
+  cap.classList.toggle('hidden',!max&&!room);
 }
 function openCfModal(accId){
   _cfAccId=accId; _cfType='DEP';
@@ -98,6 +101,8 @@ document.getElementById('cf-submit').addEventListener('click',()=>{
   const ccy=document.getElementById('cf-ccy').value||acc.currency||S.currency;
   // Livret : un versement ne peut pas dépasser le plafond (les intérêts, eux, peuvent le dépasser)
   if(_cfType==='DEP'){ const err=savingsDepositError(acc,toRefCcy(amount,ccy),(v,c)=>toRefCcy(v,c),date); if(err){toast(err);return;} }
+  // PEA, PEA-PME : le total des apports ne dépasse jamais le plafond, quels que soient les retraits
+  if(_cfType==='DEP'){ const err=envelopeDepositError(acc,toRefCcy(amount,ccy),S.accounts,(v,c)=>toRefCcy(v,c)); if(err){toast(err);return;} }
   acc.cashflows.push({id:'cf_'+Date.now().toString(36),date,type:_cfType,amount,ccy,note});
   acc.cashflows.sort((a,b)=>a.date.localeCompare(b.date));
   acc.value=accTotal(acc); // le solde intègre désormais les apports/retraits non investis

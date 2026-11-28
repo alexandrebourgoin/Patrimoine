@@ -85,6 +85,34 @@ function taxEnvelopeInfo(acc, ctx) {
   return { short: rule.short, note: rule.note || '', milestone, ceiling };
 }
 
+// Place restante sous un plafond d'APPORTS (PEA, PEA-PME) : seuls les apports comptent, un retrait ne libère pas de place.
+// Plafond commun PEA + PEA-PME : les apports des deux plans réduisent la place de chacun.
+// → { short, ceiling, used, left, shared } (shared = total commun s'il est le plus restrictif) | null si le compte n'a pas ce plafond
+function envelopeDepositRoom(acc, accounts, conv = v => v) {
+  const rule = acc && TAX_ENVELOPES[acc.type];
+  if (!rule || rule.basis !== 'deposits' || !rule.ceiling) return null;
+  const usedOf = a => { const r = TAX_ENVELOPES[a.type]; return r && r.basis === 'deposits' ? (_teUsed(a, r, conv) || 0) : 0; };
+  const used = usedOf(acc);
+  let left = rule.ceiling - used, shared = null;
+  Object.entries(TAX_ENVELOPES).forEach(([type, r]) => {
+    if (!r.shared) return;
+    const group = [type, ...r.shared.with];
+    if (!group.includes(acc.type)) return;
+    const all = used + (accounts || []).filter(a => a && a.id !== acc.id && group.includes(a.type)).reduce((s, a) => s + usedOf(a), 0);
+    if (r.shared.total - all < left) { left = r.shared.total - all; shared = r.shared.total; }
+  });
+  return { short: rule.short, ceiling: rule.ceiling, used, left: Math.max(0, left), shared };
+}
+const _teFmt = v => (Math.round(Math.max(0, v) * 100) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' €';
+// Message si un apport de `amount` (devise appli) dépasse le plafond d'apports ; '' sinon
+function envelopeDepositError(acc, amount, accounts, conv = v => v) {
+  if (!(amount > 0)) return '';
+  const r = envelopeDepositRoom(acc, accounts, conv);
+  if (!r || amount <= r.left + 0.005) return '';
+  const cap = r.shared ? `plafond commun PEA + PEA-PME (${_teFmt(r.shared)})` : `plafond ${r.short} (${_teFmt(r.ceiling)} d'apports)`;
+  return `Apport refusé : ${cap}. Seuls les apports comptent, un retrait ne libère pas de place. Il reste ${_teFmt(r.left)} à verser.`;
+}
+
 // Jalon fiscal proche (≤ days jours) : pour le bloc « À surveiller » de l'accueil → [{ acc, info }]
 function taxMilestonesSoon(accounts, ctx, days = 90) {
   return (accounts || []).map(acc => ({ acc, info: taxEnvelopeInfo(acc, { ...ctx, accounts }) }))

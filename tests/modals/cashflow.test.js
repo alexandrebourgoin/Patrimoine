@@ -3,8 +3,8 @@ import '../../utils.js';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 
 // Règles des livrets (vrais modules) : plafond de versements, intérêts
-const taxEnv = loadClassic('js/features/tax-envelope.js', { exports: ['TAX_ENVELOPES'] });
 const accPerf = loadClassic('js/features/account-perf.js', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
+const taxEnv = loadClassic('js/features/tax-envelope.js', { globals: { ...accPerf }, exports: ['TAX_ENVELOPES', 'envelopeDepositRoom', 'envelopeDepositError'] });
 const SAV = loadClassic('js/features/savings.js', { globals: { ...taxEnv, ...accPerf }, exports: ['isSavingsAccount', 'savingsCeiling', 'savingsSummary', 'savingsDepositError', 'savingsRoomAt'] });
 
 function makeDom() {
@@ -25,7 +25,7 @@ describe('Apports / retraits : devise par mouvement', () => {
       globals: {
         S, document: dom.document, PU: globalThis.PU, FX_RATES: { EUR: 1, USD: 1.08, GBP: 1.16 }, _dayKey: () => '2026-11-24', esc: s => String(s), fmtDate: d => d,
         maskedNative: (v, c) => `${v} ${c}`, toast: m => toasts.push(m), accTotal: () => 42, renderScreen() {}, refreshMain() {}, registerModal() {},
-        ...SAV, toRefCcy: v => v, masked: v => String(v),
+        ...SAV, ...taxEnv, toRefCcy: v => v, masked: v => String(v),
       },
       exports: ['openCfModal', 'renderCfList'],
     });
