@@ -89,8 +89,11 @@ function readAccType(selId, fallback){ return document.getElementById(selId)?.va
 // ADD ACCOUNT MODAL
 // ═══════════════════════════════════════════════
 let _accObserver=false;
-function openAccModal(){
+// Appel depuis une autre fenêtre (import CSV) : onDone(compte créé | null) à la fermeture, pour la rouvrir (une seule fenêtre à la fois)
+let _accReturn=null, _accCountAtOpen=0;
+function openAccModal(onDone){
   _accObserver=false;
+  _accReturn=typeof onDone==='function'?onDone:null; _accCountAtOpen=S.accounts.length;
   document.getElementById('acc-name').value='';
   document.getElementById('acc-bank').value='';
   document.getElementById('acc-start').value='';
@@ -109,6 +112,8 @@ function openAccModal(){
 function closeAccModal(){
   document.getElementById('acc-modal-bg').classList.remove('show');
   document.getElementById('acc-modal-sheet').classList.remove('show');
+  const ret=_accReturn; _accReturn=null;
+  if(ret) ret(S.accounts.length>_accCountAtOpen?S.accounts[S.accounts.length-1]:null);   // compte ajouté pendant l'ouverture, sinon null
 }
 document.getElementById('acc-modal-bg').addEventListener('click',closeAccModal);
 document.getElementById('acc-modal-close').addEventListener('click',closeAccModal);

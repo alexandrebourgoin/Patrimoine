@@ -147,6 +147,29 @@ describe('modale de compte : devise et type', () => {
   });
 
   describe('création d\'un compte : enregistrement', () => {
+    it('ouverte depuis une autre fenêtre (import CSV) : rend le compte créé à la fermeture', () => {
+      setup(); let got = 'rien';
+      api.openAccModal(acc => { got = acc; });
+      chooseType('acc-type', PEA);
+      dom.els['acc-name'].value = 'PEA importé';
+      dom.handlers['acc-submit'].click();
+      expect(got).toBe(S.accounts[0]);
+      expect(got.name).toBe('PEA importé');
+    });
+    it('ouverte depuis une autre fenêtre puis annulée : rend null, une seule fois', () => {
+      setup(); const got = [];
+      api.openAccModal(acc => got.push(acc));
+      dom.handlers['acc-modal-close'].click();
+      dom.handlers['acc-modal-bg'].click();
+      expect(got).toEqual([null]);
+    });
+    it('création refusée (second PEA) : la fenêtre reste ouverte, rien n est rendu', () => {
+      setup([{ id: 'p', name: 'PEA', type: PEA, holdings: [], cashflows: [] }]); const got = [];
+      api.openAccModal(acc => got.push(acc));
+      chooseType('acc-type', PEA);
+      dom.handlers['acc-submit'].click();
+      expect(got).toEqual([]);
+    });
     it('enregistre le type, la devise imposée et la date d\'ouverture', () => {
       setup(); api.openAccModal();
       chooseType('acc-type', PEA);

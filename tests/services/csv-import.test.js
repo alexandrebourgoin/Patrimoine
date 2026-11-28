@@ -5,11 +5,9 @@ import { loadClassic } from '../helpers/load-classic.js';
 // Tables de référence réelles (ISIN → ticker, base de titres) injectées comme dans le navigateur.
 const { ISIN_MAP, SECURITIES_DB } = loadClassic('js/data/securities.js', { exports: ['ISIN_MAP', 'SECURITIES_DB'] });
 const toast = vi.fn();
-// Règles des comptes : la fenêtre d'aperçu propose la création d'un compte (types, nom proposé)
-const accRules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'ACCOUNT_TYPE_GROUPS', 'ACCOUNT_TYPE_INFO', 'accTypeLimitError', 'accDefaultName', 'ACC_TYPE_CCY'] });
 const { parseCsvText, parseCSV, _csvParseLine, _csvCleanNum, _csvParseDate } = loadClassic('js/services/csv-import.js', {
   globals: {
-    S: { accounts: [] }, ISIN_MAP, SECURITIES_DB, toast, esc: s => String(s), ...accRules,
+    S: { accounts: [] }, ISIN_MAP, SECURITIES_DB, toast, esc: s => String(s),
     registerModal() {}, recalcHolding() {}, refreshMain() {}, haptic() {},
   },
   exports: ['parseCsvText', 'parseCSV', '_csvParseLine', '_csvCleanNum', '_csvParseDate'],

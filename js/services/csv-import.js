@@ -160,11 +160,6 @@ function openImportPreview(rows, format, unknownTickers) {
   const sells = valid.filter(r => r.type === 'SELL').length;
   const divs  = valid.filter(r => r.type === 'DIV').length;
 
-  const accountOptions = S.accounts.map(a =>
-    `<option value="${a.id}">${esc(a.name)}</option>`
-  ).join('');
-  // Compte existant présélectionné s'il y en a un ; sinon création d'un nouveau compte
-  const defaultAcc = S.accounts.find(a => a.id === S.accountId) || S.accounts[0];
 
   const preview = valid.slice(0, 8).map(r => {
     const isDiv = r.type==='DIV', isBuy = r.type==='BUY';
@@ -201,59 +196,41 @@ function openImportPreview(rows, format, unknownTickers) {
     </div>
     <div class="form-field" style="margin-bottom:${skipped?'6px':'14px'}">
       <div class="form-label">Compte de destination</div>
-      <select class="form-input" id="csv-acc-select" style="cursor:pointer">
-        ${accountOptions ? `<optgroup label="Compte existant">${accountOptions}</optgroup>` : ''}
-        <option value="__new__">➕ Créer un nouveau compte</option>
-      </select>
+      <select class="form-input" id="csv-acc-select" style="cursor:pointer">${csvAccountOptionsHTML(S.accounts)}</select>
     </div>
-    <div id="csv-new-acc" class="csv-new-acc hidden">${csvNewAccountHTML(S.accounts)}</div>
     ${skipped ? `<div style="font-size:11px;color:var(--text3);margin-bottom:14px">${skipped} ligne${skipped>1?'s':''} ignorée${skipped>1?'s':''} (données incomplètes)</div>` : ''}
   `;
 
   const sel = document.getElementById('csv-acc-select');
-  sel.value = defaultAcc ? defaultAcc.id : '__new__';
-  const syncNew = () => document.getElementById('csv-new-acc').classList.toggle('hidden', sel.value !== '__new__');
-  sel.addEventListener('change', syncNew);
-  syncNew();
-  const typeSel = document.getElementById('csv-new-type'), bankInp = document.getElementById('csv-new-bank');
-  const syncName = () => { document.getElementById('csv-new-name').placeholder = accDefaultName(typeSel.value, bankInp.value, S.accounts); };
-  typeSel.addEventListener('change', syncName);
-  bankInp.addEventListener('input', syncName);
+  _csvAccPrev = (S.accounts.find(a => a.id === S.accountId) || S.accounts[0] || {}).id || '__new__';
+  sel.value = _csvAccPrev;
+  sel.addEventListener('change', () => { if (sel.value === '__new__') csvCreateAccount(); else _csvAccPrev = sel.value; });
 
   document.getElementById('csv-modal-bg').classList.add('show');
   document.getElementById('csv-modal-sheet').classList.add('show');
 }
 
-// ── Nouveau compte créé pendant l'import ──
-// Types proposés : ceux qui détiennent des titres (bourse, crypto, assurance-vie, retraite) ; un type déjà au maximum
-// (un seul PEA, PEA-PME…) est grisé avec sa raison, comme à la création d'un compte.
-const CSV_NEW_ACC_GROUPS = ['bourse', 'retraite'];
-function csvNewAccountTypes(accounts) {
-  return ACCOUNT_TYPE_GROUPS.filter(g => CSV_NEW_ACC_GROUPS.includes(g.tone))
-    .map(g => ({ label: g.label, types: g.types.map(t => ({ type: t, error: accTypeLimitError(accounts, t, null, false) })) }));
+// ── Compte de destination : un compte existant, ou un nouveau compte créé avec la fenêtre de création habituelle ──
+// (même choix du type, mêmes règles : un seul PEA, devise, date d'ouverture, compte joint…). Une seule fenêtre à la fois :
+// l'import se masque pendant la création, puis revient avec le nouveau compte sélectionné (ou l'ancien choix si on annule).
+let _csvAccPrev = '__new__';
+function csvAccountOptionsHTML(accounts) {
+  const opts = (accounts || []).map(a => `<option value="${esc(String(a.id))}">${esc(a.name)}</option>`).join('');
+  return `${opts ? `<optgroup label="Compte existant">${opts}</optgroup>` : ''}<option value="__new__">➕ Créer un nouveau compte</option>`;
 }
-function csvNewAccountHTML(accounts) {
-  const groups = csvNewAccountTypes(accounts);
-  const first = groups.flatMap(g => g.types).find(t => !t.error);
-  const opts = groups.map(g => `<optgroup label="${esc(g.label)}">${g.types.map(t =>
-    `<option value="${esc(t.type)}"${t.error ? ' disabled' : ''}${first && t.type === first.type ? ' selected' : ''}>${esc((ACCOUNT_TYPE_INFO[t.type] || {}).short || t.type)}${t.error ? ' (déjà ouvert)' : ''}</option>`).join('')}</optgroup>`).join('');
-  return `<div class="form-field"><div class="form-label">Type du nouveau compte</div>
-      <select class="form-input" id="csv-new-type" style="cursor:pointer">${opts}</select></div>
-    <div class="form-field"><div class="form-label">Établissement <span style="font-weight:500;color:var(--text3)">(facultatif)</span></div>
-      <input class="form-input" type="text" id="csv-new-bank" placeholder="Boursorama, Degiro…" autocomplete="off"></div>
-    <div class="form-field"><div class="form-label">Nom du compte <span style="font-weight:500;color:var(--text3)">(facultatif)</span></div>
-      <input class="form-input" type="text" id="csv-new-name" placeholder="${esc(first ? accDefaultName(first.type, '', accounts) : 'Compte')}" autocomplete="off"></div>`;
+function _csvShow(on) {
+  document.getElementById('csv-modal-bg').classList.toggle('show', on);
+  document.getElementById('csv-modal-sheet').classList.toggle('show', on);
 }
-// Compte à créer d'après le formulaire (rien n'est ajouté à S.accounts ici) → { acc } ou { error }
-function csvNewAccount(form, accounts, now = Date.now()) {
-  const type = form.type;
-  if (!type || !ACCOUNT_TYPES.includes(type)) return { error: 'Choisis le type du nouveau compte' };
-  const limit = accTypeLimitError(accounts, type, null, false);
-  if (limit) return { error: limit };
-  const bank = String(form.bank || '').trim();
-  const name = String(form.name || '').trim() || accDefaultName(type, bank, accounts);
-  const currency = (ACC_TYPE_CCY[type] || ['EUR'])[0];
-  return { acc: { id: 'csv_' + now.toString(36), name, type, bank, currency, value: 0, change1d: 0, holdings: [], cashflows: [] } };
+function csvCreateAccount() {
+  _csvShow(false);
+  openAccModal(acc => {
+    const sel = document.getElementById('csv-acc-select');
+    sel.innerHTML = csvAccountOptionsHTML(S.accounts);
+    if (acc) _csvAccPrev = acc.id;
+    sel.value = S.accounts.some(a => a.id === _csvAccPrev) ? _csvAccPrev : '__new__';
+    _csvShow(true);
+  });
 }
 
 function closeCsvModal() {
@@ -264,17 +241,11 @@ function closeCsvModal() {
 // ── Confirmation d import + écouteurs de la modale CSV (déplacés depuis mon-patrimoine.js) ──
 // Les règles du compte de destination (types d'actifs autorisés, PEA européen… : js/features/account-rules.js) s'appliquent aussi
 // à l'import : un NOUVEAU titre interdit est refusé (tous ses mouvements), l'utilisateur est prévenu et confirme l'import du reste.
-// Rien n'est créé tant que l'import n'est pas confirmé (pas de compte « Compte importé » vide si tout est refusé).
+// Le compte de destination existe déjà : un nouveau compte se crée d'abord avec la fenêtre de création (csvCreateAccount).
 function confirmImport() {
   const accIdVal = document.getElementById('csv-acc-select')?.value;
-  const isNew = accIdVal === '__new__';
-  let targetAcc;
-  if (isNew) {
-    const v = id => document.getElementById(id)?.value || '';
-    const made = csvNewAccount({ type: v('csv-new-type'), bank: v('csv-new-bank'), name: v('csv-new-name') }, S.accounts);
-    if (made.error) { toast(made.error); return; }
-    targetAcc = made.acc;
-  } else targetAcc = S.accounts.find(a => a.id === accIdVal);
+  if (accIdVal === '__new__') { csvCreateAccount(); return; }   // pas encore de compte choisi : on le crée d'abord
+  const targetAcc = S.accounts.find(a => a.id === accIdVal);
   if (!targetAcc) { toast('Compte introuvable'); return; }
 
   const usable = _csvPendingRows.filter(r => !r._skip && r.ticker && r.qty && r.price);
@@ -285,7 +256,6 @@ function confirmImport() {
   if (!rows.length) { toast(rejected.length ? 'Import refusé : ' + summary : 'Aucun mouvement à importer'); return; }
 
   const run = () => {
-    if (isNew) S.accounts.push(targetAcc);
     let added = 0;
     rows.forEach(r => {
       let h = targetAcc.holdings.find(h => h.ticker === r.ticker);
@@ -317,7 +287,7 @@ function confirmImport() {
     saveData();
     refreshMain();
     closeCsvModal();
-    toast(`${added} mouvement${added>1?'s':''} importé${added>1?'s':''}${isNew ? ` dans le nouveau compte « ${targetAcc.name} »` : ''} ✓`);
+    toast(`${added} mouvement${added>1?'s':''} importé${added>1?'s':''} ✓`);
   };
   if (rejected.length) openConfirm(`${rejected.length} titre${rejected.length>1?'s':''} refusé${rejected.length>1?'s':''} par les règles du compte : ${summary}. Importer le reste ?`, run);
   else run();
