@@ -7,7 +7,7 @@ function accListSub(a) {
   const known = typeof ACCOUNT_TYPE_INFO !== 'undefined' && ACCOUNT_TYPE_INFO[a.type];
   const savings = typeof isSavingsAccount === 'function' && isSavingsAccount(a) && !(a.holdings || []).length;
   const what = savings ? (a.rate != null ? `${String(a.rate).replace('.', ',')} %` : 'Livret')
-    : `${a.holdings.length} valeur${a.holdings.length > 1 ? 's' : ''}`;
+    : (n => `${n} valeur${n > 1 ? 's' : ''}`)((typeof openHoldings === 'function' ? openHoldings(a.holdings) : a.holdings).length);   // positions soldées non comptées
   return [known ? '' : (a.type || ''), what, a.bank || ''].filter(Boolean).join(' · ');
 }
 

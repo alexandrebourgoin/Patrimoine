@@ -168,7 +168,9 @@ document.getElementById('pos-submit').addEventListener('click',()=>{
   // Un titre résolu en ligne peut imposer son type : la règle du compte est revérifiée à l'enregistrement
   const typeErr=assetTypeError(acc,type,country);
   if(typeErr){toast(typeErr);return;}
-  if(acc.holdings.find(h=>h.ticker===ticker)){toast('Ce ticker existe déjà dans ce compte');return;}
+  const same=acc.holdings.find(h=>h.ticker===ticker);
+  if(same && !holdingClosed(same)){toast('Ce ticker existe déjà dans ce compte');return;}
+  if(same){ reopenHolding(acc,same,{date:dateVal,qty,price:pru}); return; }   // titre soldé : on reprend sa position et ses mouvements
   const hid=ticker+'_'+Date.now().toString(36);
   const newH={id:hid,ticker,name,quantity:qty,avgBuyPrice:pru,currentPrice:pru,
     type,country,sector,currency,
@@ -183,6 +185,16 @@ document.getElementById('pos-submit').addEventListener('click',()=>{
   toast(`${ticker} ajouté ✓`);
 });
 
+// Rachat d'un titre soldé du compte : nouvel achat ajouté à ses mouvements (PRU, plus-value réalisée et historique conservés)
+function reopenHolding(acc,h,tx){
+  h.transactions=[...(h.transactions||[]),{date:tx.date,type:'BUY',qty:tx.qty,price:tx.price}];
+  recalcHolding(h);
+  acc.value=accTotal(acc);
+  closePosModal();
+  if(S.screen==='account'&&S.accountId===acc.id) renderHoldsHTML(acc);
+  refreshMain();
+  toast(`${h.ticker} : position reprise, historique conservé ✓`);
+}
 
 // ═══════════════════════════════════════════════
 // EDIT HOLDING
