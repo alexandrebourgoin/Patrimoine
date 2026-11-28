@@ -163,6 +163,8 @@ function openImportPreview(rows, format, unknownTickers) {
   const accountOptions = S.accounts.map(a =>
     `<option value="${a.id}">${esc(a.name)}</option>`
   ).join('');
+  // Compte existant présélectionné s'il y en a un ; sinon création d'un nouveau compte
+  const defaultAcc = S.accounts.find(a => a.id === S.accountId) || S.accounts[0];
 
   const preview = valid.slice(0, 8).map(r => {
     const isDiv = r.type==='DIV', isBuy = r.type==='BUY';
@@ -200,15 +202,58 @@ function openImportPreview(rows, format, unknownTickers) {
     <div class="form-field" style="margin-bottom:${skipped?'6px':'14px'}">
       <div class="form-label">Compte de destination</div>
       <select class="form-input" id="csv-acc-select" style="cursor:pointer">
-        <option value="__new__">➕ Nouveau compte importé</option>
-        ${accountOptions}
+        ${accountOptions ? `<optgroup label="Compte existant">${accountOptions}</optgroup>` : ''}
+        <option value="__new__">➕ Créer un nouveau compte</option>
       </select>
     </div>
+    <div id="csv-new-acc" class="csv-new-acc hidden">${csvNewAccountHTML(S.accounts)}</div>
     ${skipped ? `<div style="font-size:11px;color:var(--text3);margin-bottom:14px">${skipped} ligne${skipped>1?'s':''} ignorée${skipped>1?'s':''} (données incomplètes)</div>` : ''}
   `;
 
+  const sel = document.getElementById('csv-acc-select');
+  sel.value = defaultAcc ? defaultAcc.id : '__new__';
+  const syncNew = () => document.getElementById('csv-new-acc').classList.toggle('hidden', sel.value !== '__new__');
+  sel.addEventListener('change', syncNew);
+  syncNew();
+  const typeSel = document.getElementById('csv-new-type'), bankInp = document.getElementById('csv-new-bank');
+  const syncName = () => { document.getElementById('csv-new-name').placeholder = accDefaultName(typeSel.value, bankInp.value, S.accounts); };
+  typeSel.addEventListener('change', syncName);
+  bankInp.addEventListener('input', syncName);
+
   document.getElementById('csv-modal-bg').classList.add('show');
   document.getElementById('csv-modal-sheet').classList.add('show');
+}
+
+// ── Nouveau compte créé pendant l'import ──
+// Types proposés : ceux qui détiennent des titres (bourse, crypto, assurance-vie, retraite) ; un type déjà au maximum
+// (un seul PEA, PEA-PME…) est grisé avec sa raison, comme à la création d'un compte.
+const CSV_NEW_ACC_GROUPS = ['bourse', 'retraite'];
+function csvNewAccountTypes(accounts) {
+  return ACCOUNT_TYPE_GROUPS.filter(g => CSV_NEW_ACC_GROUPS.includes(g.tone))
+    .map(g => ({ label: g.label, types: g.types.map(t => ({ type: t, error: accTypeLimitError(accounts, t, null, false) })) }));
+}
+function csvNewAccountHTML(accounts) {
+  const groups = csvNewAccountTypes(accounts);
+  const first = groups.flatMap(g => g.types).find(t => !t.error);
+  const opts = groups.map(g => `<optgroup label="${esc(g.label)}">${g.types.map(t =>
+    `<option value="${esc(t.type)}"${t.error ? ' disabled' : ''}${first && t.type === first.type ? ' selected' : ''}>${esc((ACCOUNT_TYPE_INFO[t.type] || {}).short || t.type)}${t.error ? ' (déjà ouvert)' : ''}</option>`).join('')}</optgroup>`).join('');
+  return `<div class="form-field"><div class="form-label">Type du nouveau compte</div>
+      <select class="form-input" id="csv-new-type" style="cursor:pointer">${opts}</select></div>
+    <div class="form-field"><div class="form-label">Établissement <span style="font-weight:500;color:var(--text3)">(facultatif)</span></div>
+      <input class="form-input" type="text" id="csv-new-bank" placeholder="Boursorama, Degiro…" autocomplete="off"></div>
+    <div class="form-field"><div class="form-label">Nom du compte <span style="font-weight:500;color:var(--text3)">(facultatif)</span></div>
+      <input class="form-input" type="text" id="csv-new-name" placeholder="${esc(first ? accDefaultName(first.type, '', accounts) : 'Compte')}" autocomplete="off"></div>`;
+}
+// Compte à créer d'après le formulaire (rien n'est ajouté à S.accounts ici) → { acc } ou { error }
+function csvNewAccount(form, accounts, now = Date.now()) {
+  const type = form.type;
+  if (!type || !ACCOUNT_TYPES.includes(type)) return { error: 'Choisis le type du nouveau compte' };
+  const limit = accTypeLimitError(accounts, type, null, false);
+  if (limit) return { error: limit };
+  const bank = String(form.bank || '').trim();
+  const name = String(form.name || '').trim() || accDefaultName(type, bank, accounts);
+  const currency = (ACC_TYPE_CCY[type] || ['EUR'])[0];
+  return { acc: { id: 'csv_' + now.toString(36), name, type, bank, currency, value: 0, change1d: 0, holdings: [], cashflows: [] } };
 }
 
 function closeCsvModal() {
@@ -223,9 +268,13 @@ function closeCsvModal() {
 function confirmImport() {
   const accIdVal = document.getElementById('csv-acc-select')?.value;
   const isNew = accIdVal === '__new__';
-  const targetAcc = isNew
-    ? { id: 'csv_' + Date.now(), name: 'Compte importé', type: ACCOUNT_TYPES[0], value: 0, change1d: 0, holdings: [], cashflows: [] }
-    : S.accounts.find(a => a.id === accIdVal);
+  let targetAcc;
+  if (isNew) {
+    const v = id => document.getElementById(id)?.value || '';
+    const made = csvNewAccount({ type: v('csv-new-type'), bank: v('csv-new-bank'), name: v('csv-new-name') }, S.accounts);
+    if (made.error) { toast(made.error); return; }
+    targetAcc = made.acc;
+  } else targetAcc = S.accounts.find(a => a.id === accIdVal);
   if (!targetAcc) { toast('Compte introuvable'); return; }
 
   const usable = _csvPendingRows.filter(r => !r._skip && r.ticker && r.qty && r.price);
@@ -268,7 +317,7 @@ function confirmImport() {
     saveData();
     refreshMain();
     closeCsvModal();
-    toast(`${added} mouvement${added>1?'s':''} importé${added>1?'s':''} ✓`);
+    toast(`${added} mouvement${added>1?'s':''} importé${added>1?'s':''}${isNew ? ` dans le nouveau compte « ${targetAcc.name} »` : ''} ✓`);
   };
   if (rejected.length) openConfirm(`${rejected.length} titre${rejected.length>1?'s':''} refusé${rejected.length>1?'s':''} par les règles du compte : ${summary}. Importer le reste ?`, run);
   else run();

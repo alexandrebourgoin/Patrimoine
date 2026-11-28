@@ -3,7 +3,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 
 // Import CSV : les règles du compte de destination s'appliquent (js/features/account-rules.js).
 const { SECURITIES_DB } = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB'] });
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'allowedAssetTypes', 'csvRejectedTickers'] });
+const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'ACCOUNT_TYPE_GROUPS', 'ACCOUNT_TYPE_INFO', 'accTypeLimitError', 'accDefaultName', 'ACC_TYPE_CCY', 'assetTypeError', 'allowedAssetTypes', 'csvRejectedTickers'] });
 const PEA = "Plan d'Épargne en Actions (PEA)";
 const row = (ticker, over = {}) => ({ ticker, name: ticker, date: '2024-01-10', type: 'BUY', qty: 1, price: 10, ...over });
 
@@ -38,7 +38,10 @@ describe('confirmImport', () => {
   const acc = (over = {}) => ({ id: 'a1', name: 'PEA', type: PEA, holdings: [], cashflows: [], value: 0, ...over });
   beforeEach(() => {
     S = { accounts: [] }; toasts = []; calls = { confirm: null, saved: 0, main: 0 }; selected = '__new__';
-    dom = { getElementById: id => (id === 'csv-acc-select' ? { value: selected } : { classList: { add() {}, remove() {} }, addEventListener() {} }) };
+    // Nouveau compte : compte-titres par défaut (champs de création de la fenêtre d'import)
+    const fields = { 'csv-new-type': 'Compte-Titres Ordinaire', 'csv-new-bank': '', 'csv-new-name': '' };
+    const el = id => ({ value: id === 'csv-acc-select' ? selected : fields[id] ?? '', classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {} });
+    dom = { getElementById: el };
     api = loadClassic('js/services/csv-import.js', {
       globals: {
         ...rules, S, SECURITIES_DB, ISIN_MAP: {}, document: { ...dom, querySelectorAll: () => [] }, toast: m => toasts.push(m), esc: s => String(s), registerModal() {},
