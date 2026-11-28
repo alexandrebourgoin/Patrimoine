@@ -120,7 +120,7 @@ function symbolEntry(c) {
 
 // Source du cours d'une position, pour la fiche du titre : { state, text, action }
 //   stale  : pas de cours à jour → « Trouver le cours » ; manual : cours saisi à la main → « Trouver une cotation » ;
-//   live   : cotation suivie (choix de l'utilisateur, sinon table de l'app) → « Changer de cotation » (autre place, autre titre du même ISIN)
+//   live   : cotation suivie (choix de l'utilisateur, sinon table de l'app) → « Changer de titre » (mauvais titre : tout est remplacé)
 // deps injectables pour les tests : { stale(h), yahoo(ticker, override), cg(ticker), user(ticker) }
 function symbolSourceInfo(h, deps = {}) {
   const stale = deps.stale || (x => typeof priceStale === 'function' && priceStale(x));
@@ -132,7 +132,38 @@ function symbolSourceInfo(h, deps = {}) {
   if (stale(h)) return { state: 'stale', text: 'Cours non synchronisé', action: 'Trouver le cours' };
   const u = user(h.ticker);
   const src = u ? (u.label || u.yahoo || u.cg) : h.type === 'Crypto' ? (cg(h.ticker) ? `${cg(h.ticker)} (CoinGecko)` : h.ticker) : yahoo(h.ticker, h.yahooSymbol);
-  return { state: 'live', text: `Cotation : ${src}`, action: 'Changer de cotation' };
+  return { state: 'live', text: `Cotation : ${src}`, action: 'Changer de titre' };
+}
+
+// ── Changer de titre (fiche d'une position synchronisée sur le mauvais titre) ──
+// Contrairement à « Trouver le cours » (cotation d'un ticker, pour toute l'app), on remplace le TITRE de cette position :
+// ticker, nom, type, pays, secteur, cotation. Les mouvements (quantités, prix) et l'identifiant de la position restent.
+// Pays : base des titres, sinon place de cotation Yahoo, sinon celui de la position (signalé à vérifier).
+const YAHOO_SUFFIX_COUNTRY = { PA: 'France', DE: 'Allemagne', F: 'Allemagne', AS: 'Pays-Bas', BR: 'Belgique', MI: 'Italie', MC: 'Espagne',
+  LS: 'Portugal', IR: 'Irlande', VI: 'Autriche', HE: 'Finlande', ST: 'Suède', CO: 'Danemark', OL: 'Norvège', L: 'Royaume-Uni', SW: 'Suisse',
+  TO: 'Canada', HK: 'Hong Kong', T: 'Japon' };
+function symbolCountryOf(c) {
+  if (!c || c.kind !== 'yahoo') return '';
+  const suf = String(c.id).includes('.') ? String(c.id).split('.').pop().toUpperCase() : '';
+  if (suf) return YAHOO_SUFFIX_COUNTRY[suf] || '';
+  return c.currency === 'USD' ? 'USA' : '';
+}
+// h : la position ; c : le titre choisi ; ctx : { securities, others (autres positions du compte), ruleError(type, country) }
+// → { error } | { fields, currencyChange, countryGuessed }
+function symbolRetitle(h, c, ctx = {}) {
+  if (!h || !c || !c.ticker) return { error: 'Titre introuvable' };
+  const ticker = String(c.ticker).toUpperCase();
+  if ((ctx.others || []).some(o => o.id !== h.id && o.ticker === ticker)) return { error: `${ticker} est déjà une autre position de ce compte` };
+  const sec = (ctx.securities || {})[ticker] || null;
+  const fromPlace = symbolCountryOf(c);
+  const country = (sec && sec.country) || fromPlace || h.country || 'Inconnu';
+  const type = c.type || (sec && sec.type) || h.type;
+  const err = ctx.ruleError ? ctx.ruleError(type, country) : '';
+  if (err) return { error: err };
+  const name = String(c.name || ticker).replace(/ \([A-Z0-9]+\)$/, '');
+  const fields = { ticker, name, type, country, sector: (sec && sec.sector) || (type === 'Crypto' ? 'Crypto' : h.sector || 'Autre') };
+  const currencyChange = !!(c.currency && c.currency !== (h.currency || 'EUR')) ? c.currency : null;
+  return { fields, currencyChange, countryGuessed: !(sec && sec.country) && !fromPlace };
 }
 
 // ── Cours saisis à la main : rappel de mise à jour ──

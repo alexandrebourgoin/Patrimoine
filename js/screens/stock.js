@@ -169,7 +169,7 @@ SCREEN_BIND.stock = function (el, id) {
     // Trouver ou changer la cotation directement depuis la position (même fenêtre que « Non synchro », js/screens/stale.js)
     el.querySelector('#js-sym-find')?.addEventListener('click',()=>{
       const a=S.accounts.find(x=>x.id===S.accountId), hh=a?.holdings.find(x=>x.id===S.holdingId);
-      if(a&&hh) openSymbolSheet(a,hh);
+      if(a&&hh) openSymbolSheet(a,hh,symbolSourceInfo(hh)?.state==='live'?'retitle':'');   // synchronisé : changer de titre
     });
     el.querySelector('#js-edit-holding')?.addEventListener('click',()=>{
       const a=S.accounts.find(a=>a.id===S.accountId);

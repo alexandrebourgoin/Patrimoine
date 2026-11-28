@@ -94,18 +94,22 @@ function _symShow(on) {
   document.getElementById('sym-bg').classList.toggle('show', on);
   document.getElementById('sym-sheet').classList.toggle('show', on);
 }
-function openSymbolSheet(acc, h) {
-  _sym = { accId: acc.id, holdingId: h.id, ticker: h.ticker, crypto: h.type === 'Crypto', currency: h.currency || 'EUR', results: [] };
+// mode 'retitle' (fiche d'un titre synchronisé) : « Changer de titre » remplace le titre de CETTE position (symbolRetitle)
+function openSymbolSheet(acc, h, mode) {
+  const retitle = mode === 'retitle';
+  _sym = { accId: acc.id, holdingId: h.id, ticker: h.ticker, crypto: h.type === 'Crypto', currency: h.currency || 'EUR', results: [], retitle };
   const n = _symHoldings(h.ticker).length;
-  document.getElementById('sym-title').textContent = h.name || h.ticker;
-  document.getElementById('sym-sub').textContent = `${h.ticker} · ${n > 1 ? n + ' positions' : '1 position'} · le choix vaut pour toute l'app`;
-  document.getElementById('sym-q').value = symbolQuery(h);
+  document.getElementById('sym-title').textContent = retitle ? 'Changer de titre' : (h.name || h.ticker);
+  document.getElementById('sym-sub').textContent = retitle
+    ? `Remplace « ${h.name || h.ticker} » dans cette position par le titre choisi (nom, ticker, type, pays, cours). Quantités et prix des mouvements conservés.`
+    : `${h.ticker} · ${n > 1 ? n + ' positions' : '1 position'} · le choix vaut pour toute l'app`;
+  document.getElementById('sym-q').value = retitle ? '' : symbolQuery(h);
   document.getElementById('sym-manual').value = h.manualPrice === true && h.currentPrice > 0 ? String(h.currentPrice) : '';
   document.getElementById('sym-manual-ccy').textContent = _sym.currency;
-  document.getElementById('sym-manual-box').classList.toggle('hidden', _sym.crypto);
-  document.getElementById('sym-list').innerHTML = '';
+  document.getElementById('sym-manual-box').classList.toggle('hidden', _sym.crypto || retitle);
+  document.getElementById('sym-list').innerHTML = retitle ? '<div class="t-sm" style="padding:14px 0">Cherchez le bon titre : nom, ticker ou ISIN (actions, ETF, fonds, cryptos).</div>' : '';
   _symShow(true);
-  symbolSheetSearch();
+  if (retitle) setTimeout(() => document.getElementById('sym-q').focus(), 330); else symbolSheetSearch();
 }
 function closeSymbolSheet() { _symShow(false); _sym = null; }
 
@@ -129,7 +133,7 @@ async function symbolSheetSearch() {
   if (!q) { list.innerHTML = ''; return; }
   list.innerHTML = '<div class="t-sm" style="padding:14px 0">Recherche…</div>';
   try {
-    const res = await symbolSearch(q, ref.crypto);
+    const res = ref.retitle ? await symbolSearchAll(q) : await symbolSearch(q, ref.crypto);
     if (_sym !== ref) return;   // fenêtre fermée ou rouverte entre-temps
     ref.results = res;
     list.innerHTML = symbolResultsHTML(res, ref.currency);
@@ -140,13 +144,43 @@ async function symbolSheetSearch() {
 async function symbolSheetPick(id) {
   const ref = _sym; if (!ref) return;
   const c = ref.results.find(x => x.id === id); if (!c) return;
+  if (ref.retitle) return symbolSheetRetitle(ref, c);
   symbolSet(ref.ticker, symbolEntry(c));
   // Une cotation choisie remplace un cours saisi à la main, partout
-  _symHoldings(ref.ticker).forEach(h => { delete h.manualPrice; delete h.manualAt; });
+  _symHoldings(ref.ticker).forEach(h => {
+    delete h.manualPrice; delete h.manualAt;
+    if (!h.name || h.name === h.ticker) h.name = c.name.replace(/ \([A-Z0-9]+\)$/, '');   // titre importé sans nom : celui de la cotation
+  });
   saveAccounts();
   closeSymbolSheet();
   toast(`${ref.ticker} : cotation ${c.kind === 'cg' ? c.name : c.id} retenue, actualisation…`);
   try { await fetchLivePrices(); } finally { if (S.screen === 'stale' || S.screen === 'stock') renderScreen(S.screen); renderNav(); }
+}
+// Changer de titre : seule cette position change (ticker, nom, type, pays, secteur, cours) ; la cotation de l'ancien ticker,
+// utilisée par d'autres positions éventuelles, n'est pas touchée. Devise différente : confirmation (les prix des mouvements restent).
+function symbolSheetRetitle(ref, c) {
+  const acc = S.accounts.find(a => a.id === ref.accId), h = acc?.holdings.find(x => x.id === ref.holdingId);
+  if (!acc || !h) { toast('Position introuvable'); return; }
+  const r = symbolRetitle(h, c, { securities: typeof SECURITIES_DB !== 'undefined' ? SECURITIES_DB : {}, others: acc.holdings,
+    ruleError: (type, country) => (typeof assetTypeError === 'function' ? assetTypeError(acc, type, country) : '') });
+  if (r.error) { toast(r.error); return; }
+  const apply = async () => {
+    const old = h.name || h.ticker;
+    Object.assign(h, r.fields);
+    if (r.currencyChange) h.currency = r.currencyChange;
+    delete h.yahooSymbol; delete h.isin; delete h.manualPrice; delete h.manualAt;
+    symbolSet(h.ticker, symbolEntry(c));
+    if (c.price > 0) { h.currentPrice = c.price; h.priceAt = Date.now(); if (c.quoteAt) h.quoteAt = c.quoteAt; }
+    recalcHolding(h);
+    acc.value = accTotal(acc);
+    saveAccounts();
+    closeSymbolSheet();
+    toast(`${old} → ${h.name} (${h.ticker})${r.countryGuessed ? ` · pays conservé (${h.country}) : à vérifier dans « Modifier »` : ''}`);
+    refreshMain();
+    try { await fetchLivePrices(); } finally { if (S.screen === 'stale' || S.screen === 'stock') renderScreen(S.screen); renderNav(); }
+  };
+  if (r.currencyChange) openConfirm(`${c.name} est coté en ${r.currencyChange}, cette position est en ${h.currency || 'EUR'}. La position passera en ${r.currencyChange} ; les prix de tes mouvements restent tels quels (à corriger s'ils étaient dans l'autre devise). Changer de titre ?`, apply);
+  else apply();
 }
 function symbolSheetManual() {
   const ref = _sym; if (!ref) return;

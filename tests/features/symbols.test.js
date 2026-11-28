@@ -107,8 +107,8 @@ describe('fiche du titre : source du cours et accès direct à « Trouver le cou
   it('cours saisi à la main : proposer une cotation', () => {
     expect(X.symbolSourceInfo({ ticker: 'CH0429081620', type: 'Fonds', manualPrice: true }, deps({ stale: () => true })).action).toBe('Trouver une cotation');
   });
-  it('titre synchronisé : cotation affichée et « Changer de cotation »', () => {
-    expect(X.symbolSourceInfo({ ticker: 'AI', type: 'Action', yahooSymbol: 'AI.PA' }, deps())).toEqual({ state: 'live', text: 'Cotation : AI.PA', action: 'Changer de cotation' });
+  it('titre synchronisé : cotation affichée et « Changer de titre »', () => {
+    expect(X.symbolSourceInfo({ ticker: 'AI', type: 'Action', yahooSymbol: 'AI.PA' }, deps())).toEqual({ state: 'live', text: 'Cotation : AI.PA', action: 'Changer de titre' });
     expect(X.symbolSourceInfo({ ticker: '3CP', type: 'Action' }, deps({ user: () => ({ yahoo: '3CP.F', label: '3CP.F · Frankfurt · EUR' }) })).text).toBe('Cotation : 3CP.F · Frankfurt · EUR');
     expect(X.symbolSourceInfo({ ticker: 'BTC', type: 'Crypto' }, deps()).text).toBe('Cotation : bitcoin (CoinGecko)');
   });
@@ -118,7 +118,44 @@ describe('fiche du titre : source du cours et accès direct à « Trouver le cou
   it('branché sur la fiche du titre ; un choix rafraîchit la fiche', () => {
     const stock = readFileSync('js/screens/stock.js', 'utf8');
     expect(stock).toContain('symbolSourceInfo(h)');
-    expect(stock).toContain('openSymbolSheet(a,hh)');
-    expect(readFileSync('js/screens/stale.js', 'utf8').match(/S\.screen === 'stock'\) renderScreen\(S\.screen\)/g).length).toBe(2);
+    expect(stock).toContain('openSymbolSheet(a,hh,');
+    expect(readFileSync('js/screens/stale.js', 'utf8').match(/S\.screen === 'stock'\) renderScreen\(S\.screen\)/g).length).toBe(3);
+  });
+});
+
+describe('changer de titre : toute la position change, pas la cotation de l\'ancien ticker', () => {
+  const R = loadClassic('js/features/symbols.js', { globals: { localStorage: fakeStorage() }, exports: ['symbolRetitle', 'symbolCountryOf'] });
+  const total = { id: 'h1', ticker: 'TTE', name: 'TotalEnergies', type: 'Action', country: 'France', sector: 'Énergie', currency: 'EUR' };
+  const ai = { kind: 'yahoo', id: 'AI.PA', ticker: 'AI', type: 'Action', name: 'Air Liquide', place: 'Paris', currency: 'EUR', price: 160 };
+  const DB = { AI: { name: 'Air Liquide', type: 'Action', country: 'France', sector: 'Industrie', currency: 'EUR' } };
+  it('Total → Air Liquide : ticker, nom, type, pays, secteur remplacés ; même devise', () => {
+    expect(R.symbolRetitle(total, ai, { securities: DB, others: [total] })).toEqual({
+      fields: { ticker: 'AI', name: 'Air Liquide', type: 'Action', country: 'France', sector: 'Industrie' }, currencyChange: null, countryGuessed: false });
+  });
+  it('titre hors base : pays déduit de la place de cotation ; inconnu → pays conservé et signalé', () => {
+    expect(R.symbolRetitle(total, { ...ai, id: 'SAP.DE', ticker: 'SAP', name: 'SAP SE' }, { others: [] }).fields.country).toBe('Allemagne');
+    const r = R.symbolRetitle(total, { ...ai, id: 'XYZ.ZZ', ticker: 'XYZ', name: 'Xyz' }, { others: [] });
+    expect(r.fields.country).toBe('France'); expect(r.countryGuessed).toBe(true);
+    expect(R.symbolCountryOf({ kind: 'yahoo', id: 'MSFT', currency: 'USD' })).toBe('USA');
+  });
+  it('autre devise : signalée pour confirmation', () => {
+    expect(R.symbolRetitle(total, { ...ai, id: 'MSFT', ticker: 'MSFT', name: 'Microsoft', currency: 'USD' }, { others: [] }).currencyChange).toBe('USD');
+  });
+  it('crypto : type et secteur Crypto, nom sans le symbole', () => {
+    const r = R.symbolRetitle({ ...total, type: 'Crypto' }, { kind: 'cg', id: 'aave', ticker: 'AAVE', type: 'Crypto', name: 'Aave (AAVE)', currency: 'USD' }, { others: [] });
+    expect(r.fields).toMatchObject({ ticker: 'AAVE', name: 'Aave', type: 'Crypto', sector: 'Crypto' });
+  });
+  it('refusé : ticker déjà présent dans le compte, ou interdit par les règles du compte', () => {
+    expect(R.symbolRetitle(total, ai, { others: [total, { id: 'h2', ticker: 'AI' }] }).error).toBe('AI est déjà une autre position de ce compte');
+    expect(R.symbolRetitle(total, { ...ai, id: 'MSFT', ticker: 'MSFT', currency: 'USD' }, { others: [], ruleError: (t, c) => (c === 'USA' ? 'PEA : actions européennes uniquement' : '') }).error)
+      .toBe('PEA : actions européennes uniquement');
+  });
+  it('branché : fiche du titre synchronisé → mode « retitle » ; seule la cotation du NOUVEAU ticker est mémorisée', () => {
+    expect(readFileSync('js/screens/stock.js', 'utf8')).toContain("openSymbolSheet(a,hh,symbolSourceInfo(hh)?.state==='live'?'retitle':'')");
+    const st = readFileSync('js/screens/stale.js', 'utf8');
+    const fn = st.slice(st.indexOf('function symbolSheetRetitle'), st.indexOf('function symbolSheetManual'));
+    expect(fn).toContain('symbolSet(h.ticker, symbolEntry(c));');
+    expect(fn.indexOf('Object.assign(h, r.fields)')).toBeLessThan(fn.indexOf('symbolSet(h.ticker'));
+    expect(fn).not.toContain('symbolSet(ref.ticker');
   });
 });
