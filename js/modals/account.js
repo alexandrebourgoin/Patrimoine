@@ -145,8 +145,8 @@ document.getElementById('acc-submit').addEventListener('click',()=>{
     cashflows=savingsOpeningFlows(type,bal).map((f,i)=>({id:'cf_'+Date.now().toString(36)+i,date:day,type:f.type,amount:f.amount,ccy:currency,note:'Solde à la création'}));
   }
   const acc={id,name,type,bank,currency,value:0,change1d:0,holdings:[],cashflows,observer:_accObserver,...(startDate?{startDate}:{}),...(share<100?{share}:{}),...(rate!=null?{rate}:{})};
+  if(_accDraft){ acc.value=accTotal(acc); _accDraftResult=acc; closeAccModal(); return; }   // préparé seulement : créé par l'appelant à la validation
   acc.value=accTotal(acc);
-  if(_accDraft){ _accDraftResult=acc; closeAccModal(); return; }   // préparé seulement : créé par l'appelant à la validation
   S.accounts.push(acc);
   closeAccModal();
   refreshMain();
