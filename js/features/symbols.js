@@ -153,7 +153,7 @@ function symbolCountryOf(c) {
 function symbolRetitle(h, c, ctx = {}) {
   if (!h || !c || !c.ticker) return { error: 'Titre introuvable' };
   const ticker = String(c.ticker).toUpperCase();
-  if ((ctx.others || []).some(o => o.id !== h.id && o.ticker === ticker)) return { error: `${ticker} est déjà une autre position de ce compte` };
+  if ((ctx.others || []).some(o => o.id !== h.id && o.ticker === ticker)) return { error: `${ticker} existe déjà dans ce compte (position en cours ou soldée)` };
   const sec = (ctx.securities || {})[ticker] || null;
   const fromPlace = symbolCountryOf(c);
   const country = (sec && sec.country) || fromPlace || h.country || 'Inconnu';

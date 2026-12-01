@@ -146,7 +146,7 @@ describe('changer de titre : toute la position change, pas la cotation de l\'anc
     expect(r.fields).toMatchObject({ ticker: 'AAVE', name: 'Aave', type: 'Crypto', sector: 'Crypto' });
   });
   it('refusé : ticker déjà présent dans le compte, ou interdit par les règles du compte', () => {
-    expect(R.symbolRetitle(total, ai, { others: [total, { id: 'h2', ticker: 'AI' }] }).error).toBe('AI est déjà une autre position de ce compte');
+    expect(R.symbolRetitle(total, ai, { others: [total, { id: 'h2', ticker: 'AI' }] }).error).toBe('AI existe déjà dans ce compte (position en cours ou soldée)');
     expect(R.symbolRetitle(total, { ...ai, id: 'MSFT', ticker: 'MSFT', currency: 'USD' }, { others: [], ruleError: (t, c) => (c === 'USA' ? 'PEA : actions européennes uniquement' : '') }).error)
       .toBe('PEA : actions européennes uniquement');
   });
