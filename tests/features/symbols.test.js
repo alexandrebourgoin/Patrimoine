@@ -159,3 +159,12 @@ describe('changer de titre : toute la position change, pas la cotation de l\'anc
     expect(fn).not.toContain('symbolSet(ref.ticker');
   });
 });
+
+describe('ajout de position : la cotation choisie remplit aussi le pays', () => {
+  it('base des titres, sinon place de cotation', () => {
+    const pos = readFileSync('js/modals/position.js', 'utf8');
+    const fn = pos.slice(pos.indexOf('function pickCandidate'), pos.indexOf("tickerInp.addEventListener('input'"));
+    expect(fn).toContain('(db&&db.country)||symbolCountryOf(c)');
+    expect(fn).toContain("document.getElementById('pos-country').value=ctry");
+  });
+});

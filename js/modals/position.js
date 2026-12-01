@@ -124,6 +124,10 @@ function closePosModal(){
     document.getElementById('pos-name').value=c.name.replace(/ \([A-Z0-9]+\)$/,'');
     if(c.currency) setSelectValue(document.getElementById('pos-currency'), c.currency, c.currency);
     document.getElementById('pos-type').value=c.type;
+    // Pays (indispensable sur un PEA) : base des titres, sinon place de cotation (Paris → France…), sinon laissé à saisir
+    const db=SECURITIES_DB[String(c.ticker).toUpperCase()], ctry=(db&&db.country)||symbolCountryOf(c);
+    if(ctry) document.getElementById('pos-country').value=ctry;
+    if(db&&db.sector) document.getElementById('pos-sector').value=db.sector;
     acList.classList.add('hidden');
     toast(`${c.ticker} : cotation ${c.kind==='cg'?'CoinGecko':c.id} retenue ✓`);
   }
