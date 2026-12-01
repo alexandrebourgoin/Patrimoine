@@ -55,4 +55,11 @@ describe('branchements', () => {
     expect(pos).toContain("if(same && !holdingClosed(same)){toast('Ce ticker existe déjà dans ce compte');return;}");
     expect(pos).toContain('reopenHolding(acc,same,{date:dateVal,qty,price:pru})');
   });
+  it('rachat : la cotation choisie en ligne (si la recherche de cotation existe) est reprise, sans en dépendre', () => {
+    const pos = readFileSync('js/modals/position.js', 'utf8');
+    const fn = pos.slice(pos.indexOf('function reopenHolding'));
+    expect(fn).toContain("const pick=typeof _posPick!=='undefined'?_posPick:null;");
+    expect(fn).toContain("typeof symbolSet==='function'");
+    expect(fn.indexOf('const pick=')).toBeLessThan(fn.indexOf('closePosModal()'));
+  });
 });

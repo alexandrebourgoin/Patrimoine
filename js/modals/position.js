@@ -188,6 +188,13 @@ document.getElementById('pos-submit').addEventListener('click',()=>{
 // Rachat d'un titre soldé du compte : nouvel achat ajouté à ses mouvements (PRU, plus-value réalisée et historique conservés)
 function reopenHolding(acc,h,tx){
   h.transactions=[...(h.transactions||[]),{date:tx.date,type:'BUY',qty:tx.qty,price:tx.price}];
+  // Cotation choisie en ligne dans la fenêtre (recherche de cotation, si présente) : mémorisée et cours posé, comme pour un nouvel ajout
+  const pick=typeof _posPick!=='undefined'?_posPick:null;
+  if(pick&&pick.ticker===h.ticker&&pick.cand){
+    if(typeof symbolSet==='function'&&typeof symbolEntry==='function') symbolSet(h.ticker,symbolEntry(pick.cand));
+    if(pick.cand.price>0){ h.currentPrice=pick.cand.price; h.priceAt=Date.now(); if(pick.cand.quoteAt) h.quoteAt=pick.cand.quoteAt; }
+    delete h.manualPrice; delete h.manualAt;
+  }
   recalcHolding(h);
   acc.value=accTotal(acc);
   closePosModal();
