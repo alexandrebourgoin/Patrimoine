@@ -156,6 +156,19 @@ describe('modale de compte : devise et type', () => {
       expect(got).toBe(S.accounts[0]);
       expect(got.name).toBe('PEA importé');
     });
+    it('mode « préparé » (import CSV) : rend le compte SANS l\'ajouter ni enregistrer', () => {
+      setup(); let got = null;
+      api.openAccModal(acc => { got = acc; }, { draft: true });
+      chooseType('acc-type', PEA);
+      dom.els['acc-name'].value = 'PEA importé';
+      dom.handlers['acc-submit'].click();
+      expect(got).toMatchObject({ name: 'PEA importé', type: PEA, holdings: [] });
+      expect(S.accounts).toEqual([]);
+      api.openAccModal();                       // l'ouverture suivante redevient normale
+      chooseType('acc-type', PEA);
+      dom.handlers['acc-submit'].click();
+      expect(S.accounts).toHaveLength(1);
+    });
     it('ouverte depuis une autre fenêtre puis annulée : rend null, une seule fois', () => {
       setup(); const got = [];
       api.openAccModal(acc => got.push(acc));

@@ -3,7 +3,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 
 // Import CSV : les règles du compte de destination s'appliquent (js/features/account-rules.js).
 const { SECURITIES_DB } = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB'] });
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'allowedAssetTypes', 'csvRejectedTickers'] });
+const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'allowedAssetTypes', 'csvRejectedTickers', 'accTypeLimitError'] });
 const PEA = "Plan d'Épargne en Actions (PEA)";
 const row = (ticker, over = {}) => ({ ticker, name: ticker, date: '2024-01-10', type: 'BUY', qty: 1, price: 10, ...over });
 
@@ -49,9 +49,9 @@ describe('confirmImport', () => {
         recalcHolding(h) { h.quantity = h.transactions.reduce((q, t) => (t.type === 'BUY' ? q + t.qty : t.type === 'SELL' ? q - t.qty : q), 0); },
         accTotal: () => 7, saveData() { calls.saved++; }, refreshMain() { calls.main++; }, haptic() {}, openConfirm: (m, cb) => { calls.confirm = { m, cb }; },
         // Fenêtre de création de compte (js/modals/account.js) : simulée, elle crée le compte puis rend la main à l'import
-        openAccModal(onDone) { calls.accModal++; calls.accDone = onDone; },
+        openAccModal(onDone, opts) { calls.accModal++; calls.accDone = onDone; calls.accOpts = opts; },
       },
-      exports: ['confirmImport', 'openImportPreview'],
+      exports: ['confirmImport', 'openImportPreview', 'closeCsvModal'],
     });
   });
   // Charge les lignes en attente par le chemin réel : openImportPreview(rows, …) les mémorise
@@ -92,18 +92,51 @@ describe('confirmImport', () => {
     expect(S.accounts).toEqual([]);
     expect(calls.saved).toBe(0);
   });
-  it('compte créé : l\'import revient avec ce compte sélectionné, puis importe dans ce compte avec ses règles', () => {
+  it('compte préparé : l\'import revient avec ce compte sélectionné, le crée seulement à la validation, avec ses règles', () => {
     load([row(US), row(FR)]);
     selected = '__new__'; api.confirmImport();
-    const created = acc({ id: 'n1', name: 'Nouveau PEA' }); S.accounts.push(created);
+    expect(calls.accOpts).toEqual({ draft: true });   // la fenêtre de création prépare le compte sans l'ajouter
+    const created = acc({ id: 'n1', name: 'Nouveau PEA' });
     selected = undefined; calls.accDone(created);
+    expect(S.accounts).toEqual([]);                    // pas encore créé
     expect(dom.els['csv-modal-sheet'].classList.on.has('show')).toBe(true);
     expect(dom.els['csv-acc-select'].value).toBe('n1');
     expect(dom.els['csv-acc-select'].innerHTML).toContain('Nouveau PEA');
     api.confirmImport();
-    expect(calls.confirm.m).toContain(US);   // règles du PEA créé : action américaine refusée
+    expect(calls.confirm.m).toContain(US);   // règles du PEA préparé : action américaine refusée
+    expect(S.accounts).toEqual([]);
     calls.confirm.cb();
+    expect(S.accounts).toEqual([created]);
     expect(created.holdings.map(h => h.ticker)).toEqual([FR]);
+  });
+  it('import annulé (fermeture ou refus de la confirmation) : le compte préparé n\'est jamais créé', () => {
+    load([row(US), row(FR)]);
+    selected = '__new__'; api.confirmImport();
+    selected = undefined; calls.accDone(acc({ id: 'n1', name: 'Nouveau PEA' }));
+    api.confirmImport();                      // confirmation demandée… et jamais acceptée
+    api.closeCsvModal();
+    expect(S.accounts).toEqual([]);
+    expect(calls.saved).toBe(0);
+    load([row(FR)]); selected = 'n1'; api.confirmImport();   // nouvel import : l'ancien compte préparé a disparu
+    expect(toasts.at(-1)).toBe('Compte introuvable');
+    expect(S.accounts).toEqual([]);
+  });
+  it('compte préparé mais tout est refusé : aucun compte créé', () => {
+    load([row(US)]);
+    selected = '__new__'; api.confirmImport();
+    selected = undefined; calls.accDone(acc({ id: 'n1', name: 'Nouveau PEA' }));
+    api.confirmImport();
+    expect(toasts.at(-1)).toContain('Import refusé');
+    expect(S.accounts).toEqual([]);
+  });
+  it('compte préparé devenu interdit entre-temps (un seul PEA) : ni compte ni import', () => {
+    load([row(FR)]);
+    selected = '__new__'; api.confirmImport();
+    selected = undefined; calls.accDone(acc({ id: 'n1', name: 'Nouveau PEA' }));
+    const other = acc({ id: 'p0', name: 'Autre PEA' }); S.accounts.push(other);
+    api.confirmImport();
+    expect(S.accounts).toEqual([other]);
+    expect(calls.saved).toBe(0);
   });
   it('création annulée : l\'import revient sur le compte choisi avant', () => {
     const a = acc(); S.accounts = [a];

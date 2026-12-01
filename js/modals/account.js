@@ -89,11 +89,13 @@ function readAccType(selId, fallback){ return document.getElementById(selId)?.va
 // ADD ACCOUNT MODAL
 // ═══════════════════════════════════════════════
 let _accObserver=false;
-// Appel depuis une autre fenêtre (import CSV) : onDone(compte créé | null) à la fermeture, pour la rouvrir (une seule fenêtre à la fois)
-let _accReturn=null, _accCountAtOpen=0;
-function openAccModal(onDone){
+// Appel depuis une autre fenêtre (import CSV) : onDone(compte | null) à la fermeture, pour la rouvrir (une seule fenêtre à la fois).
+// opts.draft : le compte est préparé mais PAS ajouté (l'appelant l'ajoute seulement si son action est validée).
+let _accReturn=null, _accCountAtOpen=0, _accDraft=false, _accDraftResult=null;
+function openAccModal(onDone, opts){
   _accObserver=false;
   _accReturn=typeof onDone==='function'?onDone:null; _accCountAtOpen=S.accounts.length;
+  _accDraft=!!(opts&&opts.draft); _accDraftResult=null;
   document.getElementById('acc-name').value='';
   document.getElementById('acc-bank').value='';
   document.getElementById('acc-start').value='';
@@ -112,8 +114,8 @@ function openAccModal(onDone){
 function closeAccModal(){
   document.getElementById('acc-modal-bg').classList.remove('show');
   document.getElementById('acc-modal-sheet').classList.remove('show');
-  const ret=_accReturn; _accReturn=null;
-  if(ret) ret(S.accounts.length>_accCountAtOpen?S.accounts[S.accounts.length-1]:null);   // compte ajouté pendant l'ouverture, sinon null
+  const ret=_accReturn, draft=_accDraftResult; _accReturn=null; _accDraft=false; _accDraftResult=null;
+  if(ret) ret(draft||(S.accounts.length>_accCountAtOpen?S.accounts[S.accounts.length-1]:null));   // compte préparé ou ajouté, sinon null
 }
 document.getElementById('acc-modal-bg').addEventListener('click',closeAccModal);
 document.getElementById('acc-modal-close').addEventListener('click',closeAccModal);
@@ -144,6 +146,7 @@ document.getElementById('acc-submit').addEventListener('click',()=>{
   }
   const acc={id,name,type,bank,currency,value:0,change1d:0,holdings:[],cashflows,observer:_accObserver,...(startDate?{startDate}:{}),...(share<100?{share}:{}),...(rate!=null?{rate}:{})};
   acc.value=accTotal(acc);
+  if(_accDraft){ _accDraftResult=acc; closeAccModal(); return; }   // préparé seulement : créé par l'appelant à la validation
   S.accounts.push(acc);
   closeAccModal();
   refreshMain();
