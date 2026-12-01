@@ -2,16 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
 const D = loadClassic('js/features/dca-calc.js', {
-  exports: ['dcaYmd', 'dcaParseYmd', 'dcaValidYmd', 'dcaPlanAt', 'dcaOccurrences', 'dcaStats', 'dcaNormalizeWeights', 'dcaWeightsToAmounts',
-    'dcaAmountsToWeights', 'dcaIsIsin', 'dcaResolveLine', 'dcaBuildLines', 'dcaPlanError', 'dcaGoalError', 'dcaCapitalProjection', 'dcaGoalCalc',
-    'dcaDataError', 'dcaProjectionSettings', 'dcaProjectionBase', 'dcaProjectionRows'],
+  exports: ['dcaYmd', 'dcaParseYmd', 'dcaValidYmd', 'DCA_FREQS', 'dcaFreqLabel', 'dcaPausedAt', 'dcaDueDates', 'dcaProgramAmount', 'dcaStatus',
+    'dcaMonthly', 'dcaMonthlyTotal', 'dcaPending', 'dcaNext', 'dcaTotals', 'dcaSuggestQty', 'dcaNormalizeWeights', 'dcaWeightsToAmounts',
+    'dcaAmountsToWeights', 'dcaIsIsin', 'dcaResolveLine', 'dcaMigrate', 'dcaProgramError', 'dcaGoalError', 'dcaCapitalProjection', 'dcaGoalCalc',
+    'dcaDataError', 'dcaV1DataError', 'dcaProjectionSettings', 'dcaProjectionBase', 'dcaProjectionRows'],
 });
 const sum = a => a.reduce((s, v) => s + v, 0);
-
-// Budget 100 €/mois le 5 à partir du 10/01/2024, puis 200 €/mois le 31 à partir du 01/04/2024.
-const P0 = { from: '2024-01-10', budget: 100, day: 5, lines: [] };
-const P1 = { from: '2024-04-01', budget: 200, day: 31, lines: [] };
-const PLANS = [P0, P1];
+const prog = (over = {}) => ({ id: 'p1', name: 'ETF Monde', freq: 'month', day: 5, from: '2026-01-10', mode: 'amt',
+  lines: [{ ticker: 'CW8', name: 'MSCI World', accId: 'a1', amount: 150 }, { ticker: 'PE500', name: 'S&P 500', accId: 'a1', amount: 50 }], done: {}, ...over });
 
 describe('dates', () => {
   it('dcaYmd / dcaParseYmd : aller-retour en jour LOCAL', () => {
@@ -21,55 +19,6 @@ describe('dates', () => {
   it('dcaValidYmd refuse les dates impossibles et les mauvais formats', () => {
     expect(D.dcaValidYmd('2024-02-29')).toBe(true);
     for (const bad of ['2025-02-29', '2024-13-01', '2024-4-1', '', undefined, 'demain']) expect(D.dcaValidYmd(bad), String(bad)).toBe(false);
-  });
-});
-
-describe('dcaPlanAt', () => {
-  it('renvoie le dernier plan dont la date d\'effet est passée', () => {
-    expect(D.dcaPlanAt(PLANS, '2024-03-01')).toBe(P0);
-    expect(D.dcaPlanAt(PLANS, '2024-04-01')).toBe(P1);
-    expect(D.dcaPlanAt(PLANS, '2030-01-01')).toBe(P1);
-  });
-  it('null avant le premier plan', () => expect(D.dcaPlanAt(PLANS, '2023-12-31')).toBeNull());
-});
-
-describe('dcaOccurrences', () => {
-  it('aucune échéance sans plan', () => expect(D.dcaOccurrences([], '2030-01-01')).toEqual([]));
-  it('saute le mois de départ si le jour d\'échéance précède la date d\'effet', () => {
-    expect(D.dcaOccurrences(PLANS, '2024-06-30')[0].date).toBe('2024-02-05');
-  });
-  it('change de stratégie à la date d\'effet du plan suivant, et cale le jour 31 sur la fin du mois', () => {
-    const occ = D.dcaOccurrences(PLANS, '2024-06-30');
-    expect(occ.map(o => o.date)).toEqual(['2024-02-05', '2024-03-05', '2024-04-30', '2024-05-31', '2024-06-30']);
-    expect(occ.map(o => o.plan.budget)).toEqual([100, 100, 200, 200, 200]);
-  });
-  it('borne supérieure incluse, exclue le lendemain', () => {
-    expect(D.dcaOccurrences(PLANS, '2024-06-30').at(-1).date).toBe('2024-06-30');
-    expect(D.dcaOccurrences(PLANS, '2024-06-29').at(-1).date).toBe('2024-05-31');
-  });
-  it('février d\'une année non bissextile : jour 31 → 28', () => {
-    expect(D.dcaOccurrences([{ from: '2025-01-01', budget: 50, day: 31, lines: [] }], '2025-03-01').map(o => o.date)).toEqual(['2025-01-31', '2025-02-28']);
-  });
-});
-
-describe('dcaStats', () => {
-  it('cumul théorique des échéances passées + 12 prochaines échéances projetées', () => {
-    const st = D.dcaStats(PLANS, '2024-06-15');
-    expect(st.today).toBe('2024-06-15');
-    expect(st.cumul).toBe(100 + 100 + 200 + 200);
-    expect(st.current).toBe(P1);
-    expect(st.next.date).toBe('2024-06-30');
-    expect(st.proj).toHaveLength(12);
-    expect(st.proj[0]).toEqual({ date: '2024-06-30', budget: 200, cumul: 800 });
-    expect(st.proj[11]).toEqual({ date: '2025-05-31', budget: 200, cumul: 3000 });
-  });
-  it('avant la première date d\'effet : plan courant = premier plan, cumul nul', () => {
-    const st = D.dcaStats(PLANS, '2023-06-01');
-    expect(st.cumul).toBe(0);
-    expect(st.current).toBe(P0);
-  });
-  it('sans plan : tout est vide', () => {
-    expect(D.dcaStats([], '2024-06-15')).toMatchObject({ cumul: 0, next: null, proj: [], current: null });
   });
 });
 
@@ -137,47 +86,159 @@ describe('ISIN', () => {
   });
 });
 
-describe('dcaBuildLines', () => {
-  const ctx = (over = {}) => ({ plans: [], securities: { MC: { name: 'LVMH' } }, watchlist: [{ ticker: 'AIR', name: 'Airbus' }], isinMap: {}, ...over });
-  it('nom depuis la base, puis les favoris, puis le ticker ; ticker en majuscules', () => {
-    const l = D.dcaBuildLines([{ ticker: ' mc ', color: '#1' }, { ticker: 'air', color: '#2' }, { ticker: 'zzz', color: '#3' }], [40, 40, 20], ctx());
-    expect(l.map(x => x.name)).toEqual(['LVMH', 'Airbus', 'ZZZ']);
-    expect(l.map(x => x.ticker)).toEqual(['MC', 'AIR', 'ZZZ']);
-    expect(l.map(x => x.weight)).toEqual([40, 40, 20]);
+describe('échéances selon la fréquence', () => {
+  it('mensuel : le jour du mois, à partir du mois de début (le 5 de janvier est avant le début du 10)', () => {
+    expect(D.dcaDueDates(prog(), '2026-01-01', '2026-04-30')).toEqual(['2026-02-05', '2026-03-05', '2026-04-05']);
   });
-  it('un ISIN absent de la table est conservé, à résoudre plus tard', () => {
-    const l = D.dcaBuildLines([{ ticker: 'IE00B4L5Y983', color: '#1' }], [100], ctx());
-    expect(l[0]).toMatchObject({ ticker: 'IE00B4L5Y983', isin: 'IE00B4L5Y983', resolved: false });
+  it('mensuel le 31 : ramené à la fin des mois courts', () => {
+    expect(D.dcaDueDates(prog({ day: 31, from: '2026-01-01' }), '2026-01-01', '2026-04-30')).toEqual(['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']);
   });
-  it('un ISIN connu de la table locale est remplacé par son ticker (table au format chaîne ou objet)', () => {
-    const a = D.dcaBuildLines([{ ticker: 'IE00B4L5Y983', color: '#1' }], [100], ctx({ isinMap: { IE00B4L5Y983: 'IWDA' } }));
-    expect(a[0]).toMatchObject({ ticker: 'IWDA', isin: 'IE00B4L5Y983', resolved: true });
-    const b = D.dcaBuildLines([{ ticker: 'IE00B4L5Y983', color: '#1' }], [100], ctx({ isinMap: { IE00B4L5Y983: { ticker: 'IWDA', name: 'World' } } }));
-    expect(b[0]).toMatchObject({ ticker: 'IWDA', name: 'World', resolved: true });
+  it('trimestriel : tous les 3 mois à partir du mois de début', () => {
+    expect(D.dcaDueDates(prog({ freq: 'quarter', day: 15, from: '2026-01-01' }), '2026-01-01', '2026-12-31')).toEqual(['2026-01-15', '2026-04-15', '2026-07-15', '2026-10-15']);
   });
-  it('reprend l\'historique : un ISIN déjà résolu dans un ancien plan l\'est directement', () => {
-    const history = [{ from: '2024-01-01', lines: [{ ticker: 'IWDA', isin: 'IE00B4L5Y983', resolved: true, name: 'World', yahooSymbol: 'IWDA.AS', currency: 'EUR' }] }];
-    const l = D.dcaBuildLines([{ ticker: 'IE00B4L5Y983', color: '#1' }], [100], ctx({ plans: history }));
-    expect(l[0]).toMatchObject({ ticker: 'IWDA', resolved: true });
+  it('hebdomadaire : chaque lundi à partir du premier lundi suivant le début (le 1/12/2026 est un mardi)', () => {
+    expect(D.dcaDueDates(prog({ freq: 'week', day: 1, from: '2026-12-01' }), '2026-12-01', '2026-12-31')).toEqual(['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28']);
   });
-  it('un ISIN qui se résout vers un titre déjà dans le plan est refusé', () => {
-    expect(() => D.dcaBuildLines([{ ticker: 'IE00B4L5Y983', color: '#1' }, { ticker: 'IWDA', color: '#2' }], [50, 50], ctx({ isinMap: { IE00B4L5Y983: 'IWDA' } })))
-      .toThrow('Un titre apparaît deux fois après résolution');
+  it('toutes les 2 semaines, et fenêtre qui commence tard (calée sur le rythme, pas sur la fenêtre)', () => {
+    const p = prog({ freq: '2weeks', day: 1, from: '2026-12-01' });
+    expect(D.dcaDueDates(p, '2026-12-01', '2027-01-31')).toEqual(['2026-12-07', '2026-12-21', '2027-01-04', '2027-01-18']);
+    expect(D.dcaDueDates(p, '2027-01-05', '2027-01-31')).toEqual(['2027-01-18']);
+  });
+  it('date de fin et pauses : aucune échéance après la fin ni pendant une pause', () => {
+    expect(D.dcaDueDates(prog({ until: '2026-03-04' }), '2026-01-01', '2026-12-31')).toEqual(['2026-02-05']);
+    const p = prog({ pauses: [{ from: '2026-03-01', to: '2026-05-01' }, { from: '2026-07-01' }] });
+    expect(D.dcaDueDates(p, '2026-01-01', '2026-12-31')).toEqual(['2026-02-05', '2026-05-05', '2026-06-05']);
+    expect(D.dcaPausedAt(p, '2026-04-10')).toBe(true);
+    expect(D.dcaPausedAt(p, '2026-05-01')).toBe(false);
+  });
+  it('données incomplètes : aucune échéance plutôt qu\'une erreur', () => {
+    expect(D.dcaDueDates(prog({ from: '' }), '2026-01-01', '2026-12-31')).toEqual([]);
+    expect(D.dcaDueDates(null, '2026-01-01', '2026-12-31')).toEqual([]);
+  });
+  it('libellés', () => {
+    expect(D.dcaFreqLabel(prog())).toBe('Chaque mois · le 5');
+    expect(D.dcaFreqLabel(prog({ freq: 'week', day: 1 }))).toBe('Chaque lundi');
+    expect(D.dcaFreqLabel(prog({ freq: '2weeks', day: 3 }))).toBe('Toutes les 2 semaines · mercredi');
+    expect(D.dcaFreqLabel(prog({ freq: 'quarter', day: 15 }))).toBe('Chaque trimestre · le 15');
   });
 });
 
-describe('validation des formulaires', () => {
-  const ok = { budget: 500, day: 5, from: '2026-11-24', lines: [{ ticker: 'MC' }, { ticker: 'AI' }] };
-  it('plan valide', () => expect(D.dcaPlanError(ok)).toBeNull());
-  it.each([
-    ['budget vide', { budget: NaN }, 'Indique un budget mensuel'], ['budget nul', { budget: 0 }, 'Indique un budget mensuel'],
-    ['jour 0', { day: 0 }, 'Jour du mois entre 1 et 31'], ['jour 32', { day: 32 }, 'Jour du mois entre 1 et 31'], ['jour décimal', { day: 5.5 }, 'Jour du mois entre 1 et 31'],
-    ['jour NaN (champ vide)', { day: NaN }, 'Jour du mois entre 1 et 31'],
-    ['date vide', { from: '' }, "Indique une date d'effet valide"], ['31 février', { from: '2026-02-31' }, "Indique une date d'effet valide"],
-    ['ticker vide', { lines: [{ ticker: 'MC' }, { ticker: '' }] }, 'Renseigne le ticker ou l’ISIN de chaque ligne'],
-    ['doublon', { lines: [{ ticker: 'MC' }, { ticker: 'MC' }] }, 'Un titre apparaît deux fois'],
-  ])('refuse : %s', (_, over, msg) => expect(D.dcaPlanError({ ...ok, ...over })).toBe(msg));
+describe('montants, état, échéances à valider, totaux', () => {
+  it('montant par échéance, équivalent mensuel et total des DCA actifs', () => {
+    expect(D.dcaProgramAmount(prog())).toBe(200);
+    expect(D.dcaMonthly(prog({ freq: 'quarter' }))).toBeCloseTo(66.667, 2);
+    expect(D.dcaMonthly(prog({ freq: 'week', day: 1 }))).toBeCloseTo(866.667, 2);
+    const ps = [prog(), prog({ id: 'p2', freq: 'quarter' }), prog({ id: 'p3', until: '2026-02-01' }), prog({ id: 'p4', pauses: [{ from: '2026-05-01' }] })];
+    expect(D.dcaMonthlyTotal(ps, '2026-06-01')).toBeCloseTo(266.67, 2);
+  });
+  it('état : actif, en pause, terminé', () => {
+    expect(D.dcaStatus(prog(), '2026-06-01')).toBe('active');
+    expect(D.dcaStatus(prog({ pauses: [{ from: '2026-05-01' }] }), '2026-06-01')).toBe('paused');
+    expect(D.dcaStatus(prog({ until: '2026-05-01' }), '2026-06-01')).toBe('ended');
+  });
+  it('échéances oubliées : restent à faire tant qu\'elles ne sont ni faites ni sautées', () => {
+    const p = prog({ done: { '2026-02-05': { status: 'done', amount: 200 }, '2026-03-05': { status: 'skipped' } } });
+    expect(D.dcaPending(p, '2026-05-05')).toEqual(['2026-04-05', '2026-05-05']);
+    expect(D.dcaPending({ ...p, trackFrom: '2026-05-01' }, '2026-05-05')).toEqual(['2026-05-05']);
+    expect(D.dcaNext(p, '2026-05-05')).toBe('2026-06-05');
+    expect(D.dcaNext(prog({ until: '2026-05-10' }), '2026-05-05')).toBeNull();
+  });
+  it('totaux : investi = échéances faites + reprise de l\'ancien plan', () => {
+    const p = prog({ done: { '2026-02-05': { status: 'done', amount: 191.3 }, '2026-03-05': { status: 'skipped' } }, legacy: { count: 10, amount: 1000 } });
+    expect(D.dcaTotals(p)).toEqual({ invested: 1191.3, done: 11, skipped: 1 });
+  });
+  it('quantité proposée : arrondie à l\'entier (titres), fractionnée (crypto)', () => {
+    expect(D.dcaSuggestQty(50, 41.3, false)).toBe(1);
+    expect(D.dcaSuggestQty(150, 545.2, false)).toBe(0);
+    expect(D.dcaSuggestQty(300, 41.3, false)).toBe(7);
+    expect(D.dcaSuggestQty(25, 90000, true)).toBe(0.00027777);
+    expect(D.dcaSuggestQty(25, 0, true)).toBe(0);
+  });
+});
 
+describe('migration de l\'ancien plan unique', () => {
+  const v1 = { plans: [
+    { from: '2025-01-10', budget: 100, day: 5, lines: [{ ticker: 'MC', name: 'LVMH', weight: 100, color: '#1' }] },
+    { from: '2025-04-01', budget: 200, day: 15, lines: [{ ticker: 'CW8', weight: 75, color: '#1' }, { ticker: 'IE00B4L5Y983', isin: 'IE00B4L5Y983', resolved: false, weight: 25, color: '#2' }] },
+  ], goals: [{ id: 'g1', name: 'Apport', target: 1000, date: '2030-01-01' }], projection: { rl: 2, rr: 6 } };
+  it('un DCA mensuel avec la stratégie en vigueur, comptes à choisir, objectifs et projection gardés', () => {
+    const d = D.dcaMigrate(v1, '2025-06-20');
+    expect(d.v).toBe(2);
+    expect(d.goals).toEqual(v1.goals);
+    expect(d.projection).toEqual({ rl: 2, rr: 6 });
+    expect(d.programs).toHaveLength(1);
+    const p = d.programs[0];
+    expect(p).toMatchObject({ name: 'Mon DCA', freq: 'month', day: 15, from: '2025-01-10', mode: 'amt' });
+    expect(p.lines.map(l => [l.ticker, l.amount, l.accId])).toEqual([['CW8', 150, ''], ['IE00B4L5Y983', 50, '']]);
+    expect(p.lines[1]).toMatchObject({ isin: 'IE00B4L5Y983', resolved: false });
+  });
+  it('les échéances passées ne deviennent pas « à faire » ; leur cumul théorique est repris', () => {
+    const p = D.dcaMigrate(v1, '2025-06-20').programs[0];
+    // fév. et mars le 5 (100 €), avril, mai, juin le 15 (200 €)
+    expect(p.legacy).toEqual({ count: 5, amount: 800 });
+    expect(D.dcaPending(p, '2025-06-20')).toEqual([]);
+    expect(D.dcaPending(p, '2025-07-15')).toEqual(['2025-07-15']);
+  });
+  it('déjà en v2 ou vide', () => {
+    const v2 = { v: 2, programs: [], goals: [] };
+    expect(D.dcaMigrate(v2, '2025-06-20')).toBe(v2);
+    expect(D.dcaMigrate({ plans: [], goals: [] }, '2025-06-20')).toEqual({ v: 2, programs: [], goals: [] });
+  });
+});
+
+describe('validation du formulaire d\'un DCA', () => {
+  const accounts = [{ id: 'a1' }, { id: 'a2' }];
+  it('DCA valide', () => expect(D.dcaProgramError(prog(), accounts)).toBeNull());
+  it.each([
+    ['sans nom', { name: ' ' }, 'Donne un nom au DCA'],
+    ['fréquence inconnue', { freq: 'year' }, 'Choisis une fréquence'],
+    ['jour du mois 32', { day: 32 }, 'Jour du mois entre 1 et 31'],
+    ['jour de semaine 8', { freq: 'week', day: 8 }, 'Choisis le jour de la semaine'],
+    ['date vide', { from: '' }, 'Indique une date de début valide'],
+    ['sans titre', { lines: [] }, 'Ajoute au moins un titre'],
+    ['titre vide', { lines: [{ ticker: '', accId: 'a1', amount: 10 }] }, 'Choisis le titre de chaque ligne'],
+    ['doublon sur le même compte', { lines: [{ ticker: 'MC', accId: 'a1', amount: 10 }, { ticker: 'MC', accId: 'a1', amount: 5 }] }, 'Un titre apparaît deux fois sur le même compte'],
+    ['compte manquant', { lines: [{ ticker: 'MC', accId: '', amount: 10 }] }, 'Choisis le compte de chaque ligne'],
+    ['compte supprimé', { lines: [{ ticker: 'MC', accId: 'zz', amount: 10 }] }, 'Choisis le compte de chaque ligne'],
+    ['montant nul', { lines: [{ ticker: 'MC', accId: 'a1', amount: 0 }] }, 'Indique un montant pour chaque ligne'],
+  ])('refuse : %s', (_, over, msg) => expect(D.dcaProgramError(prog(over), accounts)).toBe(msg));
+  it('le même titre sur deux comptes différents est accepté', () => {
+    expect(D.dcaProgramError(prog({ lines: [{ ticker: 'MC', accId: 'a1', amount: 10 }, { ticker: 'MC', accId: 'a2', amount: 5 }] }), accounts)).toBeNull();
+  });
+});
+
+describe('dcaDataError : données enregistrées (v2)', () => {
+  const goal = (over = {}) => ({ id: 'g1', name: 'Apport', target: 1000, date: '2030-01-01', start: 0, rate: 4, ...over });
+  it('absent, null ou vide : valide', () => {
+    for (const ok of [undefined, null, {}, { v: 2, programs: [], goals: [] }]) expect(D.dcaDataError(ok)).toBeNull();
+  });
+  it('données complètes valides', () => expect(D.dcaDataError({ v: 2, programs: [prog({ pauses: [{ from: '2026-03-01', to: '2026-04-01' }], until: '2027-01-01' })], goals: [goal()], projection: { rl: 2, rr: 7 } })).toBeNull());
+  it.each([
+    ['chaîne', 'x', 'format inattendu'], ['tableau', [], 'format inattendu'],
+    ['DCA non liste', { programs: 'x' }, 'liste des DCA attendue'], ['objectifs non liste', { goals: {} }, 'liste des objectifs attendue'],
+    ['DCA nul', { programs: [null] }, 'DCA n°1 invalide'],
+    ['sans identifiant', { programs: [prog({ id: '' })] }, 'DCA n°1 : identifiant invalide'],
+    ['fréquence inconnue', { programs: [prog({ freq: 'x' })] }, 'DCA n°1 : fréquence invalide'],
+    ['jour de semaine 9', { programs: [prog({ freq: 'week', day: 9 })] }, 'DCA n°1 : jour invalide'],
+    ['date impossible', { programs: [prog({ from: '2026-02-31' })] }, 'DCA n°1 : date de début invalide'],
+    ['fin impossible', { programs: [prog({ until: 'x' })] }, 'DCA n°1 : date de fin invalide'],
+    ['sans titre', { programs: [prog({ lines: [] })] }, 'DCA n°1 : aucun titre'],
+    ['montant négatif', { programs: [prog({ lines: [{ ticker: 'MC', amount: -1 }] })] }, 'DCA n°1 : ligne invalide'],
+    ['pause abîmée', { programs: [prog({ pauses: [{ from: 'x' }] })] }, 'DCA n°1 : pause invalide'],
+    ['échéances abîmées', { programs: [prog({ done: [] })] }, 'DCA n°1 : échéances invalides'],
+    ['second DCA invalide', { programs: [prog(), prog({ id: 'p2', freq: 'x' })] }, 'DCA n°2 : fréquence invalide'],
+    ['objectif sans nom', { goals: [goal({ name: undefined })] }, 'objectif n°1 : identifiant ou nom invalide'],
+    ['objectif cible nulle', { goals: [goal({ target: 0 })] }, 'objectif n°1 : montant cible invalide'],
+    ['projection nulle', { projection: null }, 'hypothèses de projection invalides'],
+  ])('refuse : %s', (_, data, msg) => expect(D.dcaDataError(data)).toBe(msg));
+  it('ancien format : validé avant migration', () => {
+    expect(D.dcaV1DataError({ plans: [{ from: '2024-01-01', budget: 100, day: 5, lines: [{ ticker: 'MC', weight: 100 }] }] })).toBeNull();
+    expect(D.dcaV1DataError({ plans: [{ from: '2024-01-01', budget: 0, day: 5, lines: [] }] })).toBe('plan n°1 : budget invalide');
+    expect(D.dcaV1DataError({ plans: 'x' })).toBe('liste des plans attendue');
+  });
+});
+
+describe('validation des objectifs', () => {
   const goal = { name: 'Apport', target: 1000, date: '2030-01-01' };
   it('objectif valide et erreurs', () => {
     expect(D.dcaGoalError(goal)).toBeNull();
@@ -185,32 +246,6 @@ describe('validation des formulaires', () => {
     expect(D.dcaGoalError({ ...goal, target: NaN })).toBe('Indique un montant cible');
     expect(D.dcaGoalError({ ...goal, date: '' })).toBe('Indique une date cible valide');
   });
-});
-
-describe('dcaDataError : données enregistrées', () => {
-  const plan = (over = {}) => ({ from: '2024-01-01', budget: 100, day: 5, lines: [{ ticker: 'MC', weight: 100, color: '#1' }], ...over });
-  const goal = (over = {}) => ({ id: 'g1', name: 'Apport', target: 1000, date: '2030-01-01', start: 0, rate: 4, ...over });
-  it('absent, null ou objet vide : valide', () => {
-    for (const ok of [undefined, null, {}, { plans: [], goals: [] }]) expect(D.dcaDataError(ok)).toBeNull();
-  });
-  it('données complètes valides', () => expect(D.dcaDataError({ plans: [plan()], goals: [goal()], projection: { rl: 2, rr: 7 } })).toBeNull());
-  it.each([
-    ['chaîne', 'x', 'format inattendu'], ['tableau', [], 'format inattendu'],
-    ['plans non liste', { plans: 'x' }, 'liste des plans attendue'], ['objectifs non liste', { goals: {} }, 'liste des objectifs attendue'],
-    ['plan nul', { plans: [null] }, 'plan n°1 invalide'],
-    ['date d\'effet impossible', { plans: [plan({ from: '2024-02-31' })] }, 'plan n°1 : date d\'effet invalide'],
-    ['budget négatif', { plans: [plan({ budget: -1 })] }, 'plan n°1 : budget invalide'],
-    ['budget texte', { plans: [plan({ budget: '100' })] }, 'plan n°1 : budget invalide'],
-    ['jour 40', { plans: [plan({ day: 40 })] }, 'plan n°1 : jour invalide'],
-    ['sans répartition', { plans: [plan({ lines: [] })] }, 'plan n°1 : répartition absente'],
-    ['poids négatif', { plans: [plan({ lines: [{ ticker: 'MC', weight: -1 }] })] }, 'plan n°1 : ligne de répartition invalide'],
-    ['ticker vide', { plans: [plan({ lines: [{ ticker: '', weight: 100 }] })] }, 'plan n°1 : ligne de répartition invalide'],
-    ['second plan invalide', { plans: [plan(), plan({ budget: 0 })] }, 'plan n°2 : budget invalide'],
-    ['objectif sans nom', { goals: [goal({ name: undefined })] }, 'objectif n°1 : identifiant ou nom invalide'],
-    ['objectif cible nulle', { goals: [goal({ target: 0 })] }, 'objectif n°1 : montant cible invalide'],
-    ['objectif date vide', { goals: [goal({ date: '' })] }, 'objectif n°1 : date cible invalide'],
-    ['projection nulle', { projection: null }, 'hypothèses de projection invalides'],
-  ])('refuse : %s', (_, data, msg) => expect(D.dcaDataError(data)).toBe(msg));
 });
 
 describe('dcaCapitalProjection', () => {

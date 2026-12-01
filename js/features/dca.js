@@ -1,26 +1,28 @@
-// DCA & objectifs : stockage, écran, formulaires (plan / objectif). La projection du patrimoine (hypothèses enregistrées
-// avec les données DCA) est affichée dans l'écran Analyse : renderDcaProjectionNow() + bindDcaProjection().
+// DCA & objectifs : stockage, écrans (liste, détail), formulaires (DCA, « C'est fait », objectif). La projection du patrimoine
+// (hypothèses enregistrées avec les données DCA) est affichée dans l'écran Analyse : renderDcaProjectionNow() + bindDcaProjection().
 // Calculs et validations : js/features/dca-calc.js (purs, testés seuls) ; résolution des ISIN : js/features/dca-isin.js.
-// Dépend, À L APPEL seulement, de S, masked, toast… (mon-patrimoine.js). S.dca est initialisé dans le littéral de S.
+// Dépend, À L'APPEL seulement, de S, masked, toast, recalcHolding, accTotal, refreshMain… (mon-patrimoine.js).
 //
-// Données : S.dca = { plans:[…], goals:[{id,name,target,date,start,rate}], projection?:{rl,rr} } (plans : voir dca-calc.js).
-// Calculs 100 % théoriques (apports prévus), aucun achat n'est écrit dans les comptes.
+// Données (v2) : S.dca = { v:2, programs:[…], goals:[{id,name,target,date,start,rate}], projection?:{rl,rr} } (DCA : voir dca-calc.js).
+// Plusieurs DCA en parallèle, chacun avec sa fréquence ; chaque ligne vise un titre ET un compte. « C'est fait » ajoute les achats
+// réels aux positions du compte (et, au choix, l'apport correspondant) ; « Sauter » marque l'échéance sans achat.
 
 // Un slot par mode (comme les comptes) : le DCA démo ne se mélange pas au DCA réel.
 const STORE_DCA_DEMO = 'patrimoine-dca-demo';
 const STORE_DCA_REAL = 'patrimoine-dca-real';
 const STORE_DCA_LEGACY = 'patrimoine-dca'; // v1.11.97 : slot unique → migré vers le mode courant
 const dcaKey = () => S.isDemo ? STORE_DCA_DEMO : STORE_DCA_REAL;
-const DCA_COLORS = ['#3B82F6','#10B981','#F59E0B','#8B5CF6','#EF4444','#06B6D4'];
 
 // Données illisibles ou invalides : message affiché sur l'écran, et ENREGISTREMENT BLOQUÉ (on n'écrase jamais des données qu'on
 // n'a pas pu lire par une liste vide). Une donnée absente est simplement vide. Effacer le DCA : Réglages → Réinitialiser les données.
 let _dcaLoadError = '';
 function dcaLoadError() { return _dcaLoadError; }
+const _dcaEmpty = () => ({ v: 2, programs: [], goals: [] });
 
-// Charge le slot du mode courant (à rappeler après chaque bascule démo ↔ réel)
+// Charge le slot du mode courant (à rappeler après chaque bascule démo ↔ réel). L'ancien format (plan unique) est validé puis
+// migré en mémoire (dcaMigrate) ; il est réécrit en v2 à la prochaine modification.
 function loadDca() {
-  S.dca = { plans: [], goals: [] };
+  S.dca = _dcaEmpty();
   _dcaLoadError = '';
   try {
     const legacy = localStorage.getItem(STORE_DCA_LEGACY);
@@ -29,25 +31,27 @@ function loadDca() {
       localStorage.removeItem(STORE_DCA_LEGACY);
     }
     const raw = localStorage.getItem(dcaKey());
-    let d = null;
-    if (raw !== null && raw !== undefined) {
-      try { d = JSON.parse(raw); } catch (e) { _dcaLoadError = 'JSON invalide'; return; }
-      const err = dcaDataError(d);
-      if (err) { _dcaLoadError = err; return; }
+    if (raw === null || raw === undefined) return;
+    let d;
+    try { d = JSON.parse(raw); } catch (e) { _dcaLoadError = 'JSON invalide'; return; }
+    if (d && typeof d === 'object' && !Array.isArray(d) && d.v !== 2) {
+      const v1err = dcaV1DataError(d);
+      if (v1err) { _dcaLoadError = v1err; return; }
+      d = dcaMigrate(d, _dcaToday());
     }
-    if (d && Array.isArray(d.plans)) S.dca.plans = d.plans.sort((a,b) => a.from < b.from ? -1 : 1);
-    if (d && Array.isArray(d.goals)) S.dca.goals = d.goals;
-    if (d && d.projection) S.dca.projection = dcaProjectionSettings(d.projection);
-  } catch(e) { _dcaLoadError = (e && e.message) || 'lecture impossible'; }
+    const err = dcaDataError(d);
+    if (err) { _dcaLoadError = err; return; }
+    if (d) S.dca = { v: 2, programs: d.programs || [], goals: d.goals || [], ...(d.projection ? { projection: dcaProjectionSettings(d.projection) } : {}) };
+  } catch (e) { _dcaLoadError = (e && e.message) || 'lecture impossible'; }
 }
 // Écrit le slot du mode courant. Renvoie false (et prévient) si les données lues étaient illisibles ou si l'écriture échoue (quota plein).
 function saveDca() {
   if (_dcaLoadError) { toast('Enregistrement impossible : données DCA illisibles (' + _dcaLoadError + ')'); return false; }
   try { localStorage.setItem(dcaKey(), JSON.stringify(S.dca)); return true; }
-  catch(e) { toast('Enregistrement impossible : ' + ((e && e.message) || 'erreur')); return false; }
+  catch (e) { toast('Enregistrement impossible : ' + ((e && e.message) || 'erreur')); return false; }
 }
 // Modification transactionnelle : applique `mutate`, enregistre, et RESTAURE l'état précédent si l'enregistrement échoue
-// (jamais de plan ou d'objectif affiché mais perdu au rechargement). Renvoie true si tout est enregistré.
+// (jamais de DCA ou d'objectif affiché mais perdu au rechargement). Renvoie true si tout est enregistré.
 function dcaCommit(mutate) {
   if (_dcaLoadError) { saveDca(); return false; }   // prévient sans toucher à rien
   const snap = JSON.stringify(S.dca);
@@ -58,89 +62,163 @@ function dcaCommit(mutate) {
 }
 
 const _dcaToday = () => dcaYmd(new Date());
-function _fmtDate(s) { return dcaParseYmd(s).toLocaleDateString('fr-FR', { day:'numeric', month:'short', year:'numeric' }); }
-function _numIn(v) { return parseFloat(String(v).replace(',', '.')); }
-// Accueil « À surveiller » : prochain investissement programmé dans les 7 jours
+function _fmtDate(s) { return dcaParseYmd(s).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); }
+function _fmtDay(s) { return dcaParseYmd(s).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }); }
+function _numIn(v) { return parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); }
+const _dcaProg = id => S.dca.programs.find(p => p.id === id);
+const _dcaAccName = id => { const a = S.accounts.find(x => x.id === id); return a ? a.name : 'compte à choisir'; };
+
+// Accueil « À surveiller » : échéances à valider (en retard : alerte), puis prochain investissement dans les 7 jours
 HOME_WATCH.dca = () => {
-  if (!S.dca || !S.dca.plans.length) return [];
-  const today = _dcaToday(), next = dcaStats(S.dca.plans, today).next;
-  if (!next || next.date > _hwAddDays(today, 7)) return [];
-  return [{ level: 'soon', when: next.date, go: 'dca', text: `Investissement programmé le ${fmtDate(next.date)}`, sub: masked(next.plan.budget) + ' à répartir' }];
+  if (!S.dca || !S.dca.programs.length) return [];
+  const today = _dcaToday(), out = [];
+  for (const p of S.dca.programs) {
+    if (dcaStatus(p, today) === 'ended') continue;
+    const pend = dcaPending(p, today);
+    if (pend.length) out.push({ level: pend[0] < today ? 'alert' : 'soon', when: pend[0], go: 'dca',
+      text: `DCA « ${p.name} » : ${pend.length > 1 ? pend.length + ' échéances' : 'échéance'} à valider`, sub: masked(dcaProgramAmount(p)) + ' par échéance' });
+    else {
+      const next = dcaStatus(p, today) === 'active' ? dcaNext(p, today) : null;
+      if (next && next <= _hwAddDays(today, 7)) out.push({ level: 'info', when: next, go: 'dca', text: `DCA « ${p.name} » le ${fmtDate(next)}`, sub: masked(dcaProgramAmount(p)) });
+    }
+  }
+  return out;
 };
 
+// Cours d'un titre dans la devise de l'appli (estimation du nombre de parts)
 function dcaPriceRef(ticker) {
   for (const a of S.accounts) for (const h of a.holdings) if (h.ticker === ticker && h.currentPrice) return toRefCcy(h.currentPrice, h.currency || 'EUR');
   const w = S.watchlist.find(w => w.ticker === ticker);
   return w && w.price ? toRefCcy(w.price, w.currency || 'EUR') : null;
 }
+// Cours et devise de cotation d'une ligne pour « C'est fait » : position du compte visé, sinon toute position du titre,
+// sinon favoris, sinon cours relevé au choix du titre ; { price, currency } (price null si inconnu)
+function _dcaLineQuote(l) {
+  const acc = S.accounts.find(a => a.id === l.accId);
+  const own = acc && acc.holdings.find(h => h.ticker === l.ticker && h.currentPrice);
+  const any = own || S.accounts.flatMap(a => a.holdings).find(h => h.ticker === l.ticker && h.currentPrice);
+  if (any) return { price: any.currentPrice, currency: any.currency || 'EUR' };
+  const w = S.watchlist.find(x => x.ticker === l.ticker && x.price);
+  if (w) return { price: w.price, currency: w.currency || 'EUR' };
+  return { price: l.price > 0 ? l.price : null, currency: l.currency || (acc && acc.currency) || 'EUR' };
+}
+
+// Comptes qui peuvent recevoir ce titre : comptes d'investissement (bourse, crypto, assurance-vie, retraite), ni observés ni
+// synchronisés, et règles du compte (crypto, PEA…). Un pays encore inconnu n'écarte pas le PEA : il sera demandé au besoin.
+// (lu à l'appel : js/features/account-rules.js est chargé APRÈS ce fichier)
+function dcaLineAccounts(line) {
+  const types = ACCOUNT_TYPE_GROUPS.filter(g => g.tone !== 'livret').flatMap(g => g.types);
+  return S.accounts.filter(a => types.includes(a.type) && !a.observer && !a.sync).filter(a => {
+    if (!line || !line.type) return true;
+    const err = assetTypeError(a, line.type, line.country);
+    return !err || err.startsWith('PEA : indique le pays');
+  });
+}
+// Compte proposé : celui où le titre est déjà détenu, sinon le compte consulté, sinon le premier compatible
+function dcaDefaultAccount(line) {
+  const ok = dcaLineAccounts(line);
+  const holder = ok.find(a => a.holdings.some(h => h.ticker === line.ticker));
+  return (holder || ok.find(a => a.id === S.accountId) || ok[0] || {}).id || '';
+}
 
 // ═══════════════════════════════════════════════
-// ÉCRAN
+// ÉCRANS : liste des DCA, détail d'un DCA
 // ═══════════════════════════════════════════════
+let _dcaView = null;   // identifiant du DCA affiché en détail (null : liste)
 const _dcaBanner = () => _dcaLoadError
   ? `<div class="oa-banner err" style="margin:10px 20px">Données DCA illisibles : ${esc(_dcaLoadError)}. Rien n'est modifié ni supprimé ; l'enregistrement est bloqué tant que ces données ne sont pas corrigées (Réglages → Réinitialiser les données les efface).</div>`
   : '';
+const _dcaSec = (t, extra = '') => `<div class="t-section px" style="padding:20px 20px 8px;display:flex;align-items:center;justify-content:space-between">${t}${extra}</div>`;
+const _dcaPct = n => (Math.round(n * 10) / 10).toString().replace('.', ',');
 
 function renderDca() {
-  const today = _dcaToday(), st = dcaStats(S.dca.plans, today), plan = st.current;
-  const header = `${moduleBarHTML('dca', "Investissement programmé et objectifs — calculs théoriques, aucun ordre passé")}${_dcaBanner()}`;
-  const sec = t => `<div class="t-section px" style="padding:20px 20px 8px">${t}</div>`;
-  if (!plan) return header + `<div style="text-align:center;padding:50px 20px;color:var(--text2)">
-    <div style="font-size:40px;margin-bottom:12px">📈</div>
-    <div style="font-size:15px;font-weight:600">Aucun plan DCA</div>
-    <div class="t-sm" style="margin:6px 0 18px">Définis un budget mensuel et sa répartition entre tes titres.</div>
-    <button class="form-submit" id="js-dca-cfg" style="max-width:260px">Configurer le plan</button>
-  </div>` + renderDcaGoals(null, today);
-
-  const pct = n => (Math.round(n * 100) / 100).toString().replace('.', ',');
-  const lines = plan.lines.map(l => {
-    const amt = plan.budget * l.weight / 100, px = dcaPriceRef(l.ticker);
-    return `<div class="s-item" style="cursor:default">
-      <div class="s-ico" style="background:${l.color}22"><span style="width:12px;height:12px;border-radius:50%;background:${l.color}"></span></div>
-      <div class="flex1 col gap4"><div class="s-name">${esc(l.name || l.ticker)}</div>
-        <div class="s-sub">${esc(l.ticker)} · ${pct(l.weight)} %${px ? ` · ≈ ${(amt / px).toLocaleString('fr-FR', { maximumFractionDigits: 3 })} part(s)` : ''}</div></div>
-      <div style="font-weight:700">${masked(amt)}</div>
-    </div>`;
-  }).join('');
-
-  const maxC = st.proj.length ? st.proj[st.proj.length - 1].cumul : 1;
-  const bars = st.proj.map((p, i) => `<div class="dca-bar" data-i="${i}" data-date="${p.date}" data-cumul="${p.cumul}" style="flex:1;background:var(--accent);opacity:${i === 0 ? 1 : .55};border-radius:4px 4px 0 0;height:${Math.max(4, p.cumul / maxC * 100)}%;cursor:pointer"></div>`).join('');
-
-  const hist = [...S.dca.plans].reverse().map(p => `<div class="s-item" style="cursor:default">
-      <div class="flex1 col gap4"><div class="s-name">${_fmtDate(p.from)}${p === plan ? ' · en vigueur' : ''}</div>
-        <div class="s-sub">${S.privacy ? '● ● ●' : fmtCur(p.budget)}/mois · le ${p.day} · ${p.lines.map(l => esc(l.ticker) + ' ' + pct(l.weight) + '%').join(', ')}</div></div>
-      <div class="dr-btn" data-plandel="${p.from}">✕</div>
-    </div>`).join('');
-  const unresolved = S.dca.plans.some(p => (p.lines || []).some(l => l && l.isin && !l.resolved));
-
+  const p = _dcaView && _dcaProg(_dcaView);
+  if (p) return renderDcaDetail(p);
+  _dcaView = null;
+  const today = _dcaToday(), progs = S.dca.programs;
+  const header = `${moduleBarHTML('dca', "Investissements programmés et objectifs")}${_dcaBanner()}`;
+  const monthly = dcaMonthlyTotal(progs, today);
+  const invested = progs.reduce((s, x) => s + dcaTotals(x).invested, 0);
+  const pending = progs.filter(x => dcaStatus(x, today) !== 'ended').map(x => ({ p: x, d: dcaPending(x, today) })).filter(x => x.d.length)
+    .sort((a, b) => a.d[0] < b.d[0] ? -1 : 1);
+  const card = x => {
+    const st = dcaStatus(x, today), pend = dcaPending(x, today), next = st === 'active' ? dcaNext(x, today) : null;
+    const accs = [...new Set(x.lines.map(l => l.accId))].map(_dcaAccName);
+    const when = pend.length ? `<div class="dca-when due">${pend.length > 1 ? pend.length + ' échéances à valider' : (pend[0] === today ? "À faire aujourd'hui" : 'À valider · ' + _fmtDay(pend[0]))}</div>`
+      : st === 'ended' ? `<div class="dca-when">Terminé le ${_fmtDate(x.until)}</div>`
+      : st === 'paused' ? '<div class="dca-when">En pause</div>'
+      : `<div class="dca-when">${next ? 'Prochaine : ' + _fmtDay(next) : 'Aucune échéance prévue'}</div>`;
+    return `<div class="dca-card tap" data-dca="${esc(x.id)}">
+      <div class="dca-card-top"><div class="dca-card-name">${esc(x.name)}</div><div class="dca-card-amt">${masked(dcaProgramAmount(x))}</div></div>
+      <div class="dca-card-meta"><span class="dca-freq">${esc(dcaFreqLabel(x))}</span><span class="t-sm">${x.lines.length} titre${x.lines.length > 1 ? 's' : ''} · ${esc(accs.join(', '))}</span></div>
+      ${when}</div>`;
+  };
+  const group = (title, list) => list.length ? _dcaSec(`${title} · ${list.length}`) + `<div class="dca-cards">${list.map(card).join('')}</div>` : '';
+  const active = progs.filter(x => dcaStatus(x, today) === 'active'), paused = progs.filter(x => dcaStatus(x, today) === 'paused'), ended = progs.filter(x => dcaStatus(x, today) === 'ended');
+  const empty = !progs.length ? `<div style="text-align:center;padding:40px 20px 10px;color:var(--text2)">
+      <div style="font-size:15px;font-weight:600;color:var(--text)">Aucun DCA</div>
+      <div class="t-sm" style="margin:6px 0 0">Programme un investissement régulier : titres, comptes, montant et fréquence.</div></div>` : '';
   return header + `
-  <div class="px" style="margin-top:14px"><button class="form-submit" id="js-dca-cfg" style="margin-top:0">Modifier le plan / changer de stratégie</button>
-  ${unresolved ? '<button type="button" class="form-submit" id="js-dca-sync" style="margin-top:10px">Résoudre les ISIN non reconnus</button>' : ''}</div>
-  ${sec('Mon rythme')}
-  <div class="s-group">
-    <div class="s-item" style="cursor:default"><div class="flex1 s-name">Budget mensuel</div><div style="font-weight:800">${masked(plan.budget)}</div></div>
-    <div class="s-item" style="cursor:default"><div class="flex1 s-name">Cumul théorique à ce jour</div><div style="font-weight:800">${masked(st.cumul)}</div></div>
-    <div class="s-item" style="cursor:default"><div class="flex1 s-name">Échéances passées</div><div style="font-weight:800">${st.past.length}</div></div>
-  </div>
-  ${sec(`Prochaine répartition${st.next ? ' · ' + _fmtDate(st.next.date) : ''}`)}
-  <div class="s-group">${lines}</div>
-  ${sec('Et dans 12 échéances ?')}
-  <div class="s-group" style="padding:14px 16px">
-    <div style="display:flex;align-items:flex-end;gap:4px;height:90px">${bars}</div>
-    <div id="dca-bar-info" class="t-sm" style="margin-top:10px;text-align:center">${st.proj.length ? `${_fmtDate(st.proj[0].date)} → ${_fmtDate(st.proj[st.proj.length - 1].date)} · ${masked(maxC)} cumulés (sans rendement)` : '—'}</div>
-  </div>
-  ${renderDcaGoals(plan, today)}
-  ${sec('Historique des stratégies')}
-  <div class="s-group">${hist}</div>
-  <div class="t-sm px" style="padding:14px 20px 30px">Cumul = somme des apports prévus par le plan, pas une valeur de portefeuille. Les données sont stockées sur cet appareil.</div>`;
+  <div class="px" style="margin-top:12px;display:flex;justify-content:flex-end"><button class="oa-add" id="js-dca-new">+ Nouveau DCA</button></div>
+  ${progs.length ? `<div class="dca-sum">
+    <div><div class="dca-sum-k">Par mois (équivalent)</div><div class="dca-sum-v">${masked(monthly)}</div></div>
+    <div><div class="dca-sum-k">Investi via DCA</div><div class="dca-sum-v">${masked(invested)}</div></div></div>` : ''}
+  ${pending.map(({ p: x, d }) => `<div class="dca-due">
+    <div class="flex1"><div class="dca-due-t">${d[0] === today ? 'Échéance du jour' : 'Échéance du ' + _fmtDay(d[0])} : ${esc(x.name)}</div>
+      <div class="t-sm">${masked(dcaProgramAmount(x))} · ${x.lines.length} titre${x.lines.length > 1 ? 's' : ''}${d.length > 1 ? ` · ${d.length - 1} autre${d.length > 2 ? 's' : ''} ensuite` : ''}</div></div>
+    <button class="dca-done-btn" data-done="${esc(x.id)}">C'est fait</button></div>`).join('')}
+  ${empty}
+  ${group('En cours', active)}${group('En pause', paused)}${group('Terminés', ended)}
+  ${renderDcaGoals(monthly, today)}
+  <div class="t-sm px" style="padding:14px 20px 30px">« C'est fait » ajoute les achats réels aux positions des comptes. Les données sont stockées sur cet appareil.</div>`;
 }
 
-function renderDcaGoals(plan, today) {
-  const sec = `<div class="t-section px" style="padding:20px 20px 8px;display:flex;align-items:center;justify-content:space-between">Objectifs<div class="dr-btn" id="js-goal-add" style="font-size:18px">+</div></div>`;
-  if (!S.dca.goals.length) return sec + `<div class="t-sm px" style="padding-bottom:8px">Aucun objectif. Ajoute un montant cible et une date pour savoir si ton plan y mène.</div>`;
-  const budget = plan ? plan.budget : 0;
+function renderDcaDetail(p) {
+  const today = _dcaToday(), st = dcaStatus(p, today), pend = dcaPending(p, today), next = st === 'active' ? dcaNext(p, today) : null;
+  const total = dcaProgramAmount(p), t = dcaTotals(p);
+  const noAcc = p.lines.some(l => !S.accounts.some(a => a.id === l.accId));
+  const lines = p.lines.map(l => {
+    const px = dcaPriceRef(l.ticker);
+    return `<div class="s-item" style="cursor:default">
+      <div class="flex1 col gap4" style="min-width:0"><div class="s-name">${esc(l.name || l.ticker)}</div>
+        <div class="s-sub">${esc(l.ticker)} · ${esc(_dcaAccName(l.accId))}${px ? ` · ≈ ${(l.amount / px).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} part(s)` : ''}</div></div>
+      <div style="text-align:right"><div style="font-weight:800">${masked(l.amount)}</div><div class="t-sm">${_dcaPct(total ? l.amount / total * 100 : 0)} %</div></div>
+    </div>`;
+  }).join('');
+  const hist = Object.entries(p.done || {}).sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 24).map(([d, x]) => `<div class="s-item${x.status === 'skipped' ? ' tap' : ''}" ${x.status === 'skipped' ? `data-undo="${d}"` : ''} style="cursor:${x.status === 'skipped' ? 'pointer' : 'default'}">
+      <span class="dca-dot ${x.status}"></span>
+      <div class="flex1 s-name" style="font-size:13px${x.status === 'skipped' ? ';color:var(--text2)' : ''}">${_fmtDate(d)} · ${x.status === 'done' ? 'fait' : 'sautée'}</div>
+      <div style="font-size:13px;font-weight:700">${x.status === 'done' ? masked(x.amount) : '—'}</div></div>`).join('');
+  const due = pend[0] || next;
+  return `${backBarHTML('Mes DCA')}${_dcaBanner()}
+  <div class="px" style="margin-top:6px;display:flex;align-items:flex-start;gap:10px">
+    <div class="flex1"><div style="font-size:22px;font-weight:800;letter-spacing:-.4px">${esc(p.name)}</div>
+      <div class="t-sm" style="margin-top:2px">${esc(dcaFreqLabel(p))} · depuis le ${_fmtDate(p.from)}${st === 'paused' ? ' · en pause' : ''}${st === 'ended' ? ` · terminé le ${_fmtDate(p.until)}` : ''}</div></div>
+    <button class="oa-act" id="js-dca-edit" style="flex:0 0 auto;padding:0 14px">Modifier</button>
+  </div>
+  ${noAcc ? `<div class="oa-banner" style="margin:12px 20px 0">Choisis le compte de chaque titre (Modifier) pour pouvoir valider les échéances.</div>` : ''}
+  ${due ? `<div class="dca-due" style="margin-top:14px">
+    <div class="flex1"><div class="t-sm" style="font-weight:700;text-transform:uppercase;letter-spacing:.4px">${pend.length ? (pend.length > 1 ? `${pend.length} échéances à valider · ` : 'À valider · ') : 'Prochaine échéance · '}${_fmtDay(due)}</div>
+      <div class="dca-sum-v" style="margin-top:2px">${masked(total)}</div></div>
+    ${pend.length ? `<button class="dca-done-btn" data-done="${esc(p.id)}">C'est fait</button>` : ''}</div>` : ''}
+  ${_dcaSec('Répartition')}<div class="s-group">${lines}</div>
+  <div class="dca-sum" style="margin-top:12px">
+    <div><div class="dca-sum-k">Investi</div><div class="dca-sum-v">${masked(t.invested)}</div></div>
+    <div><div class="dca-sum-k">Échéances</div><div class="dca-sum-v" style="font-size:16px">${t.done} faite${t.done > 1 ? 's' : ''}${t.skipped ? ` · ${t.skipped} sautée${t.skipped > 1 ? 's' : ''}` : ''}</div></div></div>
+  ${hist ? _dcaSec('Historique') + `<div class="s-group">${hist}</div><div class="t-sm px" style="padding:8px 20px 0">Touche une échéance sautée pour la remettre à faire.</div>` : ''}
+  <div class="px" style="display:flex;gap:10px;margin-top:16px">
+    ${st === 'ended' ? '' : `<button class="oa-act" id="js-dca-pause">${st === 'paused' ? 'Reprendre' : 'Mettre en pause'}</button>
+    <button class="oa-act" id="js-dca-stop" style="color:var(--loss)">Arrêter</button>`}
+    <button class="oa-act" id="js-dca-del" style="color:var(--loss)">Supprimer</button>
+  </div>
+  <div class="t-sm px" style="padding:14px 20px 30px">Arrêter garde l'historique ; supprimer efface le DCA et son historique (les achats déjà ajoutés aux comptes restent).</div>`;
+}
+
+function renderDcaGoals(monthly, today) {
+  const sec = _dcaSec('Objectifs', '<div class="dr-btn" id="js-goal-add" style="font-size:18px">+</div>');
+  if (!S.dca.goals.length) return sec + `<div class="t-sm px" style="padding-bottom:8px">Aucun objectif. Ajoute un montant cible et une date pour savoir si tes DCA y mènent.</div>`;
   return sec + `<div class="s-group">` + S.dca.goals.map(g => {
-    const c = dcaGoalCalc(g, budget, today);
+    const c = dcaGoalCalc(g, monthly, today);
     return `<div class="s-item tap" data-goal="${g.id}" style="flex-wrap:wrap">
       <div class="flex1 col gap4"><div class="s-name">${esc(g.name)}</div>
         <div class="s-sub">Cible ${S.privacy ? '● ● ●' : fmtCur(g.target)} · ${_fmtDate(g.date)} · ${g.rate || 0} %/an</div></div>
@@ -152,13 +230,13 @@ function renderDcaGoals(plan, today) {
 }
 
 // Projection du patrimoine FINANCIER à 1, 3, 5, 10, 15 et 20 ans (hypothèses modifiables, enregistrées avec les données DCA).
-// Affichée dans l'écran Analyse (js/screens/analysis.js) ; le versement mensuel vient du plan DCA en vigueur.
-function renderDcaProjectionNow() { return renderDcaProjection(dcaPlanAt(S.dca.plans, _dcaToday())); }
-function renderDcaProjection(plan) {
+// Affichée dans l'écran Analyse (js/screens/analysis.js) ; le versement mensuel = total des DCA actifs ramené au mois.
+function renderDcaProjectionNow() { return renderDcaProjection(dcaMonthlyTotal(S.dca.programs, _dcaToday())); }
+function renderDcaProjection(monthly) {
   const title = '<div class="t-section px" style="padding:20px 20px 8px">Projection du patrimoine</div>';
-  const set = dcaProjectionSettings(S.dca.projection), monthly = plan ? plan.budget : 0;
+  const set = dcaProjectionSettings(S.dca.projection), has = monthly > 0;
   let base, rows;
-  try { base = dcaProjectionBase(S.accounts, a => accCash(a)); rows = dcaProjectionRows(base, monthly, set); }
+  try { base = dcaProjectionBase(S.accounts, a => accCash(a)); rows = dcaProjectionRows(base, monthly || 0, set); }
   catch (error) { return title + `<div class="t-sm px">Projection indisponible : ${esc(error.message)}</div>`; }
   const k = v => S.privacy ? '● ● ●' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: S.currency, maximumFractionDigits: 0 }).format(v);
   const input = (key, label) => `<label style="flex:1;display:block"><span class="form-label">${label}</span><input class="form-input" id="dca-proj-${key}" data-dca-return="${key}" type="number" min="${DCA_RETURN_MIN}" max="${DCA_RETURN_MAX}" step="0.1" inputmode="decimal" value="${set[key]}"></label>`;
@@ -168,9 +246,9 @@ function renderDcaProjection(plan) {
     ${line('dont liquidités', masked(base.liquid), 't-sm')}
     ${line('dont autres actifs', masked(base.risk), 't-sm')}
     <div style="border-top:1px solid var(--border);margin-top:8px"></div>
-    ${line('DCA mensuel', plan ? `<b>${masked(monthly)}</b>` : '—')}
-    ${plan ? '' : '<div class="t-sm" style="margin-top:8px">Aucun plan en vigueur : projection sans versements.</div>'}
-    <div class="tap" data-go-dca="1" style="margin-top:10px;color:var(--accent);font-size:13px;font-weight:700;cursor:pointer">${plan ? 'Modifier le plan DCA →' : 'Créer un plan DCA →'}</div>
+    ${line('DCA par mois (équivalent)', has ? `<b>${masked(monthly)}</b>` : '—')}
+    ${has ? '' : '<div class="t-sm" style="margin-top:8px">Aucun DCA actif : projection sans versements.</div>'}
+    <div class="tap" data-go-dca="1" style="margin-top:10px;color:var(--accent);font-size:13px;font-weight:700;cursor:pointer">${has ? 'Gérer mes DCA →' : 'Créer un DCA →'}</div>
   </div>
   <div style="display:flex;gap:10px;margin:12px 20px 0">${input('rl', 'Liquidités (%/an)')}${input('rr', 'Autres actifs (%/an)')}</div>
   <div class="s-group dca-proj" style="margin-top:12px;padding:4px 14px 8px">
@@ -179,14 +257,14 @@ function renderDcaProjection(plan) {
   </div>
   <div class="t-sm px" style="padding:12px 20px">Rendements annuels effectifs. Liquidités : ${set.rl} %. Autres actifs : prudent ${Math.max(DCA_RETURN_MIN, set.rr - 3)} %, central ${set.rr} %, optimiste ${set.rr + 3} %.
   Les liquidités comprennent le cash non investi et les positions de type Cash. Les comptes observateurs et l'immobilier sont exclus.
-  Le budget en vigueur aujourd'hui est maintenu constant et investi dans les autres actifs en fin de mois ; les changements de stratégie futurs ne sont pas pris en compte.
+  Les DCA actifs aujourd'hui, ramenés au mois, sont maintenus constants et investis dans les autres actifs en fin de mois.
   Ni frais, ni fiscalité, ni inflation : simulation, pas prévision. Hypothèses enregistrées sur cet appareil, séparément en démo et en réel.</div>`;
 }
 
 // ═══════════════════════════════════════════════
-// FORMULAIRES (plan / objectif)
+// FENÊTRE (une seule à la fois) : DCA, « C'est fait », objectif
 // ═══════════════════════════════════════════════
-let _dcaDraft = null, _dcaGoalDraft = null;
+let _dcaDraft = null, _dcaGoalDraft = null, _dcaDoneDraft = null;
 function openDcaModal(html) {
   document.getElementById('dca-modal-body').innerHTML = html;
   document.getElementById('dca-modal-bg').classList.add('show');
@@ -195,108 +273,320 @@ function openDcaModal(html) {
 function closeDcaModal() {
   document.getElementById('dca-modal-bg').classList.remove('show');
   document.getElementById('dca-modal-sheet').classList.remove('show');
-  _dcaDraft = _dcaGoalDraft = null;
+  _dcaDraft = _dcaGoalDraft = _dcaDoneDraft = null;
 }
 const _dcaHead = t => `<div class="oa-head" style="margin-bottom:16px">
   <div class="modal-title" style="margin-bottom:0">${t}</div>
   <div id="dca-close" class="oa-x">✕</div></div>`;
 
-// Dans le BROUILLON seulement, `weight` est la valeur saisie dans le mode actif (% ou montant).
-// Les plans enregistrés conservent toujours des poids en pourcentages.
-function dcaPlanModalHTML() {
-  const p = _dcaDraft, amountMode = p.mode === 'amt', cur = esc(S.currency || 'EUR');
-  const opts = Object.entries(SECURITIES_DB).map(([t, d]) => `<option value="${esc(t)}">${esc(d.name)}</option>`).join('');
-  return _dcaHead('Plan DCA') + `<datalist id="dca-tickers">${opts}</datalist>
+// ── DCA : création / modification ──
+// Brouillon : { id?, name, freq, day, from, mode:'amt'|'pct', budget, lines:[{ ticker, name, accId, v (montant ou %), type?, … }] }
+function openDcaForm(id) {
+  const p = id && _dcaProg(id);
+  _dcaDraft = p
+    ? { id: p.id, name: p.name, freq: p.freq, day: p.day, from: p.from, mode: p.mode || 'amt', budget: p.budget || dcaProgramAmount(p),
+        lines: p.lines.map(l => ({ ...l, v: p.mode === 'pct' ? (l.pct ?? Math.round(l.amount / dcaProgramAmount(p) * 1e4) / 100) : l.amount })) }
+    : { name: '', freq: 'month', day: 5, from: _dcaToday(), mode: 'amt', budget: 0, lines: [{ ticker: '', name: '', accId: '', v: NaN }] };
+  if (p) _dcaDraft.lines.forEach(l => { if (!l.accId) l.accId = dcaDefaultAccount(l); });   // reprise de l'ancien plan : compte proposé
+  _dcaRenderForm();
+}
+function _dcaFormHTML() {
+  const d = _dcaDraft, weekly = d.freq === 'week' || d.freq === '2weeks', cur = esc(S.currency || 'EUR'), pct = d.mode === 'pct';
+  const accOpts = l => {
+    const list = dcaLineAccounts(l);
+    if (l.accId && !list.some(a => a.id === l.accId)) { const a = S.accounts.find(x => x.id === l.accId); if (a) list.push(a); }
+    return `<option value="">Compte…</option>` + list.map(a => `<option value="${esc(a.id)}"${a.id === l.accId ? ' selected' : ''}>${esc(a.name)}</option>`).join('');
+  };
+  return _dcaHead(d.id ? 'Modifier le DCA' : 'Nouveau DCA') + `
+    <div class="form-row"><div class="form-field"><div class="form-label">Nom</div><input class="form-input" id="dca-name" value="${esc(d.name)}" placeholder="ETF Monde" autocomplete="off"></div></div>
+    <div class="form-label" style="margin-bottom:6px">Fréquence</div>
+    <div class="type-btns" style="margin-bottom:12px">${Object.entries(DCA_FREQS).map(([k, f]) => `<div class="type-btn${d.freq === k ? ' on' : ''}" data-dfreq="${k}">${f.short}</div>`).join('')}</div>
     <div class="form-row">
-      <div class="form-field"><div class="form-label">Budget mensuel</div><input class="form-input" id="dca-budget" type="number" min="0" step="any" inputmode="decimal" value="${p.budget || ''}" placeholder="500"></div>
-      <div class="form-field"><div class="form-label">Jour du mois</div><input class="form-input" id="dca-day" type="number" min="1" max="31" inputmode="numeric" value="${p.day}"></div>
+      <div class="form-field"><div class="form-label">${weekly ? 'Jour de la semaine' : 'Jour du mois'}</div>
+        ${weekly ? `<select class="form-input" id="dca-day">${DCA_WEEKDAYS.map((w, i) => `<option value="${i + 1}"${d.day === i + 1 ? ' selected' : ''}>${w}</option>`).join('')}</select>`
+          : `<input class="form-input" id="dca-day" type="number" min="1" max="31" inputmode="numeric" value="${Number.isInteger(d.day) ? d.day : ''}">`}</div>
+      <div class="form-field"><div class="form-label">À partir du</div><input class="form-input" id="dca-from" type="date" value="${d.from}"></div>
     </div>
-    <div class="form-row"><div class="form-field"><div class="form-label">Date d'effet</div><input class="form-input" id="dca-from" type="date" value="${p.from}"></div></div>
-    <div class="form-label" style="margin-bottom:8px">Répartition</div>
-    <div class="type-btns" style="margin-bottom:10px">
-      <div class="type-btn${amountMode ? '' : ' on'}" data-dmode="pct">En %</div>
-      <div class="type-btn${amountMode ? ' on' : ''}" data-dmode="amt">En montant (${cur})</div>
+    <div style="display:flex;align-items:center;gap:8px;margin:4px 0 8px">
+      <div class="form-label flex1" style="margin:0">Titres</div>
+      <div class="type-btns" style="flex:0 0 auto;width:110px;margin:0"><div class="type-btn${pct ? '' : ' on'}" data-dmode="amt">${cur}</div><div class="type-btn${pct ? ' on' : ''}" data-dmode="pct">%</div></div>
     </div>
-    ${p.lines.map((l, i) => `<div class="dca-line" data-i="${i}" style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
-      <input class="form-input dl-t" list="dca-tickers" placeholder="Ticker ou ISIN" value="${esc(l.ticker)}" style="flex:1;min-width:0">
-      <input class="form-input dl-w" type="number" min="0" ${amountMode ? '' : 'max="100"'} step="any" inputmode="decimal" placeholder="${amountMode ? cur : '%'}" value="${Number.isFinite(l.weight) ? l.weight : ''}" style="width:86px">
-      <input class="dl-c" type="color" value="${l.color}" style="width:34px;height:34px;border:none;background:none;padding:0">
-      <div class="dr-btn${p.lines.length <= 1 ? ' off' : ''}" data-ldel="${i}">✕</div></div>`).join('')}
-    <div style="display:flex;align-items:center;justify-content:space-between;margin:4px 0 14px">
+    ${pct ? `<div class="form-row"><div class="form-field"><div class="form-label">Montant par échéance</div><input class="form-input" id="dca-budget" type="number" min="0" step="any" inputmode="decimal" value="${d.budget || ''}" placeholder="200"></div></div>` : ''}
+    ${d.lines.map((l, i) => `<div class="dca-line" data-i="${i}">
+      <div class="ac-wrap" style="display:flex;gap:8px;align-items:center">
+        <input class="form-input dl-q" placeholder="Nom, ticker ou ISIN" value="${esc(l.ticker ? `${l.ticker} · ${l.name || l.ticker}` : (l.q || ''))}" autocomplete="off" style="flex:1;min-width:0">
+        <div class="dr-btn${d.lines.length <= 1 ? ' off' : ''}" data-ldel="${i}" aria-label="Retirer la ligne">✕</div>
+        <div class="ac-list hidden dl-ac"></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <select class="form-input dl-acc" style="flex:1;min-width:0">${accOpts(l)}</select>
+        <input class="form-input dl-v" type="number" min="0" step="any" inputmode="decimal" placeholder="${pct ? '%' : cur}" value="${Number.isFinite(l.v) ? l.v : ''}" style="width:96px;text-align:right">
+      </div></div>`).join('')}
+    <div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0 14px">
       <div class="dr-row" id="dca-ladd" style="padding:6px 0;color:var(--accent)">+ Ajouter un titre</div>
       <div id="dca-total" class="t-sm" style="font-weight:700"></div></div>
-    <div class="t-sm" style="margin-bottom:10px">En montants, un écart maximal d'un centime avec le budget est normalisé à l'enregistrement.</div>
-    <button class="form-submit" id="dca-save">Enregistrer le plan</button>`;
+    <button class="form-submit" id="dca-save">Enregistrer le DCA</button>`;
 }
-// Lit le formulaire : un champ vide ou illisible donne NaN, refusé ensuite par la validation (jamais remplacé par 0 ou 1 en silence)
-function readDcaPlanForm() {
-  const b = document.getElementById('dca-modal-body'), p = _dcaDraft;
-  p.budget = _numIn(b.querySelector('#dca-budget').value);
-  p.day = Number(b.querySelector('#dca-day').value);
-  p.from = b.querySelector('#dca-from').value;
-  p.lines = [...b.querySelectorAll('.dca-line')].map(r => ({
-    ticker: r.querySelector('.dl-t').value.trim().toUpperCase(),
-    weight: _numIn(r.querySelector('.dl-w').value),
-    color: r.querySelector('.dl-c').value,
-  }));
-}
-// Répartition saisie → poids (%) validés, selon le mode du brouillon (lève une erreur au message affichable)
-function _dcaDraftWeights(p) {
-  const values = p.lines.map(l => l.weight);
-  return p.mode === 'amt' ? dcaAmountsToWeights(values, p.budget) : dcaNormalizeWeights(values);
+function _dcaRenderForm() { openDcaModal(_dcaFormHTML()); dcaUpdateTotal(); }
+// Lit le formulaire dans le brouillon : un champ vide ou illisible donne NaN, refusé ensuite (jamais remplacé en silence)
+function readDcaForm() {
+  const b = document.getElementById('dca-modal-body'), d = _dcaDraft;
+  d.name = b.querySelector('#dca-name').value.trim();
+  d.day = Number(b.querySelector('#dca-day').value);
+  d.from = b.querySelector('#dca-from').value;
+  const bud = b.querySelector('#dca-budget'); if (bud) d.budget = _numIn(bud.value);
+  b.querySelectorAll('.dca-line').forEach(r => {
+    const l = d.lines[+r.dataset.i]; if (!l) return;
+    l.accId = r.querySelector('.dl-acc').value;
+    l.v = _numIn(r.querySelector('.dl-v').value);
+    if (!l.ticker) l.q = r.querySelector('.dl-q').value;
+  });
 }
 function dcaUpdateTotal() {
-  const b = document.getElementById('dca-modal-body');
-  if (!b || !_dcaDraft) return;
-  const el = b.querySelector('#dca-total'); if (!el) return;
-  const values = [...b.querySelectorAll('.dl-w')].map(i => _numIn(i.value));
-  const total = values.reduce((s, v) => s + v, 0), budget = _numIn(b.querySelector('#dca-budget').value);
-  const label = Number.isFinite(total) ? (Math.round(total * 100) / 100).toLocaleString('fr-FR') : '—';
-  el.textContent = _dcaDraft.mode === 'amt' ? `Total : ${label} / ${Number.isFinite(budget) ? budget : '—'}` : `Total : ${label} %`;
+  const b = document.getElementById('dca-modal-body'), el = b && b.querySelector('#dca-total');
+  if (!el || !_dcaDraft) return;
+  const vals = [...b.querySelectorAll('.dl-v')].map(i => _numIn(i.value)), tot = vals.reduce((s, v) => s + (Number.isFinite(v) ? v : 0), 0);
+  if (_dcaDraft.mode === 'pct') {
+    const ok = Math.abs(tot - 100) <= 0.01;
+    el.textContent = `Total : ${_dcaPct(tot)} %`; el.style.color = ok ? 'var(--gain)' : 'var(--loss)';
+  } else {
+    el.textContent = `Total par échéance : ${fmtCur(tot)}`; el.style.color = tot > 0 ? 'var(--gain)' : 'var(--text2)';
+  }
+}
+// Bascule montants ↔ % : conversion au centime (dca-calc.js) ; sans total valide, on ne convertit pas (rien n'est effacé)
+function switchDcaMode(mode) {
+  readDcaForm();
+  const d = _dcaDraft, vals = d.lines.map(l => l.v);
   try {
-    if (_dcaDraft.mode === 'amt') dcaAmountsToWeights(values, budget); else dcaNormalizeWeights(values);
-    el.style.color = 'var(--gain)';
-  } catch (error) { el.style.color = 'var(--loss)'; }
+    if (mode === 'pct') {
+      const total = vals.reduce((s, v) => s + v, 0);
+      if (!(total > 0)) return toast('Indique les montants avant de passer en %');
+      const w = dcaAmountsToWeights(vals, total);
+      d.budget = Math.round(total * 100) / 100;
+      d.lines.forEach((l, i) => { l.v = Math.round(w[i] * 100) / 100; });
+    } else {
+      if (!(d.budget > 0)) return toast('Indique le montant par échéance avant de passer en montants');
+      const a = dcaWeightsToAmounts(dcaNormalizeWeights(vals), d.budget);
+      d.lines.forEach((l, i) => { l.v = a[i]; });
+    }
+    d.mode = mode;
+  } catch (error) { return toast(error.message); }
+  _dcaRenderForm();
 }
-function openDcaPlanModal() {
-  const cur = dcaStats(S.dca.plans, _dcaToday()).current, today = _dcaToday();
-  _dcaDraft = cur
-    ? { mode: 'pct', budget: cur.budget, day: cur.day, from: today, lines: cur.lines.map(l => ({ ticker: l.ticker, weight: l.weight, color: l.color })) }
-    : { mode: 'pct', budget: 0, day: 5, from: today, lines: [{ ticker: '', weight: 100, color: DCA_COLORS[0] }] };
-  openDcaModal(dcaPlanModalHTML()); dcaUpdateTotal();
-}
-function saveDcaPlan() {
-  readDcaPlanForm();
-  const p = _dcaDraft;
-  const err = dcaPlanError(p);
+function saveDcaForm() {
+  readDcaForm();
+  const d = _dcaDraft;
+  let amounts;
+  try {
+    if (d.mode === 'pct') {
+      if (!(d.budget > 0)) return toast('Indique le montant par échéance');
+      amounts = dcaWeightsToAmounts(dcaNormalizeWeights(d.lines.map(l => l.v)), d.budget);
+    } else amounts = d.lines.map(l => (Number.isFinite(l.v) ? Math.round(l.v * 100) / 100 : NaN));
+  } catch (error) { return toast(error.message); }
+  const total = amounts.reduce((s, v) => s + (v || 0), 0);
+  const lines = d.lines.map((l, i) => {
+    const { v, q, ...rest } = l;
+    return { ...rest, amount: amounts[i], pct: total ? Math.round(amounts[i] / total * 1e4) / 100 : 0 };
+  });
+  const prog = { name: d.name, freq: d.freq, day: d.day, from: d.from, mode: d.mode, ...(d.mode === 'pct' ? { budget: d.budget } : {}), lines };
+  const err = dcaProgramError(prog, S.accounts);
   if (err) return toast(err);
-  let lines;
-  try { lines = dcaBuildLines(p.lines, _dcaDraftWeights(p), { plans: S.dca.plans, securities: SECURITIES_DB, watchlist: S.watchlist, isinMap: typeof ISIN_MAP !== 'undefined' ? ISIN_MAP : null }); }
-  catch (error) { return toast(error.message); }
-  const plan = { from: p.from, budget: p.budget, day: p.day, lines };
-  // Même date d'effet : on remplace ; sinon on ajoute (l'historique des stratégies est conservé)
-  if (!dcaCommit(() => { S.dca.plans = S.dca.plans.filter(x => x.from !== plan.from).concat(plan).sort((a, b) => a.from < b.from ? -1 : 1); })) return;
-  closeDcaModal(); renderScreen('dca'); toast('Plan DCA enregistré ✓');
+  const old = d.id && _dcaProg(d.id);
+  const saved = old ? { ...old, ...prog } : { id: 'dca_' + Date.now().toString(36), ...prog, done: {}, trackFrom: prog.from };
+  if (d.mode !== 'pct') delete saved.budget;
+  if (!dcaCommit(() => { S.dca.programs = old ? S.dca.programs.map(x => x.id === old.id ? saved : x) : [...S.dca.programs, saved]; })) return;
+  closeDcaModal(); _dcaView = saved.id; renderScreen('dca'); toast('DCA enregistré ✓');
   if (!S.isDemo) void dcaResolveIsins();
 }
-// Bascule % ↔ montants : conversion à partir du budget saisi ; sans budget valide on ne convertit pas (la saisie n'est jamais effacée)
-function switchDcaMode(mode) {
-  const budget = _numIn(document.getElementById('dca-modal-body').querySelector('#dca-budget').value);
-  if (!Number.isFinite(budget) || budget <= 0) return toast('Indique un budget mensuel avant de convertir');
-  readDcaPlanForm();
-  try {
-    const values = _dcaDraft.lines.map(l => l.weight);
-    const converted = mode === 'amt' ? dcaWeightsToAmounts(values, budget) : dcaAmountsToWeights(values, budget);
-    _dcaDraft.lines = _dcaDraft.lines.map((l, i) => ({ ...l, weight: converted[i] }));
-    _dcaDraft.mode = mode;
-  } catch (error) { return toast(error.message); }
-  openDcaModal(dcaPlanModalHTML()); dcaUpdateTotal();
+
+// ── Choix du titre d'une ligne : tes positions, la base des titres, tes favoris, puis la recherche en ligne ──
+function dcaSuggest(q) {
+  const s = String(q || '').trim(), u = s.toUpperCase(), low = s.toLowerCase();
+  if (!s) return [];
+  const out = [], seen = new Set();
+  const add = (x, src) => { if (!x.ticker || seen.has(x.ticker)) return; seen.add(x.ticker); out.push({ ...x, src }); };
+  const hit = (t, n) => t.toUpperCase().startsWith(u) || String(n || '').toLowerCase().includes(low);
+  for (const a of S.accounts) for (const h of a.holdings || []) if (h.type !== 'Cash' && hit(h.ticker, h.name))
+    add({ ticker: h.ticker, name: h.name, type: h.type, currency: h.currency, country: h.country, sector: h.sector, ...(h.yahooSymbol ? { yahooSymbol: h.yahooSymbol } : {}), price: h.currentPrice }, 'pos');
+  for (const [t, x] of Object.entries(SECURITIES_DB)) if (out.length < 9 && hit(t, x.name)) add({ ticker: t, name: x.name, type: x.type, currency: x.currency, country: x.country, sector: x.sector }, 'db');
+  for (const w of S.watchlist || []) if (hit(w.ticker, w.name)) add({ ticker: w.ticker, name: w.name, currency: w.currency, price: w.price }, 'fav');
+  return out.slice(0, 8);
+}
+function _dcaAcHTML(q, list) {
+  const tag = { pos: 'en portefeuille', db: 'base', fav: 'favori' };
+  return list.map((x, k) => `<div class="ac-item" data-pick="${k}"><span class="ac-tick">${esc(x.ticker)}</span><span class="ac-name">${esc(x.name || x.ticker)}</span><span class="ac-sub">${esc(x.src === 'web' ? [x.place, x.currency].filter(Boolean).join(' · ') : tag[x.src])}</span></div>`).join('')
+    + (q ? `<div class="ac-item ac-empty" data-online="1"><span class="ac-tick">🔍</span><span class="ac-name">Chercher « ${esc(q)} » en ligne</span></div>` : '');
+}
+function _dcaShowAc(row, q, list) {
+  const ac = row.querySelector('.dl-ac');
+  row._dcaList = list;
+  ac.innerHTML = _dcaAcHTML(q, list);
+  ac.classList.toggle('hidden', !q && !list.length);
+}
+// Recherche en ligne : celle de « Trouver le cours » si l'appli l'a (bourse + cryptos, place et devise) ; sinon le proxy des cours
+// directement : ?search= (nom, ticker ou ISIN) puis ?symbols= (cours, devise, nom complet) pour les cotations trouvées.
+const _DCA_YAHOO_TYPES = { EQUITY: 'Action', ETF: 'ETF', MUTUALFUND: 'Fonds', CRYPTOCURRENCY: 'Crypto' };
+async function dcaSearchOnline(q) {
+  const s = String(q || '').trim();
+  if (typeof symbolSearchAll === 'function') {
+    const res = await symbolSearchAll(s);
+    return (res || []).map(c => ({ ticker: c.ticker, name: c.name, type: c.type, currency: c.currency, place: c.place, price: c.price,
+      ...(c.kind === 'yahoo' && c.id !== c.ticker ? { yahooSymbol: c.id } : {}), src: 'web',
+      country: (SECURITIES_DB[c.ticker] || {}).country || (typeof symbolCountryOf === 'function' ? symbolCountryOf(c) : '') }));
+  }
+  const get = async route => { const r = await fetch(PROXY_URL + route, { signal: AbortSignal.timeout(12000) }); return r.ok ? r.json() : null; };
+  const found = ((await get('?search=' + encodeURIComponent(s)))?.quotes || []).filter(x => x.symbol && _DCA_YAHOO_TYPES[x.quoteType]).slice(0, 6);
+  if (!found.length) return [];
+  let quotes = [];
+  try { quotes = (await get('?symbols=' + found.map(x => encodeURIComponent(x.symbol)).join(',')))?.quoteResponse?.result || []; } catch (e) { quotes = []; }
+  return found.map(x => {
+    const qt = quotes.find(y => y.symbol === x.symbol) || {}, crypto = x.quoteType === 'CRYPTOCURRENCY';
+    const ticker = (crypto ? x.symbol.split('-')[0] : x.symbol.split('.')[0]).toUpperCase();
+    return { ticker, name: qt.longName || qt.shortName || x.longname || x.shortname || x.symbol, type: _DCA_YAHOO_TYPES[x.quoteType],
+      currency: (qt.currency || '').toUpperCase() || undefined, price: qt.regularMarketPrice, place: x.exchDisp || qt.fullExchangeName, src: 'web',
+      ...(x.symbol.toUpperCase() !== ticker ? { yahooSymbol: x.symbol } : {}), ...(dcaIsIsin(s.toUpperCase()) ? { isin: s.toUpperCase(), resolved: true } : {}) };
+  });
+}
+const _DCA_LINE_INFO = ['type', 'currency', 'country', 'sector', 'yahooSymbol', 'isin', 'resolved', 'price'];
+function dcaPickLine(i, x) {
+  readDcaForm();
+  const l = _dcaDraft.lines[i];
+  Object.assign(l, { ticker: String(x.ticker).toUpperCase(), name: x.name || x.ticker, q: '' });
+  _DCA_LINE_INFO.forEach(k => { if (x[k] !== undefined && x[k] !== '' && x[k] !== null) l[k] = x[k]; else delete l[k]; });
+  if (!l.accId || !dcaLineAccounts(l).some(a => a.id === l.accId)) l.accId = dcaDefaultAccount(l);
+  _dcaRenderForm();
 }
 
+// ── « C'est fait » : achats réels d'une échéance ajoutés aux positions des comptes ──
+function openDcaDone(id) {
+  const p = _dcaProg(id), today = _dcaToday();
+  if (!p) return;
+  const pend = dcaPending(p, today);
+  if (!pend.length) return toast('Aucune échéance à valider');
+  if (p.lines.some(l => !S.accounts.some(a => a.id === l.accId))) { _dcaView = p.id; renderScreen('dca'); return toast('Choisis d\'abord le compte de chaque titre (Modifier)'); }
+  _dcaDoneDraft = { id, date: pend[0], left: pend.length - 1, rows: p.lines.map(l => {
+    const q = _dcaLineQuote(l), crypto = l.type === 'Crypto';
+    const budget = q.price ? l.amount / toRefCcy(1, q.currency) : 0;   // montant prévu dans la devise de cotation
+    return { ticker: l.ticker, name: l.name, accId: l.accId, currency: q.currency, crypto, planned: l.amount,
+      price: q.price ? Math.round(q.price * 100) / 100 : NaN, qty: q.price ? dcaSuggestQty(budget, q.price, crypto) : NaN };
+  }) };
+  _dcaDoneDraft.deposit = _dcaDepositDefault(_dcaDoneDraft);
+  openDcaModal(_dcaDoneHTML());
+  _dcaDoneTotals();
+}
+const _dcaTracksCash = a => !!((a.cashflows && a.cashflows.length) || (a.cashAdjust && a.cashAdjust.length));
+// Apport coché d'office seulement si un compte suivi en trésorerie passerait en négatif avec ces achats
+function _dcaDepositDefault(dd) {
+  const byAcc = {};
+  dd.rows.forEach(r => { if (r.qty > 0 && r.price > 0) byAcc[r.accId] = (byAcc[r.accId] || 0) + toRefCcy(r.qty * r.price, r.currency); });
+  return Object.entries(byAcc).some(([id, v]) => { const a = S.accounts.find(x => x.id === id); return a && _dcaTracksCash(a) && accCash(a) - v < -0.005; });
+}
+function _dcaDoneHTML() {
+  const dd = _dcaDoneDraft, p = _dcaProg(dd.id), num = v => Number.isFinite(v) ? String(v).replace('.', ',') : '';
+  const tracked = [...new Set(dd.rows.map(r => r.accId))].some(id => { const a = S.accounts.find(x => x.id === id); return a && _dcaTracksCash(a); });
+  return _dcaHead(`C'est fait : ${esc(p.name)}`) + `
+    <div class="t-sm" style="margin:-8px 0 12px">Échéance du ${_fmtDate(dd.date)}${dd.left ? ` · encore ${dd.left} ensuite` : ''} · vérifie ce que tu as réellement acheté</div>
+    ${dd.rows.map((r, i) => `<div class="dca-line" data-r="${i}">
+      <div style="display:flex;align-items:center;gap:8px"><div class="flex1 s-name" style="font-size:14px;min-width:0">${esc(r.name || r.ticker)} <span class="t-sm">· ${esc(r.ticker)}</span></div><span class="t-sm" style="font-weight:700">${esc(_dcaAccName(r.accId))}</span></div>
+      <div style="display:flex;gap:8px;margin-top:8px;align-items:flex-end">
+        <label style="flex:1"><span class="form-label">Quantité</span><input class="form-input dd-q" type="text" inputmode="decimal" value="${num(r.qty)}"></label>
+        <label style="flex:1"><span class="form-label">Cours (${esc(r.currency)})</span><input class="form-input dd-p" type="text" inputmode="decimal" value="${num(r.price)}" placeholder="à saisir"></label>
+        <div style="flex:.8;text-align:right"><span class="form-label">Montant</span><div class="dd-amt" style="font-weight:800;padding:10px 0">—</div></div>
+      </div>
+      ${r.qty === 0 ? `<div class="t-sm" style="margin-top:6px">Prévu ${masked(r.planned)} : moins d'une part au cours connu. Saisis la quantité réelle (0 = pas d'achat).</div>` : ''}
+    </div>`).join('')}
+    <div class="t-sm" style="margin:4px 0 10px">Quantité arrondie à l'entier (fractionnée pour les cryptos) d'après le cours connu ; corrige-la si ton courtier a acheté autrement. Chaque achat s'ajoute à la position du compte (PRU et historique mis à jour).</div>
+    ${tracked ? `<label class="dca-check"><input type="checkbox" id="dd-dep"${dd.deposit ? ' checked' : ''}> Ajouter aussi l'apport correspondant (virement vers le compte)</label>` : ''}
+    <div style="display:flex;align-items:center;margin:6px 0 12px"><span class="flex1 t-sm" style="font-weight:600">Total acheté</span><b id="dd-total" style="font-size:16px">—</b></div>
+    <button class="form-submit" id="dd-save" style="background:var(--gain)">Ajouter les achats aux comptes</button>
+    <button class="form-submit" id="dd-skip" style="background:transparent;color:var(--text2);border:1px solid var(--border);margin-top:10px">Sauter cette échéance</button>`;
+}
+function _dcaReadDone() {
+  const b = document.getElementById('dca-modal-body'), dd = _dcaDoneDraft;
+  b.querySelectorAll('[data-r]').forEach(row => {
+    const r = dd.rows[+row.dataset.r];
+    r.qty = _numIn(row.querySelector('.dd-q').value);
+    r.price = _numIn(row.querySelector('.dd-p').value);
+  });
+  const dep = b.querySelector('#dd-dep'); dd.deposit = !!(dep && dep.checked);
+}
+function _dcaDoneTotals() {
+  const b = document.getElementById('dca-modal-body'); if (!b || !_dcaDoneDraft) return;
+  _dcaReadDone();
+  let tot = 0;
+  b.querySelectorAll('[data-r]').forEach(row => {
+    const r = _dcaDoneDraft.rows[+row.dataset.r], ok = r.qty > 0 && r.price > 0;
+    row.querySelector('.dd-amt').innerHTML = ok ? maskedNative(r.qty * r.price, r.currency) : (r.qty === 0 ? 'aucun' : '—');
+    if (ok) tot += toRefCcy(r.qty * r.price, r.currency);
+  });
+  b.querySelector('#dd-total').innerHTML = masked(tot);
+}
+// Valide l'échéance : vérifie tout AVANT d'écrire (règles des comptes), marque l'échéance faite, puis écrit les achats
+function saveDcaDone() {
+  _dcaReadDone();
+  const dd = _dcaDoneDraft, p = _dcaProg(dd.id);
+  if (!p) return;
+  const buys = dd.rows.filter(r => r.qty !== 0);
+  if (buys.some(r => !(r.qty > 0) || !(r.price > 0))) return toast('Quantité et cours requis pour chaque achat (0 = pas d\'achat)');
+  if (!buys.length) return toast('Aucun achat saisi : « Sauter cette échéance » si rien n\'a été acheté');
+  const lineOf = r => p.lines.find(l => l.ticker === r.ticker && l.accId === r.accId) || {};
+  for (const r of buys) {
+    const acc = S.accounts.find(a => a.id === r.accId);
+    if (!acc) return toast('Compte introuvable : ' + _dcaAccName(r.accId));
+    if (!acc.holdings.some(h => h.ticker === r.ticker)) {
+      const l = lineOf(r), db = SECURITIES_DB[r.ticker] || {};
+      const err = assetTypeError(acc, l.type || db.type || 'Action', l.country || db.country || 'Inconnu');
+      if (err) return toast(`${r.ticker} sur ${acc.name} : ${err}`);
+    }
+  }
+  const amount = Math.round(buys.reduce((s, r) => s + toRefCcy(r.qty * r.price, r.currency), 0) * 100) / 100;
+  const at = Date.now();
+  if (!dcaCommit(() => { p.done = { ...(p.done || {}), [dd.date]: { status: 'done', amount, at, buys: buys.map(r => ({ accId: r.accId, ticker: r.ticker, qty: r.qty, price: r.price, currency: r.currency })) } }; })) return;
+  const deposits = {};
+  for (const r of buys) {
+    const acc = S.accounts.find(a => a.id === r.accId), l = lineOf(r), db = SECURITIES_DB[r.ticker] || {};
+    let h = acc.holdings.find(x => x.ticker === r.ticker);
+    const tx = { date: dd.date, type: 'BUY', qty: r.qty, price: r.price };
+    if (h) h.transactions = [...(h.transactions || []), tx];
+    else {
+      h = { id: r.ticker + '_' + at.toString(36), ticker: r.ticker, name: l.name || db.name || r.ticker, quantity: 0, avgBuyPrice: r.price, currentPrice: r.price,
+        type: l.type || db.type || 'Action', country: l.country || db.country || 'Inconnu', sector: l.sector || db.sector || 'Autre', currency: r.currency,
+        ...(l.yahooSymbol ? { yahooSymbol: l.yahooSymbol } : {}), transactions: [tx], value: 0, pnl: 0, pnlPct: 0, pnlRef: 0, valueRef: 0 };
+      acc.holdings.push(h);
+    }
+    recalcHolding(h);
+    if (dd.deposit && _dcaTracksCash(acc)) { const k = acc.id + '|' + r.currency; deposits[k] = (deposits[k] || 0) + r.qty * r.price; }
+  }
+  Object.entries(deposits).forEach(([k, v], n) => {
+    const [accId, ccy] = k.split('|'), acc = S.accounts.find(a => a.id === accId);
+    if (!acc.cashflows) acc.cashflows = [];
+    acc.cashflows.push({ id: 'cf_' + at.toString(36) + n, date: dd.date, type: 'DEP', amount: Math.round(v * 100) / 100, ccy, note: 'DCA ' + p.name });
+    acc.cashflows.sort((a, b) => a.date.localeCompare(b.date));
+  });
+  [...new Set(buys.map(r => r.accId))].forEach(id => { const a = S.accounts.find(x => x.id === id); a.value = accTotal(a); });
+  refreshMain();   // persiste les comptes (saveData)
+  toast(`${buys.length} achat${buys.length > 1 ? 's' : ''} ajouté${buys.length > 1 ? 's' : ''} aux comptes ✓`);
+  _dcaAfterDone(p);
+}
+function skipDcaDone() {
+  const dd = _dcaDoneDraft, p = _dcaProg(dd.id);
+  if (!p || !dcaCommit(() => { p.done = { ...(p.done || {}), [dd.date]: { status: 'skipped', at: Date.now() } }; })) return;
+  toast('Échéance sautée');
+  _dcaAfterDone(p);
+}
+// Échéance suivante encore à valider : la fenêtre enchaîne ; sinon retour à l'écran
+function _dcaAfterDone(p) {
+  closeDcaModal();
+  renderScreen('dca');
+  if (dcaPending(p, _dcaToday()).length) openDcaDone(p.id);
+}
+
+// ── Objectifs ──
 function openDcaGoalModal(id) {
   const g = S.dca.goals.find(x => x.id === id);
   const y = new Date(); y.setFullYear(y.getFullYear() + 5);
-  _dcaGoalDraft = g ? { ...g } : { id: 'g' + Date.now(), name: '', target: 0, date: dcaYmd(y), start: Math.round(dcaStats(S.dca.plans, _dcaToday()).cumul), rate: 4, isNew: true };
+  const invested = S.dca.programs.reduce((s, p) => s + dcaTotals(p).invested, 0);
+  _dcaGoalDraft = g ? { ...g } : { id: 'g' + Date.now(), name: '', target: 0, date: dcaYmd(y), start: Math.round(invested), rate: 4, isNew: true };
   const d = _dcaGoalDraft;
   openDcaModal(_dcaHead(g ? "Modifier l'objectif" : 'Nouvel objectif') + `
     <div class="form-row"><div class="form-field"><div class="form-label">Nom</div><input class="form-input" id="dg-name" value="${esc(d.name)}" placeholder="Apport immobilier"></div></div>
@@ -308,7 +598,7 @@ function openDcaGoalModal(id) {
       <div class="form-field"><div class="form-label">Capital actuel</div><input class="form-input" id="dg-start" type="number" min="0" step="any" inputmode="decimal" value="${d.start}"></div>
       <div class="form-field"><div class="form-label">Rendement annuel (%)</div><input class="form-input" id="dg-rate" type="number" step="any" inputmode="decimal" value="${d.rate}"></div>
     </div>
-    <div class="t-sm" style="margin-bottom:12px">Projection : capital actuel + versements mensuels du plan, capitalisés au rendement hypothétique nominal réparti sur douze mois. Rendement 0 = sans intérêts.</div>
+    <div class="t-sm" style="margin-bottom:12px">Projection : capital actuel + versements des DCA actifs ramenés au mois, capitalisés au rendement hypothétique nominal réparti sur douze mois. Rendement 0 = sans intérêts.</div>
     <button class="form-submit" id="dg-save">Enregistrer</button>
     ${g ? '<button class="form-submit" id="dg-del" style="background:var(--loss);margin-top:10px">Supprimer</button>' : ''}`);
 }
@@ -326,36 +616,65 @@ function saveDcaGoal() {
   closeDcaModal(); renderScreen('dca'); toast('Objectif enregistré ✓');
 }
 
+// ── Événements de la fenêtre ──
 document.getElementById('dca-modal-bg').addEventListener('click', closeDcaModal);
-document.getElementById('dca-modal-body').addEventListener('click', e => {
+document.getElementById('dca-modal-body').addEventListener('click', async e => {
   const t = e.target;
   if (t.closest('#dca-close')) return closeDcaModal();
-  if (t.closest('#dca-save')) return saveDcaPlan();
+  if (t.closest('#dca-save')) return saveDcaForm();
+  if (t.closest('#dd-save')) return saveDcaDone();
+  if (t.closest('#dd-skip')) return skipDcaDone();
   if (t.closest('#dg-save')) return saveDcaGoal();
   if (t.closest('#dg-del')) {
     const id = _dcaGoalDraft.id;
     closeDcaModal();
     return openConfirm('Supprimer cet objectif ?', () => { if (dcaCommit(() => { S.dca.goals = S.dca.goals.filter(x => x.id !== id); })) renderScreen('dca'); });
   }
-  const mode = t.closest('[data-dmode]');
-  if (mode && _dcaDraft && ['pct', 'amt'].includes(mode.dataset.dmode)) {
-    if (mode.dataset.dmode !== _dcaDraft.mode) switchDcaMode(mode.dataset.dmode);
-    return;
+  if (!_dcaDraft) return;
+  const freq = t.closest('[data-dfreq]');
+  if (freq && DCA_FREQS[freq.dataset.dfreq]) {
+    readDcaForm();
+    const wk = f => f === 'week' || f === '2weeks';
+    if (wk(_dcaDraft.freq) !== wk(freq.dataset.dfreq)) _dcaDraft.day = wk(freq.dataset.dfreq) ? 1 : 5;   // jour de la semaine ↔ jour du mois
+    _dcaDraft.freq = freq.dataset.dfreq;
+    return _dcaRenderForm();
   }
+  const mode = t.closest('[data-dmode]');
+  if (mode && ['pct', 'amt'].includes(mode.dataset.dmode)) { if (mode.dataset.dmode !== _dcaDraft.mode) switchDcaMode(mode.dataset.dmode); return; }
   if (t.closest('#dca-ladd')) {
-    readDcaPlanForm();
-    if (_dcaDraft.lines.length < 8) _dcaDraft.lines.push({ ticker: '', weight: 0, color: DCA_COLORS[_dcaDraft.lines.length % DCA_COLORS.length] });
-    openDcaModal(dcaPlanModalHTML()); dcaUpdateTotal(); return;
+    readDcaForm();
+    if (_dcaDraft.lines.length < 12) _dcaDraft.lines.push({ ticker: '', name: '', accId: '', v: NaN });
+    return _dcaRenderForm();
   }
   const del = t.closest('[data-ldel]');
-  if (del && !del.classList.contains('off')) {
-    readDcaPlanForm(); _dcaDraft.lines.splice(+del.dataset.ldel, 1);
-    openDcaModal(dcaPlanModalHTML()); dcaUpdateTotal();
+  if (del && !del.classList.contains('off')) { readDcaForm(); _dcaDraft.lines.splice(+del.dataset.ldel, 1); return _dcaRenderForm(); }
+  const row = t.closest('.dca-line');
+  if (!row) return;
+  const pick = t.closest('[data-pick]');
+  if (pick && row._dcaList) return dcaPickLine(+row.dataset.i, row._dcaList[+pick.dataset.pick]);
+  if (t.closest('[data-online]')) {
+    const q = row.querySelector('.dl-q').value.trim(), ac = row.querySelector('.dl-ac');
+    ac.innerHTML = '<div class="ac-item ac-empty"><span class="ac-tick">…</span><span class="ac-name">Recherche en ligne…</span></div>';
+    let res = [];
+    try { res = await dcaSearchOnline(q); } catch (err) { res = []; }
+    if (!_dcaDraft || !row.isConnected) return;
+    if (!res.length) { ac.innerHTML = `<div class="ac-item ac-empty"><span class="ac-tick">✕</span><span class="ac-name">« ${esc(q)} » introuvable en ligne</span></div>`; return; }
+    _dcaShowAc(row, '', res);
   }
 });
 document.getElementById('dca-modal-body').addEventListener('input', e => {
-  if (e.target.classList.contains('dl-w') || e.target.id === 'dca-budget') dcaUpdateTotal();
+  const t = e.target;
+  if (_dcaDoneDraft && (t.classList.contains('dd-q') || t.classList.contains('dd-p'))) return _dcaDoneTotals();
+  if (!_dcaDraft) return;
+  if (t.classList.contains('dl-v') || t.id === 'dca-budget') return dcaUpdateTotal();
+  if (t.classList.contains('dl-q')) {
+    const row = t.closest('.dca-line'), l = _dcaDraft.lines[+row.dataset.i];
+    if (l && l.ticker) { l.ticker = ''; l.name = ''; _DCA_LINE_INFO.forEach(k => delete l[k]); }   // frappe : le titre choisi est abandonné
+    const q = t.value.trim();
+    _dcaShowAc(row, q, dcaSuggest(q));
+  }
 });
+document.getElementById('dca-modal-body').addEventListener('change', e => { if (e.target.id === 'dd-dep') _dcaReadDone(); });
 
 // Hypothèses de rendement : enregistrées avec les données DCA, puis l'écran (Analyse) est redessiné ; lien vers le DCA
 function bindDcaProjection(el) {
@@ -375,22 +694,36 @@ function bindDcaProjection(el) {
 }
 
 SCREEN_BIND.dca = function (el) {
-  el.querySelector('#js-back')?.addEventListener('click', back);
-  el.querySelector('#js-dca-cfg')?.addEventListener('click', openDcaPlanModal);
-  el.querySelector('#js-dca-sync')?.addEventListener('click', () => { void dcaResolveIsins(true); });
+  // Détail d'un DCA : « retour » revient à la liste ; sinon retour habituel
+  el.querySelector('#js-back')?.addEventListener('click', () => { if (_dcaView) { _dcaView = null; renderScreen('dca'); } else back(); });
+  el.querySelector('#js-dca-new')?.addEventListener('click', () => openDcaForm());
+  el.querySelectorAll('[data-dca]').forEach(c => c.addEventListener('click', () => { _dcaView = c.dataset.dca; renderScreen('dca'); el.scrollTop = 0; }));
+  el.querySelectorAll('[data-done]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); openDcaDone(b.dataset.done); }));
   el.querySelector('#js-goal-add')?.addEventListener('click', () => openDcaGoalModal());
   el.querySelectorAll('[data-goal]').forEach(i => i.addEventListener('click', () => openDcaGoalModal(i.dataset.goal)));
-  el.querySelectorAll('[data-plandel]').forEach(b => b.addEventListener('click', () => {
-    const from = b.dataset.plandel;
-    const last = S.dca.plans.length === 1;
-    openConfirm(last ? `Supprimer le plan DCA (stratégie du ${_fmtDate(from)}) ? Le cumul et la projection seront effacés ; les objectifs sont conservés.` : `Supprimer la stratégie du ${_fmtDate(from)} ?`, () => {
-      if (dcaCommit(() => { S.dca.plans = S.dca.plans.filter(p => p.from !== from); })) renderScreen('dca');
+  const p = _dcaView && _dcaProg(_dcaView), today = _dcaToday();
+  if (p) {
+    el.querySelector('#js-dca-edit')?.addEventListener('click', () => openDcaForm(p.id));
+    el.querySelector('#js-dca-pause')?.addEventListener('click', () => {
+      const paused = dcaStatus(p, today) === 'paused';
+      if (dcaCommit(() => {
+        p.pauses = (p.pauses || []).map(x => x.to ? x : (paused ? { ...x, to: today } : x));
+        if (!paused) p.pauses.push({ from: today });
+      })) { renderScreen('dca'); toast(paused ? 'DCA repris ✓' : 'DCA en pause'); }
     });
-  }));
-  el.querySelectorAll('.dca-bar').forEach(b => b.addEventListener('click', () => {
-    el.querySelectorAll('.dca-bar').forEach(x => x.style.opacity = x === b ? 1 : .55);
-    el.querySelector('#dca-bar-info').innerHTML = `${_fmtDate(b.dataset.date)} · ${masked(+b.dataset.cumul)} cumulés`;
-  }));
+    el.querySelector('#js-dca-stop')?.addEventListener('click', () => openConfirm(`Arrêter « ${p.name} » aujourd'hui ? L'historique est conservé ; plus aucune échéance ensuite.`, () => {
+      if (dcaCommit(() => { p.until = today; p.pauses = (p.pauses || []).map(x => x.to ? x : { ...x, to: today }); })) renderScreen('dca');
+    }));
+    el.querySelector('#js-dca-del')?.addEventListener('click', () => openConfirm(`Supprimer « ${p.name} » et son historique ? Les achats déjà ajoutés aux comptes restent.`, () => {
+      if (dcaCommit(() => { S.dca.programs = S.dca.programs.filter(x => x.id !== p.id); })) { _dcaView = null; renderScreen('dca'); }
+    }));
+    el.querySelectorAll('[data-undo]').forEach(r => r.addEventListener('click', () => {
+      const d = r.dataset.undo;
+      openConfirm(`Remettre l'échéance du ${_fmtDate(d)} à faire ?`, () => {
+        if (dcaCommit(() => { const done = { ...(p.done || {}) }; delete done[d]; p.done = done; })) renderScreen('dca');
+      });
+    }));
+  }
   if (!S.isDemo) void dcaResolveIsins();
 };
 

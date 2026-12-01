@@ -54,7 +54,7 @@ const S = {
   lockDelay:  60,     // secondes en arrière-plan avant re-verrouillage (0 = immédiat)
   lockFails:  0,      // essais ratés consécutifs
   lockUntil:  0,      // fin du blocage anti-force brute (timestamp ms)
-  dca: { plans: [], goals: [] }, // DCA & objectifs (chargé par loadDca, voir js/features/dca.js)
+  dca: { v: 2, programs: [], goals: [] }, // DCA & objectifs (chargé par loadDca, voir js/features/dca.js)
   _debugLog: [],      // non persisté
   _tdOffset:  0,      // rotation Twelve Data (non persisté)
 };
