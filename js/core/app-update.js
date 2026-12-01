@@ -42,13 +42,14 @@ function _reloadForNewVersion() {
 }
 
 // Page périmée : le service worker a déjà remplacé le cache de la version de la page (patrimoine-vNN ↔ 1.11.NN, voir sw.js).
-// Garde anti-boucle si le cache reste introuvable après le rechargement : notée dans l état de l historique de l onglet
-// (conservé au rechargement, aucun stockage — rien à sauvegarder).
+// Garde anti-boucle si le cache reste introuvable après le rechargement (ex. version et cache non alignés) : notée dans
+// window.name, conservé par l onglet au rechargement (l état de l historique est réécrit par back-handler.js au
+// démarrage) — aucun stockage, rien à sauvegarder.
 const _APP_CACHE = typeof APP_VERSION === 'string' ? 'patrimoine-v' + APP_VERSION.split('.')[2] : null;
 function _staleGuard(v) {
   try {
-    if (v === undefined) return (history.state && history.state.staleReload) || null;
-    history.replaceState(Object.assign({}, history.state || {}, { staleReload: v }), '');
+    if (v === undefined) return (/^stale-reload:(.+)$/.exec(window.name || '') || [])[1] || null;
+    window.name = v ? 'stale-reload:' + v : '';
   } catch (e) { return null; }
 }
 async function _checkStalePage() {
