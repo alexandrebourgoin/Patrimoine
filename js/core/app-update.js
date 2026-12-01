@@ -42,16 +42,23 @@ function _reloadForNewVersion() {
 }
 
 // Page périmée : le service worker a déjà remplacé le cache de la version de la page (patrimoine-vNN ↔ 1.11.NN, voir sw.js).
-// Garde de session pour ne jamais boucler si le cache reste introuvable après le rechargement.
+// Garde anti-boucle si le cache reste introuvable après le rechargement : notée dans l état de l historique de l onglet
+// (conservé au rechargement, aucun stockage — rien à sauvegarder).
 const _APP_CACHE = typeof APP_VERSION === 'string' ? 'patrimoine-v' + APP_VERSION.split('.')[2] : null;
-const _STALE_GUARD = 'patrimoine-stale-reload';   // sessionStorage — hors sauvegarde : simple garde anti-boucle de l onglet
+function _staleGuard(v) {
+  try {
+    if (v === undefined) return (history.state && history.state.staleReload) || null;
+    history.replaceState(Object.assign({}, history.state || {}, { staleReload: v }), '');
+  } catch (e) { return null; }
+}
 async function _checkStalePage() {
   if (!_APP_CACHE || _reloadPending === 'done' || typeof caches === 'undefined' || !navigator.serviceWorker?.controller) return false;
   let keys;
   try { keys = await caches.keys(); } catch (e) { return false; }
   const mine = keys.filter(k => /^patrimoine-v\d+$/.test(k));
-  if (!mine.length || mine.includes(_APP_CACHE)) { try { sessionStorage.removeItem(_STALE_GUARD); } catch (e) {} return false; }
-  try { if (sessionStorage.getItem(_STALE_GUARD) === _APP_CACHE) return false; sessionStorage.setItem(_STALE_GUARD, _APP_CACHE); } catch (e) {}
+  if (!mine.length || mine.includes(_APP_CACHE)) { if (_staleGuard()) _staleGuard(null); return false; }
+  if (_staleGuard() === _APP_CACHE) return false;   // déjà rechargée pour cette version : on ne boucle pas
+  _staleGuard(_APP_CACHE);
   _reloadForNewVersion();
   return true;
 }

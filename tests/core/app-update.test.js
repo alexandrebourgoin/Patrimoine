@@ -25,14 +25,14 @@ function setup({ hadController = true, remoteVersion = '1.11.200', busy = false,
   const window = { addEventListener: (ev, fn) => { listeners.win[ev] = fn; } };
   const location = { reload: vi.fn() };
   const caches = { keys: vi.fn(async () => cacheKeys), delete: vi.fn() };
-  const store = {}; const sessionStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+  const history = { state: null, replaceState(st) { this.state = st; } };
   const toasts = [];
   const fetch = vi.fn(async () => { if (offline) throw new Error('offline'); return { ok: true, text: async () => `const APP_VERSION = '${remoteVersion}';` }; });
   const mod = loadClassic('js/core/app-update.js', {
-    globals: { navigator, document, window, location, caches, fetch, sessionStorage, toast: m => toasts.push(m), APP_VERSION: '1.11.113', console: { log() {}, warn() {} } },
+    globals: { navigator, document, window, location, caches, fetch, history, toast: m => toasts.push(m), APP_VERSION: '1.11.113', console: { log() {}, warn() {} } },
     exports: ['forceAppUpdate'],
   });
-  return { mod, reg, listeners, location, caches, toasts, document, navigator, sessionStorage };
+  return { mod, reg, listeners, location, caches, toasts, document, navigator, history };
 }
 
 beforeEach(() => { vi.useRealTimers(); });
@@ -99,9 +99,9 @@ describe('page périmée (code d\'une ancienne version alors que le service work
     u.listeners.doc.visibilitychange(); await tick();
     expect(u.location.reload).toHaveBeenCalledTimes(1);
   });
-  it('anti-boucle : déjà rechargée pour cette version dans la session → ne recharge plus', async () => {
+  it('anti-boucle : déjà rechargée pour cette version dans cet onglet → ne recharge plus', async () => {
     const t = setup({ cacheKeys: ['patrimoine-v114'] });
-    t.sessionStorage.setItem('patrimoine-stale-reload', 'patrimoine-v113');
+    t.history.state = { staleReload: 'patrimoine-v113' };   // état de l'onglet, conservé au rechargement
     t.listeners.win.load(); await tick();
     expect(t.location.reload).not.toHaveBeenCalled();
   });
