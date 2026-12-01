@@ -45,7 +45,8 @@ function _reloadForNewVersion() {
 // Garde anti-boucle si le cache reste introuvable après le rechargement (ex. version et cache non alignés) : notée dans
 // window.name, conservé par l onglet au rechargement (l état de l historique est réécrit par back-handler.js au
 // démarrage) — aucun stockage, rien à sauvegarder.
-const _APP_CACHE = typeof APP_VERSION === 'string' ? 'patrimoine-v' + APP_VERSION.split('.')[2] : null;
+// APP_VERSION est défini par mon-patrimoine.js, chargé APRÈS ce fichier : lu à l appel.
+function _appCache() { return typeof APP_VERSION === 'string' ? 'patrimoine-v' + APP_VERSION.split('.')[2] : null; }
 function _staleGuard(v) {
   try {
     if (v === undefined) return (/^stale-reload:(.+)$/.exec(window.name || '') || [])[1] || null;
@@ -53,6 +54,7 @@ function _staleGuard(v) {
   } catch (e) { return null; }
 }
 async function _checkStalePage() {
+  const _APP_CACHE = _appCache();
   if (!_APP_CACHE || _reloadPending === 'done' || typeof caches === 'undefined' || !navigator.serviceWorker?.controller) return false;
   let keys;
   try { keys = await caches.keys(); } catch (e) { return false; }
