@@ -11,6 +11,11 @@
 //     fichiers anciens et nouveaux. → on demande au SW de se mettre à jour (reg.update), il précharge la nouvelle
 //     version d un bloc, et on recharge quand il prend la main.
 // Le navigateur ne revérifie sw.js qu à la navigation : on le relance aussi au retour sur l app (PWA restée ouverte).
+//  3. Rechargement COMPLET garanti après une mise à jour (Julien, 01/12 : menu du bas perdu de temps en temps après une
+//     mise à jour) : la page ne doit jamais continuer avec le code d une version alors que le service worker en sert une
+//     autre. → recharge dès qu une fenêtre ouverte se ferme (plus seulement au prochain passage en arrière-plan), et
+//     contrôle au démarrage, au retour sur l app et au retour depuis le cache de navigation (pageshow) : si le cache de
+//     la version de la page n existe plus alors qu un autre existe, la page est périmée → rechargement (une fois).
 // localStorage (comptes, réglages, DCA, immobilier…) n est jamais touché.
 
 let _updating = false;
@@ -23,11 +28,32 @@ const _swHadController = typeof navigator !== 'undefined' && !!navigator.service
 function _appBusy() {
   return !!document.querySelector('.add-modal.show, [id$="-sheet"].show, .drawer.show, #drawer.show');
 }
+let _reloadWait = null;
 function _reloadForNewVersion() {
   if (_reloadPending === 'done') return;
-  if (_appBusy() && !_updating) { _reloadPending = true; return; }   // rechargé au prochain passage en arrière-plan
+  if (_appBusy() && !_updating) {                                     // rechargé dès la fermeture de la fenêtre
+    _reloadPending = true;
+    if (!_reloadWait) _reloadWait = setInterval(() => { if (!_appBusy()) { clearInterval(_reloadWait); _reloadWait = null; _reloadForNewVersion(); } }, 1000);
+    return;
+  }
+  if (_reloadWait) { clearInterval(_reloadWait); _reloadWait = null; }
   _reloadPending = 'done';
   location.reload();
+}
+
+// Page périmée : le service worker a déjà remplacé le cache de la version de la page (patrimoine-vNN ↔ 1.11.NN, voir sw.js).
+// Garde de session pour ne jamais boucler si le cache reste introuvable après le rechargement.
+const _APP_CACHE = typeof APP_VERSION === 'string' ? 'patrimoine-v' + APP_VERSION.split('.')[2] : null;
+const _STALE_GUARD = 'patrimoine-stale-reload';   // sessionStorage — hors sauvegarde : simple garde anti-boucle de l onglet
+async function _checkStalePage() {
+  if (!_APP_CACHE || _reloadPending === 'done' || typeof caches === 'undefined' || !navigator.serviceWorker?.controller) return false;
+  let keys;
+  try { keys = await caches.keys(); } catch (e) { return false; }
+  const mine = keys.filter(k => /^patrimoine-v\d+$/.test(k));
+  if (!mine.length || mine.includes(_APP_CACHE)) { try { sessionStorage.removeItem(_STALE_GUARD); } catch (e) {} return false; }
+  try { if (sessionStorage.getItem(_STALE_GUARD) === _APP_CACHE) return false; sessionStorage.setItem(_STALE_GUARD, _APP_CACHE); } catch (e) {}
+  _reloadForNewVersion();
+  return true;
 }
 
 async function forceAppUpdate() {
@@ -76,9 +102,15 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js')
       .then(reg => { _swReg = reg; console.log('[SW] Registered, scope:', reg.scope); })
       .catch(err => console.warn('[SW] Registration failed:', err));
+    _checkStalePage();
   });
+  // Retour depuis le cache de navigation (page figée puis restaurée) : elle a pu manquer la prise de contrôle
+  window.addEventListener('pageshow', e => { if (e && e.persisted) _checkStalePage(); });
   document.addEventListener('visibilitychange', () => {
-    if (_reloadPending === true && !_appBusy()) { _reloadPending = 'done'; location.reload(); return; }
-    if (!document.hidden) _swReg?.update?.().catch(() => {});   // PWA restée ouverte : y a-t-il une nouvelle version ?
+    if (_reloadPending === true && !_appBusy()) { _reloadForNewVersion(); return; }
+    if (!document.hidden) {
+      _checkStalePage();
+      _swReg?.update?.().catch(() => {});   // PWA restée ouverte : y a-t-il une nouvelle version ?
+    }
   });
 }
