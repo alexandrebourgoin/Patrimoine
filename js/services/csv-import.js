@@ -154,15 +154,13 @@ let _csvPendingRows = [];
 
 function openImportPreview(rows, format, unknownTickers) {
   _csvPendingRows = rows;
+  _csvNewAcc = null;
   const valid = rows.filter(r => !r._skip);
   const skipped = rows.length - valid.length;
   const buys  = valid.filter(r => r.type === 'BUY').length;
   const sells = valid.filter(r => r.type === 'SELL').length;
   const divs  = valid.filter(r => r.type === 'DIV').length;
 
-  const accountOptions = S.accounts.map(a =>
-    `<option value="${a.id}">${esc(a.name)}</option>`
-  ).join('');
 
   const preview = valid.slice(0, 8).map(r => {
     const isDiv = r.type==='DIV', isBuy = r.type==='BUY';
@@ -199,19 +197,47 @@ function openImportPreview(rows, format, unknownTickers) {
     </div>
     <div class="form-field" style="margin-bottom:${skipped?'6px':'14px'}">
       <div class="form-label">Compte de destination</div>
-      <select class="form-input" id="csv-acc-select" style="cursor:pointer">
-        <option value="__new__">➕ Nouveau compte importé</option>
-        ${accountOptions}
-      </select>
+      <select class="form-input" id="csv-acc-select" style="cursor:pointer">${csvAccountOptionsHTML(S.accounts, _csvNewAcc)}</select>
     </div>
     ${skipped ? `<div style="font-size:11px;color:var(--text3);margin-bottom:14px">${skipped} ligne${skipped>1?'s':''} ignorée${skipped>1?'s':''} (données incomplètes)</div>` : ''}
   `;
+
+  const sel = document.getElementById('csv-acc-select');
+  _csvAccPrev = (S.accounts.find(a => a.id === S.accountId) || S.accounts[0] || {}).id || '__new__';
+  sel.value = _csvAccPrev;
+  sel.addEventListener('change', () => { if (sel.value === '__new__') csvCreateAccount(); else _csvAccPrev = sel.value; });
 
   document.getElementById('csv-modal-bg').classList.add('show');
   document.getElementById('csv-modal-sheet').classList.add('show');
 }
 
+// ── Compte de destination : un compte existant, ou un nouveau compte créé avec la fenêtre de création habituelle ──
+// (même choix du type, mêmes règles : un seul PEA, devise, date d'ouverture, compte joint…). Une seule fenêtre à la fois :
+// l'import se masque pendant la création, puis revient avec le nouveau compte sélectionné (ou l'ancien choix si on annule).
+// Le nouveau compte reste EN ATTENTE (_csvNewAcc) : il n'est ajouté qu'à la validation de l'import (annuler = aucun compte créé).
+let _csvAccPrev = '__new__', _csvNewAcc = null;
+function csvAccountOptionsHTML(accounts, pending) {
+  const opts = (accounts || []).map(a => `<option value="${esc(String(a.id))}">${esc(a.name)}</option>`).join('');
+  const neu = pending ? `<optgroup label="Nouveau compte (créé à l'import)"><option value="${esc(String(pending.id))}">${esc(pending.name)}</option></optgroup>` : '';
+  return `${neu}${opts ? `<optgroup label="Compte existant">${opts}</optgroup>` : ''}<option value="__new__">➕ Créer un nouveau compte</option>`;
+}
+function _csvShow(on) {
+  document.getElementById('csv-modal-bg').classList.toggle('show', on);
+  document.getElementById('csv-modal-sheet').classList.toggle('show', on);
+}
+function csvCreateAccount() {
+  _csvShow(false);
+  openAccModal(acc => {
+    const sel = document.getElementById('csv-acc-select');
+    if (acc) { _csvNewAcc = acc; _csvAccPrev = acc.id; }
+    sel.innerHTML = csvAccountOptionsHTML(S.accounts, _csvNewAcc);
+    sel.value = (S.accounts.some(a => a.id === _csvAccPrev) || (_csvNewAcc && _csvNewAcc.id === _csvAccPrev)) ? _csvAccPrev : '__new__';
+    _csvShow(true);
+  }, { draft: true });
+}
+
 function closeCsvModal() {
+  _csvNewAcc = null;   // import annulé : le compte préparé n'est jamais créé
   document.getElementById('csv-modal-bg').classList.remove('show');
   document.getElementById('csv-modal-sheet').classList.remove('show');
 }
@@ -219,13 +245,12 @@ function closeCsvModal() {
 // ── Confirmation d import + écouteurs de la modale CSV (déplacés depuis mon-patrimoine.js) ──
 // Les règles du compte de destination (types d'actifs autorisés, PEA européen… : js/features/account-rules.js) s'appliquent aussi
 // à l'import : un NOUVEAU titre interdit est refusé (tous ses mouvements), l'utilisateur est prévenu et confirme l'import du reste.
-// Rien n'est créé tant que l'import n'est pas confirmé (pas de compte « Compte importé » vide si tout est refusé).
+// Un nouveau compte se prépare d'abord avec la fenêtre de création (csvCreateAccount) et n'est ajouté qu'ici, si l'import a lieu.
 function confirmImport() {
   const accIdVal = document.getElementById('csv-acc-select')?.value;
-  const isNew = accIdVal === '__new__';
-  const targetAcc = isNew
-    ? { id: 'csv_' + Date.now(), name: 'Compte importé', type: ACCOUNT_TYPES[0], value: 0, change1d: 0, holdings: [], cashflows: [] }
-    : S.accounts.find(a => a.id === accIdVal);
+  if (accIdVal === '__new__') { csvCreateAccount(); return; }   // pas encore de compte choisi : on le prépare d'abord
+  const pending = _csvNewAcc && _csvNewAcc.id === accIdVal ? _csvNewAcc : null;
+  const targetAcc = pending || S.accounts.find(a => a.id === accIdVal);
   if (!targetAcc) { toast('Compte introuvable'); return; }
 
   const usable = _csvPendingRows.filter(r => !r._skip && r.ticker && r.qty && r.price);
@@ -236,7 +261,10 @@ function confirmImport() {
   if (!rows.length) { toast(rejected.length ? 'Import refusé : ' + summary : 'Aucun mouvement à importer'); return; }
 
   const run = () => {
-    if (isNew) S.accounts.push(targetAcc);
+    if (pending) {   // création du compte préparé, maintenant que l'import est validé
+      const limit = accTypeLimitError(S.accounts, pending.type, null, pending.observer); if (limit) { toast(limit); return; }
+      S.accounts.push(pending);
+    }
     let added = 0;
     rows.forEach(r => {
       let h = targetAcc.holdings.find(h => h.ticker === r.ticker);
