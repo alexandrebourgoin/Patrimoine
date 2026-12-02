@@ -15,7 +15,7 @@ const LINKED_SYNC_EVERY_MS = 3600 * 1000;    // au démarrage : synchro si la de
 //   sync(acc, { keys, quiet }) → true si réussi (sinon acc.sync.error renseigné), errorText(status) (optionnel)
 const LINKED_SERVICES = {};
 // Affichés « bientôt » dans le choix du service, sans action
-const LINKED_SOON = [{ label: 'Adresse crypto', sub: 'Bitcoin, Ethereum…' }];
+const LINKED_SOON = [{ label: 'Adresse crypto', sub: 'Bitcoin, Ethereum…', wallet: true }];   // active si js/screens/wallet.js est présent
 
 function linkedService(acc) { return (acc && acc.sync && LINKED_SERVICES[acc.sync.provider]) || null; }
 

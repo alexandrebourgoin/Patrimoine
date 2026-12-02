@@ -47,6 +47,8 @@ function _lsShow(on) {
   document.getElementById('ls-bg').classList.toggle('show', on);
   document.getElementById('ls-sheet').classList.toggle('show', on);
 }
+// Suivi d'adresses crypto disponible ? (autre évolution, chargée ou non : lu à l'appel)
+const _lsWalletReady = () => typeof openWalletSheet === 'function';
 function _lsRow(id, label, sub, opts = {}) {
   return `<div class="tap ls-svc${opts.on ? ' on' : ''}${opts.soon ? ' soon' : ''}" ${id != null ? `data-svc="${esc(id)}"` : ''} style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid ${opts.on ? 'var(--accent)' : 'var(--border)'};margin-bottom:8px;${opts.soon ? 'opacity:.55;cursor:default' : 'cursor:pointer'}">
     <span style="flex:1;min-width:0"><span style="display:block;font-weight:700;font-size:14px">${esc(label)}</span><span class="t-sm" style="display:block">${esc(sub)}</span></span>
@@ -65,7 +67,9 @@ function _lsRender() {
     list.innerHTML = `<div class="t-sm" style="margin-bottom:12px">Le solde et les positions viennent du service, en lecture seule : rien n'est saisi à la main sur ce compte.</div>`
       + _lsRow('', 'Aucune', 'Saisie manuelle', { on: !cur })
       + Object.entries(LINKED_SERVICES).map(([id, s]) => _lsRow(id, s.label, s.sub, { on: cur === id })).join('')
-      + LINKED_SOON.map(s => _lsRow(null, s.label, s.sub, { soon: true })).join('');
+      + LINKED_SOON.map(s => _lsWalletReady() && s.wallet
+        ? _lsRow('__wallet', s.label, 'Bitcoin, Ethereum, Arbitrum, Base, Solana')   // suivi d'adresses présent (js/screens/wallet.js)
+        : _lsRow(null, s.label, s.sub, { soon: true })).join('');
   }
   // Clé
   document.getElementById('ls-key').classList.toggle('hidden', !keyMode);
@@ -121,6 +125,13 @@ document.getElementById('ls-list').addEventListener('click', e => {
   const row = e.target.closest('[data-svc]'); if (!row) return;
   const id = row.dataset.svc;
   if (!id) { _accLink = null; closeLinkedSheet(); linkedAccSync(); return; }   // « Aucune »
+  if (id === '__wallet') {   // adresse crypto : la fenêtre d'adresse prend le relais et crée le compte si l'adresse est lue
+    const name = document.getElementById('acc-name')?.value.trim() || '', bank = document.getElementById('acc-bank')?.value.trim() || '';
+    _accLink = null; _lsShow(false); _ls = { accId: null, svcId: null }; _lsHidden = [];
+    if (typeof closeAccModal === 'function') closeAccModal();
+    openWalletSheet(null, { name, bank });
+    return;
+  }
   _ls.svcId = id; _lsRender();
   setTimeout(() => document.getElementById('ls-key-input').focus(), 50);
 });
