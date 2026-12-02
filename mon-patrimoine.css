@@ -382,6 +382,7 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .hold-item-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
 .hold-item-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .hold-item-bot{display:flex;align-items:center;gap:6px}
+.hold-order{flex-shrink:0;padding:2px 7px;border-radius:6px;background:var(--accent-dim);color:var(--accent);font-size:11px;font-weight:700;white-space:nowrap}   /* ordre limite en cours */
 .hold-del-btn{width:32px;height:32px;border-radius:9px;background:var(--loss-dim);display:flex;align-items:center;justify-content:center;color:var(--loss);flex-shrink:0;cursor:pointer;transition:background .15s}
 .hold-del-btn:active{background:var(--loss);color:#fff}
 .hold-del-btn svg{width:15px;height:15px;pointer-events:none}
