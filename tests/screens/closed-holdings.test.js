@@ -1,6 +1,7 @@
 // Positions soldées : masquées des listes, conservées dans les données (mouvements, ordres) et reprises au rachat du même titre
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { loadClassic } from '../helpers/load-classic.js';
 
 // Les deux fonctions sont pures : extraites du fichier livré (account.js a besoin de tout l'écran pour être évalué)
 const src = readFileSync('js/screens/account.js', 'utf8');
@@ -61,5 +62,29 @@ describe('branchements', () => {
     expect(fn).toContain("const pick=typeof _posPick!=='undefined'?_posPick:null;");
     expect(fn).toContain("typeof symbolSet==='function'");
     expect(fn.indexOf('const pick=')).toBeLessThan(fn.indexOf('closePosModal()'));
+  });
+});
+
+describe('Assistant : les positions soldées ne sont pas des lignes du portefeuille', () => {
+  const run = hc => loadClassic('js/features/assistant.js', {
+    globals: { S: {}, accCash: () => 0, fmtPct: v => v.toFixed(1) + ' %', ...(hc ? { holdingClosed: hc } : {}) }, exports: ['analyzePortfolio'] }).analyzePortfolio;
+  const line = (t, qty) => ({ id: 'h' + t, ticker: t, name: t, quantity: qty, valueRef: qty ? 100 : 0, sector: 'S' + t, country: 'C' + t,
+    currency: 'EUR', type: 'Action', pnlPct: 0, transactions: [buy(1)].concat(qty ? [] : [{ date: '2026-02-02', type: 'SELL', qty: 1, price: 12 }]) });
+  const pf = hs => ({ currency: 'EUR', targets: {}, watchlist: [], accounts: [{ id: 'a', holdings: hs }] });
+  const diversif = recos => recos.find(r => r.title === 'Portefeuille peu diversifié');
+  it('4 lignes détenues + 3 soldées : « Seulement 4 lignes » (et plus 7)', () => {
+    const hs = [line('A', 1), line('B', 1), line('C', 1), line('D', 1), line('X', 0), line('Y', 0), line('Z', 0)];
+    expect(diversif(run(A.holdingClosed)(pf(hs))).detail).toContain('Seulement 4 lignes');
+  });
+  it('5 lignes détenues + 2 soldées : pas d\'alerte de diversification', () => {
+    const hs = [line('A', 1), line('B', 1), line('C', 1), line('D', 1), line('E', 1), line('X', 0), line('Y', 0)];
+    expect(diversif(run(A.holdingClosed)(pf(hs)))).toBeUndefined();
+  });
+  it('sans la règle chargée (ordre des scripts), le moteur fonctionne comme avant', () => {
+    expect(() => run(null)(pf([line('A', 1), line('X', 0)]))).not.toThrow();
+  });
+  it('écran Assistant : uniquement des positions soldées → aucune donnée à analyser', () => {
+    expect(readFileSync('js/screens/assistant.js', 'utf8')).toContain('openHoldings(a.holdings)');
+    expect(A.openHoldings([line('X', 0)])).toEqual([]);
   });
 });
