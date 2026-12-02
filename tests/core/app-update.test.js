@@ -4,7 +4,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 // Mise à jour de l'application (js/core/app-update.js) : la page doit recharger quand le nouveau service worker
 // prend la main, sans vider les caches ni recharger depuis le cache HTTP du navigateur.
 
-function setup({ hadController = true, remoteVersion = '1.11.200', busy = false, offline = false } = {}) {
+function setup({ hadController = true, remoteVersion = '1.11.200', busy = false, offline = false, cacheKeys = ['patrimoine-v113'] } = {}) {
   const listeners = { sw: {}, win: {}, doc: {} };
   const reg = { update: vi.fn(async () => {}), unregister: vi.fn() };
   const navigator = {
@@ -24,14 +24,14 @@ function setup({ hadController = true, remoteVersion = '1.11.200', busy = false,
   };
   const window = { addEventListener: (ev, fn) => { listeners.win[ev] = fn; } };
   const location = { reload: vi.fn() };
-  const caches = { keys: vi.fn(async () => ['patrimoine-v113']), delete: vi.fn() };
+  const caches = { keys: vi.fn(async () => cacheKeys), delete: vi.fn() };
   const toasts = [];
   const fetch = vi.fn(async () => { if (offline) throw new Error('offline'); return { ok: true, text: async () => `const APP_VERSION = '${remoteVersion}';` }; });
   const mod = loadClassic('js/core/app-update.js', {
     globals: { navigator, document, window, location, caches, fetch, toast: m => toasts.push(m), APP_VERSION: '1.11.113', console: { log() {}, warn() {} } },
     exports: ['forceAppUpdate'],
   });
-  return { mod, reg, listeners, location, caches, toasts, document, navigator };
+  return { mod, reg, listeners, location, caches, toasts, document, navigator, window };
 }
 
 beforeEach(() => { vi.useRealTimers(); });
@@ -56,6 +56,62 @@ describe('rechargement à la prise de contrôle du nouveau service worker', () =
     expect(t.location.reload).not.toHaveBeenCalled();        // toujours ouverte : on attend
     t.document._busy = false; t.listeners.doc.visibilitychange();
     expect(t.location.reload).toHaveBeenCalledTimes(1);
+  });
+  it('fenêtre ouverte puis fermée sans quitter l\'app : rechargement complet dès la fermeture', () => {
+    vi.useFakeTimers();
+    const t = setup({ busy: true });
+    t.listeners.sw.controllerchange();
+    vi.advanceTimersByTime(3000);
+    expect(t.location.reload).not.toHaveBeenCalled();
+    t.document._busy = false;
+    vi.advanceTimersByTime(1000);
+    expect(t.location.reload).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(5000);
+    expect(t.location.reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('page périmée (code d\'une ancienne version alors que le service worker en sert une nouvelle)', () => {
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  it('au démarrage : le cache de la version de la page n\'existe plus → rechargement complet, une seule fois', async () => {
+    const t = setup({ cacheKeys: ['patrimoine-v114'] });
+    t.listeners.win.load(); await tick();
+    expect(t.location.reload).toHaveBeenCalledTimes(1);
+    expect(t.window.name).toBe('stale-reload:patrimoine-v113');
+  });
+  it('même version : aucun rechargement', async () => {
+    const t = setup({ cacheKeys: ['patrimoine-v113'] });
+    t.listeners.win.load(); await tick();
+    t.listeners.doc.visibilitychange(); await tick();
+    t.listeners.win.pageshow({ persisted: true }); await tick();
+    expect(t.location.reload).not.toHaveBeenCalled();
+  });
+  it('nouvelle version en cours d\'installation (deux caches) : pas de rechargement prématuré', async () => {
+    const t = setup({ cacheKeys: ['patrimoine-v113', 'patrimoine-v114'] });
+    t.listeners.win.load(); await tick();
+    expect(t.location.reload).not.toHaveBeenCalled();
+  });
+  it('retour sur l\'app ou depuis le cache de navigation : rechargement si périmée', async () => {
+    const t = setup({ cacheKeys: ['patrimoine-v114'] });
+    t.listeners.win.pageshow({ persisted: true }); await tick();
+    expect(t.location.reload).toHaveBeenCalledTimes(1);
+    const u = setup({ cacheKeys: ['patrimoine-v114'] });
+    u.listeners.doc.visibilitychange(); await tick();
+    expect(u.location.reload).toHaveBeenCalledTimes(1);
+  });
+  it('anti-boucle : déjà rechargée pour cette version dans cet onglet → ne recharge plus', async () => {
+    const t = setup({ cacheKeys: ['patrimoine-v114'] });
+    t.window.name = 'stale-reload:patrimoine-v113';   // nom de l'onglet, conservé au rechargement
+    t.listeners.win.load(); await tick();
+    expect(t.location.reload).not.toHaveBeenCalled();
+  });
+  it('premier lancement (pas encore de service worker) ou caches inconnus : rien', async () => {
+    const t = setup({ hadController: false, cacheKeys: ['patrimoine-v114'] });
+    t.listeners.win.load(); await tick();
+    const u = setup({ cacheKeys: ['autre-cache'] });
+    u.listeners.win.load(); await tick();
+    expect(t.location.reload).not.toHaveBeenCalled();
+    expect(u.location.reload).not.toHaveBeenCalled();
   });
 });
 

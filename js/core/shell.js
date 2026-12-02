@@ -97,12 +97,15 @@ function navLabel(key) {
 function activeNavItems() {
   return S.navItems.filter(k => NAV_CATALOG[k] && !(k==='assistant' && !S.assistantEnabled));
 }
-// La barre du bas est visible sur les écrans principaux ET sur tous les écrans de module du catalogue (DCA, Ordres,
-// Immobilier, Assistant, Réglages…), raccourci ou non : depuis un module, on rejoint directement les raccourcis.
-// Les écrans de détail (compte, fiche titre, fiche d'un bien, titre suivi) gardent tout l'écran.
+// La barre du bas est visible sur les écrans principaux, sur tous les écrans de module du catalogue (DCA, Ordres,
+// Immobilier, Assistant, Réglages…), raccourci ou non, ET sur les écrans de détail (compte, fiche titre, fiche d'un bien,
+// d'un crédit, titre suivi) : on ne perd jamais le menu (demande de Julien, 28/11). Sur un détail, l'onglet de son module est allumé.
+const NAV_PARENT = { account: 'comptes', stock: 'comptes', watchstock: 'dashboard', immodetail: 'immo', creditdetail: 'credits' };
 function navVisibleFor(screen) {
-  return NAV_SCREENS.includes(screen) || NAV_CATALOG[screen]?.kind === 'screen' || activeNavItems().includes(screen);
+  return NAV_SCREENS.includes(screen) || NAV_CATALOG[screen]?.kind === 'screen' || activeNavItems().includes(screen) || !!NAV_PARENT[screen];
 }
+// Onglet allumé pour un écran : lui-même, ou le module dont dépend l'écran de détail
+function navActiveFor(screen) { return NAV_PARENT[screen] || screen; }
 function renderNav() {
   const nav = document.getElementById('nav'); if (!nav) return;
   const items = activeNavItems();
@@ -111,7 +114,7 @@ function renderNav() {
   nav.classList.toggle('hidden', !navVisibleFor(S.screen));
   nav.innerHTML = items.map(k => {
     const n = navBadgeCount(k);
-    return `<div class="nav-btn${k===S.screen?' on':''}" data-nav="${k}">${navIconSvg(k)}<span>${navLabel(k)}</span>${n?`<span class="nav-badge">${n>9?'9+':n}</span>`:''}<div class="nav-pip"></div></div>`;
+    return `<div class="nav-btn${k===navActiveFor(S.screen)?' on':''}" data-nav="${k}">${navIconSvg(k)}<span>${navLabel(k)}</span>${n?`<span class="nav-badge">${n>9?'9+':n}</span>`:''}<div class="nav-pip"></div></div>`;
   }).join('');
 }
 function togglePrivacy() {

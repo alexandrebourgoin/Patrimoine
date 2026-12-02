@@ -48,7 +48,7 @@ function go(target, dir=null) {
 
   const showNav=navVisibleFor(target);
   document.getElementById('nav').classList.toggle('hidden',!showNav);
-  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('on',b.dataset.nav===target));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('on',b.dataset.nav===navActiveFor(target)));
 }
 
 function back() {

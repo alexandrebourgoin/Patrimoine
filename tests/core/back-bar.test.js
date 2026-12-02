@@ -59,13 +59,20 @@ describe('barre du bas sur les écrans de module', () => {
   const S2 = { assistantEnabled: true, navItems: ['dashboard', 'comptes', 'orders'] };
   const sh = loadClassic('js/core/shell.js', {
     globals: { S: S2, assistantAlertCount: () => 0, NAV_SCREENS: ['dashboard', 'comptes', 'recherche', 'analysis'] },
-    exports: ['navVisibleFor'],
+    exports: ['navVisibleFor', 'navActiveFor'],
   });
   it('visible sur un module même absent des raccourcis (DCA, Immobilier, Réglages…)', () => {
     for (const k of ['dca', 'immo', 'settings', 'assistant', 'orders']) expect(sh.navVisibleFor(k)).toBe(true);
   });
-  it('visible sur les écrans principaux, masquée sur les écrans de détail', () => {
+  it('visible partout : écrans principaux et écrans de détail (on ne perd jamais le menu)', () => {
     expect(sh.navVisibleFor('dashboard')).toBe(true);
-    for (const k of ['account', 'stock', 'watchstock', 'immodetail']) expect(sh.navVisibleFor(k)).toBe(false);
+    for (const k of ['account', 'stock', 'watchstock', 'immodetail', 'creditdetail']) expect(sh.navVisibleFor(k)).toBe(true);
+  });
+  it('sur un écran de détail, l\'onglet de son module est allumé', () => {
+    expect(sh.navActiveFor('account')).toBe('comptes');
+    expect(sh.navActiveFor('stock')).toBe('comptes');
+    expect(sh.navActiveFor('immodetail')).toBe('immo');
+    expect(sh.navActiveFor('creditdetail')).toBe('credits');
+    expect(sh.navActiveFor('orders')).toBe('orders');
   });
 });
