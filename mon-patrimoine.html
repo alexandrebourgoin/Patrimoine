@@ -199,6 +199,25 @@
   </div>
 </div>
 
+<!-- SUIVRE UNE ADRESSE CRYPTO (self-custody, lecture seule : js/screens/wallet.js) -->
+<div id="wal-bg" class="add-modal-bg"></div>
+<div id="wal-sheet" class="add-modal-sheet">
+  <div class="modal-drag"></div>
+  <div class="modal-body">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div class="modal-title" style="margin-bottom:0">Suivre une adresse</div>
+      <div id="wal-close" class="oa-x" style="width:32px;height:32px;border-radius:50%;background:var(--card2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text2);font-size:16px">✕</div>
+    </div>
+    <div class="t-sm" style="margin-bottom:12px">Colle l'adresse <b>publique</b> de ton portefeuille (Ledger, Trezor, Phantom, MetaMask…). Les soldes sont lus sur la blockchain, en lecture seule. Ne colle jamais ta phrase de récupération ni une clé privée.</div>
+    <div class="form-field" style="margin-bottom:10px"><div class="form-label">Adresse</div>
+      <input class="form-input" id="wal-addr" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="bc1…, 0x… ou adresse Solana"></div>
+    <div class="form-field" style="margin-bottom:6px"><div class="form-label">Blockchain</div>
+      <select class="form-input" id="wal-chain" style="cursor:pointer"><option value="btc">Bitcoin</option><option value="eth">Ethereum (+ jetons ERC-20)</option><option value="sol">Solana (+ jetons SPL)</option></select></div>
+    <div class="t-sm" id="wal-err" style="min-height:18px;color:var(--loss);margin-bottom:8px"></div>
+    <button class="form-submit" id="wal-submit">Ajouter et lire les soldes</button>
+  </div>
+</div>
+
 <!-- LIQUIDITÉS PAR DEVISE ET INDICE DE COMPARAISON (js/modals/cash-adjust.js, js/screens/account.js) -->
 <div id="ca-bg" class="add-modal-bg"></div>
 <div id="ca-sheet" class="add-modal-sheet" style="max-height:92vh;overflow-y:auto">
@@ -983,6 +1002,8 @@
 <script src="js/screens/orders.js"></script>
 <script src="js/screens/stale.js"></script>
 <script src="js/screens/immo.js"></script>
+<script src="js/services/wallet.js"></script>
+<script src="js/screens/wallet.js"></script>
 <script src="js/screens/credits.js"></script>
 <script src="js/screens/early-repay.js"></script>
 <script src="mon-patrimoine.js"></script>

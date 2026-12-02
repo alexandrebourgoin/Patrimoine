@@ -1,0 +1,142 @@
+// ══════════════════════════════════════════════════════════════
+// ADRESSES CRYPTO (self-custody) — carte du compte, fenêtre d'ajout, synchronisation
+// Calculs et appels réseau : js/services/wallet.js. Adresses publiques uniquement (jamais de clé ni de phrase).
+// ══════════════════════════════════════════════════════════════
+
+const WALLET_ACC_TYPE = 'Crypto / Exchange';
+const walletEnabled = acc => !!acc && (acc.type === WALLET_ACC_TYPE || (acc.wallets || []).length > 0);
+let _walletAccId = null, _walletBusy = false;
+
+// Carte « Adresses publiques » de l'écran du compte (comptes crypto uniquement)
+function walletCardHTML(acc) {
+  if (!walletEnabled(acc) || acc.observer) return '';
+  const ws = acc.wallets || [];
+  if (!ws.length) return `<div class="tap" id="js-wal-add" style="margin-top:12px;padding:12px 14px;border:1px dashed var(--border);border-radius:12px;font-size:13px;font-weight:600;color:var(--accent);cursor:pointer;text-align:center">＋ Suivre une adresse publique (portefeuille personnel)</div>`;
+  const st = acc.walletSync || {};
+  const status = _walletBusy ? 'Synchronisation…'
+    : st.error && (!st.at || st.errorAt > st.at) ? `<span style="color:var(--loss)">⚠ ${esc(st.error)}</span>${st.at ? ' · dernier solde ' + timeSince(st.at) : ''}`
+    : st.at ? 'Soldes lus sur la blockchain ' + timeSince(st.at) : 'Pas encore synchronisé';
+  return `<div id="js-wal-card" style="margin-top:12px;padding:12px 14px;background:var(--card2);border-radius:12px">
+    <div class="row" style="align-items:center;margin-bottom:6px"><div class="t-label" style="flex:1">Adresses publiques</div>
+      <span class="tap" id="js-wal-sync" style="font-size:12px;font-weight:700;color:var(--accent);cursor:pointer">↻ Actualiser</span></div>
+    ${ws.map((w, i) => `<div class="row" style="align-items:center;gap:8px;padding:5px 0;font-size:13px">
+      <span style="width:18px;text-align:center;font-weight:800">${WALLET_CHAINS[w.chain]?.icon || '?'}</span>
+      <a href="${esc(WALLET_CHAINS[w.chain]?.explorer(w.address) || '#')}" target="_blank" rel="noopener" style="flex:1;min-width:0;color:var(--text);text-decoration:none;font-weight:600">${esc(WALLET_CHAINS[w.chain]?.label || w.chain)} · <span class="t-num" style="color:var(--text2)">${esc(walletShort(w.address))}</span></a>
+      <span class="tap" data-wal-del="${i}" style="color:var(--text3);cursor:pointer;font-size:12px">Retirer</span></div>`).join('')}
+    <div class="t-sm" id="js-wal-status" style="margin-top:4px">${status}</div>
+    <div class="tap" id="js-wal-add" style="margin-top:8px;font-size:13px;font-weight:600;color:var(--accent);cursor:pointer">＋ Ajouter une adresse</div>
+  </div>`;
+}
+
+function bindWalletCard(el, acc) {
+  if (!el || !walletEnabled(acc)) return;
+  el.querySelector('#js-wal-add')?.addEventListener('click', () => openWalletSheet(acc.id));
+  el.querySelector('#js-wal-sync')?.addEventListener('click', () => walletSyncAndRender(acc, true));
+  el.querySelectorAll('[data-wal-del]').forEach(b => b.addEventListener('click', () => {
+    const w = (acc.wallets || [])[+b.dataset.walDel]; if (!w) return;
+    openConfirm(`Retirer l'adresse ${WALLET_CHAINS[w.chain]?.label || ''} ${walletShort(w.address)} ? Ce qu'elle contient sera retiré du compte (les mouvements restent dans l'historique).`, async () => {
+      acc.wallets = acc.wallets.filter(x => x !== w);
+      if (acc.wallets.length) await walletSyncAndRender(acc, true);
+      else {   // plus aucune adresse : tout ce qui venait de la blockchain est soldé
+        walletApply(acc, [], new Date().toISOString().slice(0, 10), { recalc: recalcHolding });
+        acc.value = accTotal(acc); refreshMain(); if (S.screen === 'account') renderScreen('account');
+      }
+      toast('Adresse retirée');
+    }, 'Retirer');
+  }));
+}
+
+// ── Fenêtre « Suivre une adresse » (HTML : #wal-sheet) ──
+function _walletSheetInit() {
+  if (typeof document === 'undefined' || !document.getElementById('wal-sheet') || _walletSheetInit.done) return;
+  _walletSheetInit.done = true;
+  const addr = document.getElementById('wal-addr');
+  addr.addEventListener('input', () => {
+    const c = walletDetectChain(addr.value);
+    if (c) document.getElementById('wal-chain').value = c;
+    document.getElementById('wal-err').textContent = '';
+  });
+  document.getElementById('wal-close').addEventListener('click', closeWalletSheet);
+  document.getElementById('wal-bg').addEventListener('click', closeWalletSheet);
+  document.getElementById('wal-submit').addEventListener('click', submitWalletSheet);
+}
+if (typeof registerModal === 'function') registerModal('wal-sheet', closeWalletSheet);
+function openWalletSheet(accId) {
+  _walletSheetInit();
+  _walletAccId = accId;
+  document.getElementById('wal-addr').value = '';
+  document.getElementById('wal-chain').value = 'btc';
+  document.getElementById('wal-err').textContent = '';
+  document.getElementById('wal-submit').disabled = false;
+  document.getElementById('wal-bg').classList.add('show');
+  document.getElementById('wal-sheet').classList.add('show');
+}
+function closeWalletSheet() {
+  document.getElementById('wal-bg')?.classList.remove('show');
+  document.getElementById('wal-sheet')?.classList.remove('show');
+}
+async function submitWalletSheet() {
+  const acc = S.accounts.find(a => a.id === _walletAccId);
+  const btn = document.getElementById('wal-submit'), errEl = document.getElementById('wal-err');
+  if (!acc || btn.disabled) return;
+  const address = document.getElementById('wal-addr').value.trim(), chain = document.getElementById('wal-chain').value;
+  const err = walletAddressError(address, chain);
+  if (err) { errEl.textContent = err; return; }
+  for (const a of S.accounts) if ((a.wallets || []).some(w => w.chain === chain && walletSameAddress(w.address, address))) {
+    errEl.textContent = a.id === acc.id ? 'Cette adresse est déjà suivie dans ce compte' : `Cette adresse est déjà suivie dans « ${a.name} »`; return;
+  }
+  btn.disabled = true; btn.textContent = 'Lecture des soldes…';
+  acc.wallets = [...(acc.wallets || []), { chain, address }];
+  const r = await walletSyncAccount(acc);
+  btn.disabled = false; btn.textContent = 'Ajouter et lire les soldes';
+  if (!r.ok) {   // adresse non lue : on ne l'ajoute pas (l'utilisateur peut réessayer)
+    acc.wallets = acc.wallets.slice(0, -1);
+    errEl.textContent = 'Lecture impossible : ' + (r.error || 'erreur inconnue');
+    return;
+  }
+  closeWalletSheet();
+  refreshMain();
+  if (S.screen === 'account') renderScreen('account');
+  toast(r.added ? `${r.added} actif${r.added > 1 ? 's' : ''} ajouté${r.added > 1 ? 's' : ''} depuis l'adresse ✓` : 'Adresse ajoutée ✓ (solde nul pour l\'instant)');
+}
+
+// ── Synchronisation ──
+async function walletSyncAndRender(acc, verbose) {
+  if (_walletBusy) return;
+  _walletBusy = true;
+  if (S.screen === 'account' && S.accountId === acc.id) { const s = document.getElementById('js-wal-status'); if (s) s.textContent = 'Synchronisation…'; }
+  let r;
+  try { r = await walletSyncAccount(acc); } finally { _walletBusy = false; }
+  refreshMain();
+  if (S.screen === 'account') renderScreen('account');
+  if (verbose) toast(r.ok ? (r.added || r.changed || r.removed ? 'Soldes de la blockchain mis à jour ✓' : 'Soldes inchangés ✓') : '⚠ ' + r.error);
+  return r;
+}
+// Tous les comptes suivis (au rafraîchissement des cours et au démarrage). Renvoie le nombre de comptes en échec.
+async function walletSyncAll(onlyStale) {
+  if (_walletBusy) return 0;
+  const accs = S.accounts.filter(a => (a.wallets || []).length && !(onlyStale && a.walletSync && a.walletSync.at && Date.now() - a.walletSync.at < WALLET_STALE_MS));
+  if (!accs.length) return 0;
+  _walletBusy = true;
+  let failed = 0;
+  try { for (const a of accs) { const r = await walletSyncAccount(a); if (!r.ok) failed++; } } finally { _walletBusy = false; }
+  refreshMain();
+  if (S.screen === 'account') renderScreen('account');
+  if (failed) toast(`⚠ ${failed > 1 ? failed + ' comptes crypto' : 'Un compte crypto'} non synchronisé${failed > 1 ? 's' : ''} (adresse publique)`);
+  return failed;
+}
+
+// Le bouton « Actualiser » (fetchLivePrices, js/services/prices.js) relit aussi les adresses suivies.
+// Enveloppe posée ici plutôt que dans prices.js : aucun conflit avec les autres évolutions qui modifient cette fonction.
+if (typeof fetchLivePrices === 'function') {
+  const _walletPricesOrig = fetchLivePrices;
+  fetchLivePrices = async function () {   // eslint-disable-line no-global-assign
+    const r = await _walletPricesOrig.apply(this, arguments);
+    await walletSyncAll(false);
+    return r;
+  };
+}
+_walletSheetInit();
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && window.addEventListener) {
+  window.addEventListener('load', () => { setTimeout(() => { if (typeof S !== 'undefined' && S.accounts) walletSyncAll(true); }, 2500); });
+}

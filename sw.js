@@ -86,6 +86,8 @@ const SHELL = [
   './js/screens/orders.js',
   './js/screens/stale.js',
   './js/screens/immo.js',
+  './js/services/wallet.js',
+  './js/screens/wallet.js',
   './js/screens/credits.js',
   './js/screens/early-repay.js',
   './manifest.json',
