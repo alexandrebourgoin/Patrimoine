@@ -38,6 +38,9 @@ function loadDca() {
       const v1err = dcaV1DataError(d);
       if (v1err) { _dcaLoadError = v1err; return; }
       d = dcaMigrate(d, _dcaToday());
+      // Migration écrite AUSSITÔT (retour d'Alexandre #48) : sinon elle était refaite à chaque ouverture avec
+      // trackFrom = « demain », et aucune échéance n'apparaissait tant que le DCA n'était pas modifié.
+      if (!dcaDataError(d)) { try { localStorage.setItem(dcaKey(), JSON.stringify(d)); } catch (e) { /* reste en mémoire, écrit au prochain enregistrement */ } }
     }
     const err = dcaDataError(d);
     if (err) { _dcaLoadError = err; return; }
@@ -464,7 +467,7 @@ function openDcaDone(id) {
   const pend = dcaPending(p, today);
   if (!pend.length) return toast('Aucune échéance à valider');
   if (p.lines.some(l => !S.accounts.some(a => a.id === l.accId))) { _dcaView = p.id; renderScreen('dca'); return toast('Choisis d\'abord le compte de chaque titre (Modifier)'); }
-  _dcaDoneDraft = { id, date: pend[0], left: pend.length - 1, rows: p.lines.map(l => {
+  _dcaDoneDraft = { id, date: pend[0], left: pend.length - 1, openedAt: Date.now(), rows: p.lines.map(l => {
     const q = _dcaLineQuote(l), crypto = l.type === 'Crypto';
     const budget = q.price ? l.amount / toRefCcy(1, q.currency) : 0;   // montant prévu dans la devise de cotation
     return { ticker: l.ticker, name: l.name, accId: l.accId, currency: q.currency, crypto, planned: l.amount,
@@ -522,7 +525,16 @@ function _dcaDoneTotals() {
   b.querySelector('#dd-total').innerHTML = masked(tot);
 }
 // Valide l'échéance : vérifie tout AVANT d'écrire (règles des comptes), marque l'échéance faite, puis écrit les achats
+// Double tap (retour d'Alexandre #48) : la fenêtre enchaîne sur l'échéance suivante, qu'un 2e appui validerait aussi.
+// → une fenêtre « C'est fait » ne sert qu'une fois, et ignore les appuis pendant DCA_TAP_GUARD ms après son ouverture.
+const DCA_TAP_GUARD = 700;
+function _dcaDoneUsable(dd) {
+  if (!dd || dd.used || Date.now() - (dd.openedAt || 0) < DCA_TAP_GUARD) return false;
+  const p = _dcaProg(dd.id);
+  return !!p && !(p.done && p.done[dd.date]);   // échéance déjà traitée
+}
 function saveDcaDone() {
+  if (!_dcaDoneUsable(_dcaDoneDraft)) return;
   _dcaReadDone();
   const dd = _dcaDoneDraft, p = _dcaProg(dd.id);
   if (!p) return;
@@ -541,7 +553,8 @@ function saveDcaDone() {
   }
   const amount = Math.round(buys.reduce((s, r) => s + toRefCcy(r.qty * r.price, r.currency), 0) * 100) / 100;
   const at = Date.now();
-  if (!dcaCommit(() => { p.done = { ...(p.done || {}), [dd.date]: { status: 'done', amount, at, buys: buys.map(r => ({ accId: r.accId, ticker: r.ticker, qty: r.qty, price: r.price, currency: r.currency })) } }; })) return;
+  dd.used = true;
+  if (!dcaCommit(() => { p.done = { ...(p.done || {}), [dd.date]: { status: 'done', amount, at, buys: buys.map(r => ({ accId: r.accId, ticker: r.ticker, qty: r.qty, price: r.price, currency: r.currency })) } }; })) { dd.used = false; return; }
   const deposits = {};
   for (const r of buys) {
     const acc = S.accounts.find(a => a.id === r.accId), l = lineOf(r), db = SECURITIES_DB[r.ticker] || {};
@@ -569,8 +582,10 @@ function saveDcaDone() {
   _dcaAfterDone(p);
 }
 function skipDcaDone() {
+  if (!_dcaDoneUsable(_dcaDoneDraft)) return;
   const dd = _dcaDoneDraft, p = _dcaProg(dd.id);
-  if (!p || !dcaCommit(() => { p.done = { ...(p.done || {}), [dd.date]: { status: 'skipped', at: Date.now() } }; })) return;
+  dd.used = true;
+  if (!p || !dcaCommit(() => { p.done = { ...(p.done || {}), [dd.date]: { status: 'skipped', at: Date.now() } }; })) { dd.used = false; return; }
   toast('Échéance sautée');
   _dcaAfterDone(p);
 }
