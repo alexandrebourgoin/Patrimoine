@@ -168,3 +168,38 @@ describe('ajout de position : la cotation choisie remplit aussi le pays', () => 
     expect(fn).toContain("document.getElementById('pos-country').value=ctry");
   });
 });
+
+describe('« Changer de titre » vers une autre devise : la confirmation passe devant (une seule fenêtre à la fois)', () => {
+  // Boîte de confirmation réelle (js/modals/confirm.js) avec un DOM minimal
+  function confirmBox() {
+    const els = {}, el = id => (els[id] ||= { id, textContent: '', handlers: {}, classList: { on: new Set(), add(c) { this.on.add(c); }, remove(c) { this.on.delete(c); }, toggle(c, v) { v ? this.on.add(c) : this.on.delete(c); } }, addEventListener(t, f) { this.handlers[t] = f; } });
+    const api = loadClassic('js/modals/confirm.js', { globals: { document: { getElementById: el }, haptic() {}, registerModal() {} }, exports: ['openConfirm', 'closeConfirm'] });
+    return { ...api, el, click: id => el(id).handlers.click() };
+  }
+  it('annuler (bouton, fond ou retour) appelle siAnnulé ; valider ne l\'appelle pas', () => {
+    const c = confirmBox(); let ok = 0, ko = 0;
+    c.openConfirm('?', () => ok++, 'Changer', () => ko++);
+    expect(c.el('confirm-ok').textContent).toBe('Changer');
+    c.click('confirm-cancel'); expect([ok, ko]).toEqual([0, 1]);
+    c.openConfirm('?', () => ok++, 'Changer', () => ko++);
+    c.click('confirm-ok'); expect([ok, ko]).toEqual([1, 1]);
+    c.openConfirm('?', () => ok++, 'Changer', () => ko++);
+    c.closeConfirm(); expect([ok, ko]).toEqual([1, 2]);
+    c.openConfirm('?', () => ok++);   // appel classique : rien de plus
+    c.click('confirm-cancel'); expect([ok, ko]).toEqual([1, 2]);
+  });
+  it('la fenêtre « Trouver le cours » se masque avant la confirmation et revient si on annule', () => {
+    const st = readFileSync('js/screens/stale.js', 'utf8');
+    const fn = st.slice(st.indexOf('function symbolSheetRetitle'), st.indexOf('function symbolSheetManual'));
+    const acc = { id: 'a1', holdings: [{ id: 'h1', ticker: 'TTE', name: 'Total', currency: 'EUR' }] };
+    const shown = [], confirms = [];
+    const run = new Function('S', 'symbolRetitle', 'assetTypeError', '_symShow', 'openConfirm', 'toast', 'getSym', `let _sym = getSym(); ${fn}; return symbolSheetRetitle;`)(
+      { accounts: [acc] }, () => ({ fields: { ticker: 'MSFT', name: 'Microsoft' }, currencyChange: 'USD' }), () => '',
+      on => shown.push(on), (msg, cb, label, onCancel) => confirms.push({ msg, cb, label, onCancel }), () => {}, () => ({ accId: 'a1' }));
+    run({ accId: 'a1', holdingId: 'h1' }, { name: 'Microsoft', currency: 'USD' });
+    expect(shown).toEqual([false]);                 // masquée AVANT la confirmation
+    expect(confirms[0].label).toBe('Changer');
+    confirms[0].onCancel();
+    expect(shown).toEqual([false, true]);           // annulé : elle revient
+  });
+});
