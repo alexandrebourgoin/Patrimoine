@@ -212,7 +212,10 @@
     <div class="form-field" style="margin-bottom:10px"><div class="form-label">Adresse</div>
       <input class="form-input" id="wal-addr" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="bc1…, 0x… ou adresse Solana"></div>
     <div class="form-field" style="margin-bottom:6px"><div class="form-label">Blockchain</div>
-      <select class="form-input" id="wal-chain" style="cursor:pointer"><option value="btc">Bitcoin</option><option value="eth">Ethereum (+ jetons ERC-20)</option><option value="sol">Solana (+ jetons SPL)</option></select></div>
+      <select class="form-input" id="wal-chain" style="cursor:pointer"><option value="btc">Bitcoin</option><option value="eth">Ethereum (+ jetons ERC-20)</option><option value="arb">Arbitrum (+ jetons)</option><option value="base">Base (+ jetons)</option><option value="sol">Solana (+ jetons SPL)</option></select></div>
+    <div class="t-sm" id="wal-evm-hint" style="margin-bottom:6px">Même adresse 0x sur plusieurs réseaux (Ethereum, Arbitrum, Base) ? Ajoute-la une fois par réseau.</div>
+    <div class="form-field hidden" id="wal-name-row" style="margin-bottom:6px"><div class="form-label">Nom du compte</div>
+      <input class="form-input" id="wal-name" type="text" autocomplete="off" placeholder="Ledger, Phantom…"></div>
     <div class="t-sm" id="wal-err" style="min-height:18px;color:var(--loss);margin-bottom:8px"></div>
     <button class="form-submit" id="wal-submit">Ajouter et lire les soldes</button>
   </div>

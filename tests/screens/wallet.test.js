@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Carte « Adresses publiques », fenêtre d'ajout et synchronisation (js/screens/wallet.js)
-const svc = loadClassic('js/services/wallet.js', { exports: ['WALLET_CHAINS', 'WALLET_STALE_MS', 'walletDetectChain', 'walletAddressError', 'walletSameAddress', 'walletShort', 'walletApply'] });
+const svc = loadClassic('js/services/wallet.js', { exports: ['WALLET_CHAINS', 'WALLET_STALE_MS', 'walletIsEvm', 'walletDetectChain', 'walletAddressError', 'walletSameAddress', 'walletShort', 'walletApply'] });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function setup({ accounts, sync, prices } = {}) {
   const els = {};
-  const el = id => (els[id] ||= { id, value: '', textContent: '', disabled: false, handlers: {}, classList: { on: new Set(), add(c) { this.on.add(c); }, remove(c) { this.on.delete(c); }, contains(c) { return this.on.has(c); } },
+  const el = id => (els[id] ||= { id, value: '', textContent: '', disabled: false, handlers: {}, classList: { on: new Set(), add(c) { this.on.add(c); }, remove(c) { this.on.delete(c); }, contains(c) { return this.on.has(c); }, toggle(c, v) { (v ?? !this.on.has(c)) ? this.on.add(c) : this.on.delete(c); } },
     addEventListener(t, f) { this.handlers[t] = f; } });
   const S = { accounts: accounts || [{ id: 'w', name: 'Ledger', type: 'Crypto / Exchange', holdings: [] }], screen: 'account', accountId: 'w' };
   const calls = { toasts: [], refresh: 0, render: 0, sync: [] };
@@ -77,6 +77,38 @@ describe('fenêtre « Suivre une adresse »', () => {
     expect(t.S.accounts[0].wallets).toEqual([]);
     expect(t.el('wal-err').textContent).toBe('Lecture impossible : Bitcoin bc1qar…5mdq : pas de réponse du réseau');
     expect(t.el('wal-submit').disabled).toBe(false);
+  });
+});
+
+describe('créer un compte à partir d\'une adresse (« Mise à jour automatique » → « Adresse crypto »)', () => {
+  const fill = (t, addr, chain) => { t.el('wal-addr').value = addr; t.el('wal-chain').value = chain; };
+  it('compte créé SEULEMENT si l\'adresse est lue ; nom repris de la création de compte, modifiable', async () => {
+    const t = setup({ accounts: [] });
+    t.S.screen = 'comptes';
+    t.api.openWalletSheet(null, { name: 'Ledger', bank: '' });
+    expect(t.el('wal-name').value).toBe('Ledger');
+    expect(t.el('wal-submit').textContent).toBe('Créer le compte et lire les soldes');
+    fill(t, '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', 'arb');
+    await t.api.submitWalletSheet();
+    expect(t.S.accounts).toHaveLength(1);
+    expect(t.S.accounts[0]).toMatchObject({ name: 'Ledger', type: 'Crypto / Exchange', bank: 'Portefeuille personnel', currency: 'USD', wallets: [{ chain: 'arb', address: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045' }] });
+    expect(t.calls.toasts.at(-1)).toBe("Compte « Ledger » créé · 1 actif ajouté depuis l'adresse ✓");
+  });
+  it('lecture impossible ou fenêtre fermée : aucun compte créé', async () => {
+    const t = setup({ accounts: [], sync: () => ({ ok: false, error: 'Arbitrum 0xd8dA…6045 : pas de réponse du réseau' }) });
+    t.api.openWalletSheet(null, { name: 'Ledger' });
+    fill(t, '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', 'arb');
+    await t.api.submitWalletSheet();
+    expect(t.S.accounts).toEqual([]);
+    expect(t.el('wal-err').textContent).toContain('Lecture impossible');
+    expect(t.el('wal-submit').textContent).toBe('Créer le compte et lire les soldes');
+  });
+  it('ensuite, ajouter une adresse à un compte existant redevient le mode normal', () => {
+    const t = setup();
+    t.api.openWalletSheet(null, { name: 'X' });
+    t.api.openWalletSheet('w');
+    expect(t.el('wal-name-row').classList.contains('hidden')).toBe(true);
+    expect(t.el('wal-submit').textContent).toBe('Ajouter et lire les soldes');
   });
 });
 

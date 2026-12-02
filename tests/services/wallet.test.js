@@ -73,6 +73,17 @@ describe('lecture des réponses', () => {
       { key: 'sol:Inconnu111', chain: 'sol', contract: 'Inconnu111', symbol: null, name: null, qty: 3 },
     ]);
   });
+  it('Arbitrum / Base : leur ETH rejoint la position ETH ; leurs jetons restent distincts', () => {
+    const a = W.walletParseEth({ coin_balance: '500000000000000000', exchange_rate: '3000' }, [
+      { token: { type: 'ERC-20', address_hash: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831', symbol: 'USDC', name: 'USD Coin', decimals: '6', exchange_rate: '1', reputation: 'ok' }, value: '1000000' }], 'arb');
+    expect(a[0]).toEqual({ key: 'eth', chain: 'eth', contract: null, symbol: 'ETH', name: 'Ethereum', qty: 0.5, price: 3000 });
+    expect(a[1]).toMatchObject({ key: 'arb:0xaf88d065e77c8cc2239327c5edb3a432268e5831', chain: 'arb', symbol: 'USDC', qty: 1 });
+    const m = W.walletMerge([W.walletParseEth({ coin_balance: '1000000000000000000', exchange_rate: '3000' }, []), a]);
+    expect(m.find(x => x.key === 'eth').qty).toBe(1.5);
+    expect(W.walletAddressError('0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', 'arb')).toBe('');
+    expect(W.walletAddressError('0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', 'base')).toBe('');
+    expect(W.walletAddressError(SOL, 'arb')).toBe("Ce n'est pas une adresse Arbitrum valide");
+  });
   it('plusieurs adresses : soldes additionnés par actif', () => {
     const m = W.walletMerge([W.walletParseBtc({ chain_stats: { funded_txo_sum: 1e8 } }), W.walletParseBtc({ chain_stats: { funded_txo_sum: 5e7 } })]);
     expect(m).toHaveLength(1); expect(m[0].qty).toBe(1.5);
@@ -192,6 +203,16 @@ describe('synchronisation d\'un compte (réseau simulé)', () => {
     const acc = { id: 'w', holdings: [], wallets: [{ chain: 'eth', address: ETH }] };
     expect((await mk(f).walletSyncAccount(acc, { today: TODAY })).ok).toBe(true);
     expect(acc.holdings.map(h => h.ticker)).toEqual(['ETH']);
+  });
+  it('Arbitrum : lu sur arbitrum.blockscout.com ; USDC suffixé si l\'USDC Ethereum est déjà là', async () => {
+    const f = vi.fn(routes((u, b) => u.includes('arbitrum.blockscout.com') && u.endsWith('/token-balances')
+      ? [{ token: { type: 'ERC-20', address_hash: '0xaf88', symbol: 'USDC', name: 'USD Coin', decimals: '6', exchange_rate: '1', reputation: 'ok' }, value: '30000000' }]
+      : u.endsWith('/token-balances') ? [{ token: { type: 'ERC-20', address_hash: '0xa0b8', symbol: 'USDC', name: 'USD Coin', decimals: '6', exchange_rate: '1', reputation: 'ok' }, value: '20000000' }]
+      : u.includes('arbitrum.blockscout.com') ? { coin_balance: '500000000000000000', exchange_rate: '3000' } : net(u, b)));
+    const acc = { id: 'w', holdings: [], wallets: [{ chain: 'eth', address: ETH }, { chain: 'arb', address: ETH }] };
+    expect((await mk(f).walletSyncAccount(acc, { today: TODAY })).ok).toBe(true);
+    expect(acc.holdings.map(h => [h.ticker, h.quantity])).toEqual([['ETH', 1.5], ['USDC', 20], ['USDC-ARB', 30]]);
+    expect(f.mock.calls.some(c => String(c[0]).startsWith('https://arbitrum.blockscout.com/api/v2/addresses/'))).toBe(true);
   });
   it('RPC Solana : bascule sur le second point d\'accès', async () => {
     const f = vi.fn(routes((u, b) => u.includes('publicnode') ? new Error('CORS') : net(u, b)));

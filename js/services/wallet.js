@@ -9,9 +9,14 @@
 
 const WALLET_CHAINS = {
   btc: { label: 'Bitcoin', coin: 'BTC', name: 'Bitcoin', icon: '₿', cg: 'bitcoin', explorer: a => 'https://mempool.space/address/' + a },
-  eth: { label: 'Ethereum', coin: 'ETH', name: 'Ethereum', icon: 'Ξ', cg: 'ethereum', explorer: a => 'https://etherscan.io/address/' + a },
+  eth: { label: 'Ethereum', coin: 'ETH', name: 'Ethereum', icon: 'Ξ', cg: 'ethereum', evm: 'eth.blockscout.com', explorer: a => 'https://etherscan.io/address/' + a },
+  // Réseaux compatibles Ethereum (même forme d'adresse 0x…) : l'ETH qu'ils contiennent s'ajoute à la position ETH ;
+  // leurs jetons sont des positions distinctes (USDC-ARB…).
+  arb: { label: 'Arbitrum', coin: 'ETH', name: 'Ethereum', icon: 'Ξ', cg: 'ethereum', evm: 'arbitrum.blockscout.com', nativeKey: 'eth', explorer: a => 'https://arbiscan.io/address/' + a },
+  base: { label: 'Base', coin: 'ETH', name: 'Ethereum', icon: 'Ξ', cg: 'ethereum', evm: 'base.blockscout.com', nativeKey: 'eth', explorer: a => 'https://basescan.org/address/' + a },
   sol: { label: 'Solana', coin: 'SOL', name: 'Solana', icon: '◎', cg: 'solana', explorer: a => 'https://solscan.io/account/' + a },
 };
+const walletIsEvm = chain => !!(WALLET_CHAINS[chain] && WALLET_CHAINS[chain].evm);
 const WALLET_MIN_USD = 1;          // un jeton reçu valant moins de 1 $ n'est pas ajouté (poussière, jetons publicitaires)
 const WALLET_STALE_MS = 30 * 60e3; // au démarrage : resynchro si la dernière a plus de 30 min
 const WALLET_SOL_RPC = ['https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com'];
@@ -47,7 +52,7 @@ function walletAddressError(addr, chain) {
   if (/^(xprv|yprv|zprv|tprv)/.test(a) || /^[0-9a-fA-F]{64}$/.test(a) || /^0x[0-9a-fA-F]{64}$/.test(a)) return 'Ceci ressemble à une clé PRIVÉE : ne la colle jamais. Seule l\'adresse publique est nécessaire.';
   if (/^[xyzt]pub/.test(a)) return 'Les clés publiques étendues (xpub, zpub…) ne sont pas prises en charge : colle une adresse (bc1…, 1…, 3…).';
   if (!WALLET_CHAINS[chain]) return 'Choisis la blockchain';
-  const ok = chain === 'eth' ? /^0x[0-9a-fA-F]{40}$/.test(a)
+  const ok = walletIsEvm(chain) ? /^0x[0-9a-fA-F]{40}$/.test(a)
     : chain === 'btc' ? (/^bc1[02-9ac-hj-np-z]{11,71}$/i.test(a) || new RegExp('^[13]' + _B58 + '{25,34}$').test(a))
     : new RegExp('^' + _B58 + '{32,44}$').test(a);
   return ok ? '' : `Ce n'est pas une adresse ${WALLET_CHAINS[chain].label} valide`;
@@ -77,8 +82,9 @@ function walletParseBtc(j) {
   const sats = (+c.funded_txo_sum || 0) - (+c.spent_txo_sum || 0) + (+m.funded_txo_sum || 0) - (+m.spent_txo_sum || 0);
   return [{ key: 'btc', chain: 'btc', contract: null, symbol: 'BTC', name: 'Bitcoin', qty: Math.max(0, sats) / 1e8 }];
 }
-function walletParseEth(addrJson, tokensJson) {
-  const out = [{ key: 'eth', chain: 'eth', contract: null, symbol: 'ETH', name: 'Ethereum', qty: walletUnits(addrJson && addrJson.coin_balance, 18),
+function walletParseEth(addrJson, tokensJson, chain = 'eth') {
+  const c = WALLET_CHAINS[chain] || WALLET_CHAINS.eth, nk = c.nativeKey || chain;
+  const out = [{ key: nk, chain: nk, contract: null, symbol: c.coin, name: c.name, qty: walletUnits(addrJson && addrJson.coin_balance, 18),
     price: +(addrJson && addrJson.exchange_rate) || undefined }];
   (Array.isArray(tokensJson) ? tokensJson : []).forEach(t => {
     const tk = t && t.token;
@@ -86,7 +92,7 @@ function walletParseEth(addrJson, tokensJson) {
     if (tk.reputation && tk.reputation !== 'ok') return;     // jetons signalés (arnaques, spam)
     const price = +tk.exchange_rate;
     if (!(price > 0)) return;                                // sans cours de marché : ignoré
-    out.push({ key: 'eth:' + tk.address_hash.toLowerCase(), chain: 'eth', contract: tk.address_hash.toLowerCase(),
+    out.push({ key: chain + ':' + tk.address_hash.toLowerCase(), chain, contract: tk.address_hash.toLowerCase(),
       symbol: String(tk.symbol || '?').toUpperCase(), name: tk.name || tk.symbol || 'Jeton ERC-20',
       qty: walletUnits(t.value, tk.decimals), price });
   });
@@ -204,12 +210,12 @@ async function walletFetchAddress(w) {
     catch (e) { j = await _walletJson('https://blockstream.info/api/address/' + w.address); }
     return walletParseBtc(j);
   }
-  if (w.chain === 'eth') {
-    const base = 'https://eth.blockscout.com/api/v2/addresses/' + w.address;
+  if (walletIsEvm(w.chain)) {
+    const base = 'https://' + WALLET_CHAINS[w.chain].evm + '/api/v2/addresses/' + w.address;
     const a = await _walletJson(base);
     let t = [];
     try { t = await _walletJson(base + '/token-balances'); } catch (e) { /* jetons indisponibles : ETH seul */ }
-    return walletParseEth(a, t);
+    return walletParseEth(a, t, w.chain);
   }
   if (w.chain === 'sol') {
     const bal = await _walletSolRpc('getBalance', [w.address]);
