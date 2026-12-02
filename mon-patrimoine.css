@@ -504,7 +504,10 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .add-modal-sheet.show{transform:translateX(-50%) translateY(0)}
 /* Toute fenêtre du bas tient dans l'écran visible et défile (petit téléphone, clavier ouvert) : sans ça, une fenêtre plus haute
    que l'écran avait son haut coupé et rien ne bougeait. Les fenêtres qui fixent leur propre hauteur (style en ligne) la gardent. */
-.add-modal-sheet,.modal-sheet,.confirm-sheet{max-height:92vh;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.add-modal-sheet,.modal-sheet,.confirm-sheet,.acc-action-sheet,.rename-sheet{max-height:92vh;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* Clavier virtuel ouvert (classe kb-open posée par js/core/modals.js d'après visualViewport) : la fenêtre se pose AU-DESSUS du
+   clavier et ne dépasse pas la zone visible restante, y compris celles qui fixent leur hauteur en ligne. */
+.kb-open .add-modal-sheet,.kb-open .modal-sheet,.kb-open .confirm-sheet,.kb-open .acc-action-sheet,.kb-open .rename-sheet{bottom:var(--kb,0px);max-height:calc(var(--vvh,100dvh) - 12px)!important;overflow-y:auto}
 #cf-modal-sheet{max-height:90vh;max-height:90dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #cf-list{max-height:30vh;max-height:30dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 
