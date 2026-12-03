@@ -111,7 +111,8 @@ function _dcaLineQuote(l) {
 // (lu à l'appel : js/features/account-rules.js est chargé APRÈS ce fichier)
 function dcaLineAccounts(line) {
   const types = ACCOUNT_TYPE_GROUPS.filter(g => g.tone !== 'livret').flatMap(g => g.types);
-  return S.accounts.filter(a => types.includes(a.type) && !a.observer && !a.sync).filter(a => {
+  // exclus : observés, synchronisés par un service (a.sync) ou par une adresse crypto (a.wallets : la blockchain corrigerait l'achat)
+  return S.accounts.filter(a => types.includes(a.type) && !a.observer && !a.sync && !(a.wallets || []).length).filter(a => {
     if (!line || !line.type) return true;
     const err = assetTypeError(a, line.type, line.country);
     return !err || err.startsWith('PEA : indique le pays');

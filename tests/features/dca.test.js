@@ -179,6 +179,11 @@ describe('DCA : comptes et titres proposés', () => {
     expect(t.api.dcaLineAccounts({ type: 'Action', country: 'USA' }).map(a => a.id)).toEqual(['cto']);
     expect(t.api.dcaLineAccounts({ type: 'Action', country: '' }).map(a => a.id)).toEqual(['pea', 'cto']);   // pays inconnu : demandé plus tard
   });
+  it('compte suivi par une adresse crypto (self-custody) : jamais proposé (la blockchain fait foi)', () => {
+    const t = setup();
+    t.S.accounts.find(a => a.id === 'cry').wallets = [{ chain: 'btc', address: 'bc1q' }];
+    expect(t.api.dcaLineAccounts({ type: 'Crypto' }).map(a => a.id)).toEqual([]);
+  });
   it('compte proposé : où le titre est détenu, sinon le compte consulté', () => {
     const t = setup();
     t.S.accountId = 'cto';
