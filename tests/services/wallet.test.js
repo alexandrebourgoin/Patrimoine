@@ -148,13 +148,12 @@ describe('alignement des positions du compte', () => {
     W.walletApply(a, [usdc(0.3)], TODAY, { recalc });
     expect(a.holdings[0].quantity).toBeCloseTo(0.3, 10);
   });
-  it('BTC déjà saisi à la main dans ce compte : repris par la synchro (pas de doublon)', () => {
+  it('une position saisie à la main n\'est jamais touchée par la synchro', () => {
     const a = acc();
-    a.holdings.push({ id: 'm', ticker: 'BTC', type: 'Crypto', currency: 'USD', currentPrice: 80000, transactions: [{ date: '2025-01-01', type: 'BUY', qty: 0.3, price: 40000 }] });
+    a.holdings.push({ id: 'm', ticker: 'SOL', type: 'Crypto', currency: 'USD', currentPrice: 150, transactions: [{ date: '2025-01-01', type: 'BUY', qty: 3, price: 100 }] });
     W.walletApply(a, [btc(0.5)], TODAY, { recalc });
-    expect(a.holdings).toHaveLength(1);
-    expect(a.holdings[0].wallet.key).toBe('btc');
-    expect(a.holdings[0].transactions.at(-1)).toEqual({ date: TODAY, type: 'BUY', qty: 0.2, price: 90000, wallet: true });
+    expect(a.holdings[0].transactions).toHaveLength(1);
+    expect(a.holdings[0].wallet).toBeUndefined();
   });
   it('ticker d\'un jeton : suffixe de la blockchain en cas de collision (crypto connue, titre de la base, autre jeton)', () => {
     const a = acc();

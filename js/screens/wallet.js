@@ -6,12 +6,16 @@
 const WALLET_ACC_TYPE = 'Crypto / Exchange';
 const walletEnabled = acc => !!acc && (acc.type === WALLET_ACC_TYPE || (acc.wallets || []).length > 0);
 let _walletAccId = null, _walletBusy = false;
+// Positions saisies à la main (hors adresse) encore détenues : un tel compte n'accueille pas d'adresse
+const walletManualHoldings = acc => (acc.holdings || []).some(h => !h.wallet && (h.transactions || []).reduce((s, t) => s + (t.type === 'BUY' ? +t.qty : t.type === 'SELL' ? -t.qty : 0), 0) > 1e-12);
 let _walletCreate = null;   // { name, bank } : fenêtre ouverte pour CRÉER un compte (créé seulement si l'adresse est lue)
 
 // Carte « Adresses publiques » de l'écran du compte (comptes crypto uniquement)
 function walletCardHTML(acc) {
   if (!walletEnabled(acc) || acc.observer) return '';
   const ws = acc.wallets || [];
+  // Compte qui contient déjà des positions saisies à la main (ex. une plateforme) : pas de mélange avec une adresse
+  if (!ws.length && walletManualHoldings(acc)) return '';
   if (!ws.length) return `<div class="tap" id="js-wal-add" style="margin-top:12px;padding:12px 14px;border:1px dashed var(--border);border-radius:12px;font-size:13px;font-weight:600;color:var(--accent);cursor:pointer;text-align:center">＋ Suivre une adresse publique (portefeuille personnel)</div>`;
   const st = acc.walletSync || {};
   const status = _walletBusy ? 'Synchronisation…'
@@ -26,6 +30,7 @@ function walletCardHTML(acc) {
       <span class="tap" data-wal-del="${i}" style="color:var(--text3);cursor:pointer;font-size:12px">Retirer</span></div>
       ${w.chain === 'evm' ? `<div class="t-sm" style="margin:-2px 0 4px 26px">${(w.found || []).length ? 'Trouvée sur ' + w.found.map(n => WALLET_EVM_NETS[n]?.label || n).join(', ') : 'Aucun solde sur les réseaux lus'}</div>` : ''}`).join('')}
     <div class="t-sm" id="js-wal-status" style="margin-top:4px">${status}</div>
+    <div class="t-sm" style="margin-top:4px;color:var(--text3)">Les quantités suivent la blockchain : un mouvement saisi à la main sur ces actifs est corrigé à la lecture suivante.</div>
     <div class="tap" id="js-wal-add" style="margin-top:8px;font-size:13px;font-weight:600;color:var(--accent);cursor:pointer">＋ Ajouter une adresse</div>
   </div>`;
 }
@@ -97,6 +102,7 @@ async function submitWalletSheet() {
     : S.accounts.find(a => a.id === _walletAccId);
   if (!acc || btn.disabled) return;
   const address = document.getElementById('wal-addr').value.trim(), chain = document.getElementById('wal-chain').value;
+  if (!_walletCreate && !(acc.wallets || []).length && walletManualHoldings(acc)) { errEl.textContent = 'Ce compte contient des positions saisies à la main : crée plutôt un compte dédié à cette adresse.'; return; }
   const err = walletAddressError(address, chain);
   if (err) { errEl.textContent = err; return; }
   const same = w => (w.chain === chain || (walletIsEvm(w.chain) && walletIsEvm(chain))) && walletSameAddress(w.address, address);

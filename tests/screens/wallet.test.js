@@ -29,6 +29,17 @@ describe('carte du compte', () => {
     expect(t.api.walletCardHTML({ type: "Plan d'Épargne en Actions (PEA)", holdings: [] })).toBe('');
     expect(t.api.walletCardHTML({ type: 'Crypto / Exchange', observer: true, holdings: [] })).toBe('');
   });
+  it('compte qui contient déjà des positions saisies à la main (plateforme) : pas d\'invitation, ajout refusé', async () => {
+    const kraken = { id: 'k', name: 'Kraken', type: 'Crypto / Exchange', holdings: [{ ticker: 'ETH', transactions: [{ type: 'BUY', qty: 2 }] }] };
+    const t = setup({ accounts: [kraken] });
+    expect(t.api.walletCardHTML(kraken)).toBe('');
+    t.api.openWalletSheet('k'); t.el('wal-addr').value = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045'; t.el('wal-chain').value = 'evm';
+    await t.api.submitWalletSheet();
+    expect(t.el('wal-err').textContent).toBe('Ce compte contient des positions saisies à la main : crée plutôt un compte dédié à cette adresse.');
+    expect(t.walletSyncAccount).not.toHaveBeenCalled();
+    kraken.holdings[0].transactions.push({ type: 'SELL', qty: 2 });   // tout vendu : l'invitation revient
+    expect(t.api.walletCardHTML(kraken)).toContain('Suivre une adresse publique');
+  });
   it('adresses listées (blockchain, adresse courte, lien explorateur), état de la synchro, erreur visible', () => {
     const t = setup();
     const acc = { ...t.S.accounts[0], wallets: [{ chain: 'btc', address: 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq' }], walletSync: { at: 1 } };

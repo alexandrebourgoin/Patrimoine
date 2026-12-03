@@ -211,10 +211,6 @@ function walletApply(acc, assets, today, opts = {}) {
     seen.add(a.key);
     if (frozen(a.key)) return;
     let h = (acc.holdings || []).find(x => x.wallet && x.wallet.key === a.key), isNew = false;
-    if (!h && !a.contract) {   // BTC / ETH / SOL saisis à la main dans ce compte : repris par la synchro
-      h = (acc.holdings || []).find(x => !x.wallet && x.ticker === a.symbol);
-      if (h) h.wallet = { key: a.key, chain: a.chain, contract: null };
-    }
     const price = a.price > 0 ? a.price : (h && h.currentPrice) || 0;
     if (!h) {
       if (!(a.qty > 0) || (a.contract && !(a.qty * price >= WALLET_MIN_USD))) return;
