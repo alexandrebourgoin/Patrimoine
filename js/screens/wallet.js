@@ -117,8 +117,9 @@ async function submitWalletSheet() {
   if (created) S.accounts.push(acc);
   closeWalletSheet();
   refreshMain();
-  if (created && typeof go === 'function') { S.accountId = acc.id; go('account'); }
-  else if (S.screen === 'account') renderScreen('account');
+  if (created) S.accountId = acc.id;   // le nouveau compte s'affiche
+  if (S.screen === 'account') renderScreen('account');
+  else if (created && typeof go === 'function') go('account');
   const msg = (created ? `Compte « ${acc.name} » créé · ` : '') + (r.added ? `${r.added} actif${r.added > 1 ? 's' : ''} ajouté${r.added > 1 ? 's' : ''} depuis l'adresse ✓` : 'adresse ajoutée ✓ (solde nul pour l\'instant)');
   toast(msg.charAt(0).toUpperCase() + msg.slice(1));
 }
