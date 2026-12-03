@@ -68,7 +68,7 @@ function _lsRender() {
       + _lsRow('', 'Aucune', 'Saisie manuelle', { on: !cur })
       + Object.entries(LINKED_SERVICES).map(([id, s]) => _lsRow(id, s.label, s.sub, { on: cur === id })).join('')
       + LINKED_SOON.map(s => _lsWalletReady() && s.wallet
-        ? _lsRow('__wallet', s.label, 'Bitcoin, Ethereum, Arbitrum, Base, Solana')   // suivi d'adresses présent (js/screens/wallet.js)
+        ? _lsRow('__wallet', s.label, 'Bitcoin, Ethereum & réseaux EVM, Solana')   // suivi d'adresses présent (js/screens/wallet.js)
         : _lsRow(null, s.label, s.sub, { soon: true })).join('');
   }
   // Clé
