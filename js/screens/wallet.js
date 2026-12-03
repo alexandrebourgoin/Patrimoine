@@ -16,14 +16,15 @@ function walletCardHTML(acc) {
   const st = acc.walletSync || {};
   const status = _walletBusy ? 'Synchronisation…'
     : st.error && (!st.at || st.errorAt > st.at) ? `<span style="color:var(--loss)">⚠ ${esc(st.error)}</span>${st.at ? ' · dernier solde ' + timeSince(st.at) : ''}`
-    : st.at ? 'Soldes lus sur la blockchain ' + timeSince(st.at) : 'Pas encore synchronisé';
+    : st.at ? 'Soldes lus sur la blockchain ' + timeSince(st.at) + (st.partial ? `<div style="color:var(--loss);margin-top:2px">⚠ ${esc(st.partial)}</div>` : '') : 'Pas encore synchronisé';
   return `<div id="js-wal-card" style="margin-top:12px;padding:12px 14px;background:var(--card2);border-radius:12px">
     <div class="row" style="align-items:center;margin-bottom:6px"><div class="t-label" style="flex:1">Adresses publiques</div>
       <span class="tap" id="js-wal-sync" style="font-size:12px;font-weight:700;color:var(--accent);cursor:pointer">↻ Actualiser</span></div>
     ${ws.map((w, i) => `<div class="row" style="align-items:center;gap:8px;padding:5px 0;font-size:13px">
       <span style="width:18px;text-align:center;font-weight:800">${WALLET_CHAINS[w.chain]?.icon || '?'}</span>
       <a href="${esc(WALLET_CHAINS[w.chain]?.explorer(w.address) || '#')}" target="_blank" rel="noopener" style="flex:1;min-width:0;color:var(--text);text-decoration:none;font-weight:600">${esc(WALLET_CHAINS[w.chain]?.label || w.chain)} · <span class="t-num" style="color:var(--text2)">${esc(walletShort(w.address))}</span></a>
-      <span class="tap" data-wal-del="${i}" style="color:var(--text3);cursor:pointer;font-size:12px">Retirer</span></div>`).join('')}
+      <span class="tap" data-wal-del="${i}" style="color:var(--text3);cursor:pointer;font-size:12px">Retirer</span></div>
+      ${w.chain === 'evm' ? `<div class="t-sm" style="margin:-2px 0 4px 26px">${(w.found || []).length ? 'Trouvée sur ' + w.found.map(n => WALLET_EVM_NETS[n]?.label || n).join(', ') : 'Aucun solde sur les réseaux lus'}</div>` : ''}`).join('')}
     <div class="t-sm" id="js-wal-status" style="margin-top:4px">${status}</div>
     <div class="tap" id="js-wal-add" style="margin-top:8px;font-size:13px;font-weight:600;color:var(--accent);cursor:pointer">＋ Ajouter une adresse</div>
   </div>`;
@@ -54,7 +55,7 @@ function _walletSheetInit() {
   const addr = document.getElementById('wal-addr');
   addr.addEventListener('input', () => {
     const c = walletDetectChain(addr.value), sel = document.getElementById('wal-chain');
-    if (c && !(c === 'eth' && walletIsEvm(sel.value))) sel.value = c;   // 0x… : le réseau EVM choisi est gardé
+    if (c) sel.value = c;
     _walletHint();
     document.getElementById('wal-err').textContent = '';
   });
@@ -98,7 +99,8 @@ async function submitWalletSheet() {
   const address = document.getElementById('wal-addr').value.trim(), chain = document.getElementById('wal-chain').value;
   const err = walletAddressError(address, chain);
   if (err) { errEl.textContent = err; return; }
-  for (const a of S.accounts) if ((a.wallets || []).some(w => w.chain === chain && walletSameAddress(w.address, address))) {
+  const same = w => (w.chain === chain || (walletIsEvm(w.chain) && walletIsEvm(chain))) && walletSameAddress(w.address, address);
+  for (const a of S.accounts) if ((a.wallets || []).some(same)) {
     errEl.textContent = a.id === acc.id ? 'Cette adresse est déjà suivie dans ce compte' : `Cette adresse est déjà suivie dans « ${a.name} »`; return;
   }
   const label = btn.textContent;

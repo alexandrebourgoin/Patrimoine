@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Carte « Adresses publiques », fenêtre d'ajout et synchronisation (js/screens/wallet.js)
-const svc = loadClassic('js/services/wallet.js', { exports: ['WALLET_CHAINS', 'WALLET_STALE_MS', 'walletIsEvm', 'walletDetectChain', 'walletAddressError', 'walletSameAddress', 'walletShort', 'walletApply'] });
+const svc = loadClassic('js/services/wallet.js', { exports: ['WALLET_CHAINS', 'WALLET_EVM_NETS', 'WALLET_STALE_MS', 'walletIsEvm', 'walletDetectChain', 'walletAddressError', 'walletSameAddress', 'walletShort', 'walletApply'] });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function setup({ accounts, sync, prices } = {}) {
@@ -49,9 +49,9 @@ describe('fenêtre « Suivre une adresse »', () => {
     const t = setup();
     t.api.openWalletSheet('w');
     expect(t.el('wal-sheet').classList.contains('show')).toBe(true);
-    fill(t, '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', 'eth');
+    fill(t, '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', 'evm');
     await t.api.submitWalletSheet();
-    expect(t.S.accounts[0].wallets).toEqual([{ chain: 'eth', address: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045' }]);
+    expect(t.S.accounts[0].wallets).toEqual([{ chain: 'evm', address: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045' }]);
     expect(t.el('wal-sheet').classList.contains('show')).toBe(false);
     expect(t.calls.refresh).toBe(1);
     expect(t.calls.toasts.at(-1)).toBe("1 actif ajouté depuis l'adresse ✓");
@@ -64,9 +64,18 @@ describe('fenêtre « Suivre une adresse »', () => {
     expect(t.walletSyncAccount).not.toHaveBeenCalled();
     expect(t.S.accounts[0].wallets).toBeUndefined();
   });
+  it('adresse 0x : lue sur tous les réseaux EVM ; la carte dit où elle a été trouvée et quel réseau n\'a pas répondu', () => {
+    const t = setup();
+    const acc = { ...t.S.accounts[0], wallets: [{ chain: 'evm', address: '0x6c3ffef76eb14780c876bb7113f4ee41fc717fa5', found: ['eth', 'op'] }], walletSync: { at: 1, partial: 'Polygon sans réponse : soldes de ce réseau inchangés' } };
+    const html = t.api.walletCardHTML(acc);
+    expect(html).toContain('Ethereum &amp; réseaux EVM · <span class="t-num" style="color:var(--text2)">0x6c3f…7fa5</span>');
+    expect(html).toContain('Trouvée sur Ethereum, Optimism');
+    expect(html).toContain('⚠ Polygon sans réponse : soldes de ce réseau inchangés');
+  });
   it('doublon (même compte ou autre compte) refusé', async () => {
+    // ancienne saisie « Ethereum seul » dans un autre compte : la même adresse en multi-réseaux est un doublon
     const t = setup({ accounts: [{ id: 'w', name: 'Ledger', type: 'Crypto / Exchange', holdings: [] }, { id: 'x', name: 'Trezor', type: 'Crypto / Exchange', holdings: [], wallets: [{ chain: 'eth', address: '0xd8da6bf26964af9d7eed9e03e53415d37aa96045' }] }] });
-    t.api.openWalletSheet('w'); fill(t, '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', 'eth');
+    t.api.openWalletSheet('w'); fill(t, '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', 'evm');
     await t.api.submitWalletSheet();
     expect(t.el('wal-err').textContent).toBe('Cette adresse est déjà suivie dans « Trezor »');
   });
@@ -88,16 +97,16 @@ describe('créer un compte à partir d\'une adresse (« Mise à jour automatique
     t.api.openWalletSheet(null, { name: 'Ledger', bank: '' });
     expect(t.el('wal-name').value).toBe('Ledger');
     expect(t.el('wal-submit').textContent).toBe('Créer le compte et lire les soldes');
-    fill(t, '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', 'arb');
+    fill(t, '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', 'evm');
     await t.api.submitWalletSheet();
     expect(t.S.accounts).toHaveLength(1);
-    expect(t.S.accounts[0]).toMatchObject({ name: 'Ledger', type: 'Crypto / Exchange', bank: 'Portefeuille personnel', currency: 'USD', wallets: [{ chain: 'arb', address: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045' }] });
+    expect(t.S.accounts[0]).toMatchObject({ name: 'Ledger', type: 'Crypto / Exchange', bank: 'Portefeuille personnel', currency: 'USD', wallets: [{ chain: 'evm', address: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045' }] });
     expect(t.calls.toasts.at(-1)).toBe("Compte « Ledger » créé · 1 actif ajouté depuis l'adresse ✓");
   });
   it('lecture impossible ou fenêtre fermée : aucun compte créé', async () => {
-    const t = setup({ accounts: [], sync: () => ({ ok: false, error: 'Arbitrum 0xd8dA…6045 : pas de réponse du réseau' }) });
+    const t = setup({ accounts: [], sync: () => ({ ok: false, error: 'Ethereum & réseaux EVM 0xd8dA…6045 : pas de réponse du réseau' }) });
     t.api.openWalletSheet(null, { name: 'Ledger' });
-    fill(t, '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', 'arb');
+    fill(t, '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', 'evm');
     await t.api.submitWalletSheet();
     expect(t.S.accounts).toEqual([]);
     expect(t.el('wal-err').textContent).toContain('Lecture impossible');
