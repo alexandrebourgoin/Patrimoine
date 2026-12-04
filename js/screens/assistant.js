@@ -3,7 +3,7 @@
 
 function renderAssistant() {
   const recos  = analyzePortfolio(S);
-  const hasData = S.accounts.some(a => a.holdings.length);
+  const hasData = S.accounts.some(a => (typeof openHoldings === 'function' ? openHoldings(a.holdings) : a.holdings).length);   // positions soldées non comptées
   const SEV = {
     3: { bg: 'var(--loss-dim)',   col: 'var(--loss)' },
     2: { bg: 'rgba(245,158,11,.12)', col: '#F59E0B' },

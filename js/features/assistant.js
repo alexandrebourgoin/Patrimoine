@@ -7,7 +7,9 @@
 function analyzePortfolio(S) {
   const recos = [];
   const accs = S.accounts.filter(a => !a.observer);
-  const all  = accs.flatMap(a => a.holdings.map(h => ({ h, acc: a })));
+  // Positions soldées (plus aucune quantité, mouvements gardés) : ce ne sont plus des lignes du portefeuille
+  const held = h => !(typeof holdingClosed === 'function' && holdingClosed(h));
+  const all  = accs.flatMap(a => a.holdings.filter(held).map(h => ({ h, acc: a })));
   const vOf  = h => (h.valueRef ?? h.value ?? 0);
   const cashTot = accs.reduce((s, a) => s + accCash(a), 0); // liquidités non investies
   const tot  = all.reduce((s, x) => s + vOf(x.h), 0) + cashTot;

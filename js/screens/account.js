@@ -237,8 +237,21 @@ function renderAccount() {
 }
 
 // ── HOLDS HELPERS ──
+// Position soldée : plus aucune quantité détenue. Elle n'est plus affichée (liste du compte, nombre de valeurs, recherche),
+// mais reste dans les données avec ses mouvements : relevé du compte, ordres, et reprise si on rachète le même titre.
+function holdingClosed(h) {
+  return !!h && h.type !== 'Cash' && (h.transactions || []).length > 0 && !(Math.abs(+h.quantity || 0) > 1e-9);
+}
+function openHoldings(hs) { return (hs || []).filter(h => !holdingClosed(h)); }
+// Liste du compte : une position soldée reste visible tant qu'un ordre limite la vise (rachat prévu, écran « Ordres »)
+function accountHoldingsShown(acc) {
+  let ordered = new Set();
+  try { if (typeof oaRead === 'function') ordered = new Set((oaRead().orders || []).filter(o => String(o.accId) === String(acc.id)).map(o => String(o.holdId))); } catch (e) {}
+  return (acc.holdings || []).filter(h => !holdingClosed(h) || ordered.has(String(h.id)));
+}
+
 function getFilteredHoldings(acc) {
-  let hs=[...acc.holdings];
+  let hs=accountHoldingsShown(acc);
   if(S.search){const q=S.search.toLowerCase();hs=hs.filter(h=>h.name.toLowerCase().includes(q)||h.ticker.toLowerCase().includes(q));}
   hs.sort((a,b)=>{
     if(S.sort==='name'||S.sort==='type') return S.sortDir*a[S.sort].localeCompare(b[S.sort]);
