@@ -2,6 +2,12 @@
 // La clé doit correspondre à APP_VERSION (mon-patrimoine.js). Sans entrée pour la version courante, aucun popup.
 
 const CHANGELOG = {
+  '1.11.126': [
+    { type:'new', text:"DCA : plusieurs DCA en parallèle, un compte par ligne, saisie dynamique et bouton « C'est fait » pour valider une échéance." },
+    { type:'new', text:"Cours : l'application cherche la cotation des titres non synchronisés (valable partout dans l'app)." },
+    { type:'new', text:"Positions soldées : masquées, historique conservé ; racheter un titre soldé reprend la position." },
+    { type:'fix', text:"Fenêtres : elles tiennent dans l'écran et défilent, même avec le clavier ouvert." },
+  ],
   '1.11.125': [
     { type:'fix', text:"Changer le type d'un compte : un type impossible pour ce compte est grisé avec sa raison (ex. un compte-titres avec des actions ne peut pas devenir un Livret A ; un seul Livret A par personne). Les autres types restent accessibles ; un compte vide peut prendre n'importe quel type. Les fenêtres de création et de modification d'un compte défilent au doigt." },
   ],
