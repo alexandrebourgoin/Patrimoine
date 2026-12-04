@@ -1,10 +1,14 @@
-// DCA : calculs et validations, fonctions PURES (plans, comptes, date du jour et tables de titres sont passés en paramètres ;
-// aucun accès à S, au DOM, au stockage ni à l'horloge). Tout est théorique : aucun achat n'est écrit dans les comptes.
-// Chargé avant dca.js (stockage + écran) et dca-isin.js (résolution en ligne des ISIN).
+// DCA : calculs et validations, fonctions PURES (DCA, comptes, date du jour et tables de titres sont passés en paramètres ;
+// aucun accès à S, au DOM, au stockage ni à l'horloge). Chargé avant dca.js (stockage + écrans) et dca-isin.js (ISIN en ligne).
 //
-// Plan : { from:'AAAA-MM-JJ' (date d'effet), budget (mensuel), day (1-31), lines:[{ ticker, name, weight (%), color, isin?, resolved?, yahooSymbol?, currency? }] }
-// `plans` est trié par date d'effet : les échéances passées gardent l'ancien budget et l'ancienne répartition.
-// Dans un plan ENREGISTRÉ les poids sont toujours des pourcentages ; les montants n'existent que dans le formulaire.
+// Données (v2, plusieurs DCA en parallèle) : { v:2, programs:[…], goals:[…], projection? }
+// DCA (« programme ») : { id, name, freq:'week'|'2weeks'|'month'|'quarter', day, from:'AAAA-MM-JJ', until?, pauses?:[{from,to?}],
+//   mode:'amt'|'pct', budget? (mode %), lines:[{ ticker, name, accId, amount, pct?, type?, currency?, country?, sector?,
+//   yahooSymbol?, isin?, resolved? }], done:{ 'AAAA-MM-JJ': { status:'done'|'skipped', amount?, at, buys? } },
+//   trackFrom? (échéances suivies à partir de cette date), legacy?:{ count, amount } (reprise de l'ancien plan unique) }
+// day : jour du mois (1-31, ramené à la fin des mois courts) pour 'month' et 'quarter' ; jour de la semaine (1 = lundi … 7 = dimanche)
+// pour 'week' et '2weeks'. amount : montant par échéance, dans la devise de l'appli.
+// v1 (un seul plan, historique de stratégies { from, budget, day, lines:[{ticker, weight %}] }) est migré par dcaMigrate.
 
 // ═══════════════════════════════════════════════
 // DATES (jours locaux, au format AAAA-MM-JJ)
@@ -15,41 +19,86 @@ function dcaParseYmd(s) { const [y, m, d] = s.split('-').map(Number); return new
 function dcaValidYmd(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s || '') && dcaYmd(dcaParseYmd(s)) === s; }
 
 // ═══════════════════════════════════════════════
-// ÉCHÉANCES
+// FRÉQUENCES ET ÉCHÉANCES
 // ═══════════════════════════════════════════════
-// Plan en vigueur à une date (le dernier dont la date d'effet est passée)
-function dcaPlanAt(plans, ymd) {
-  let p = null;
-  for (const x of plans) if (x.from <= ymd) p = x;
-  return p;
+const DCA_FREQS = {
+  week:    { label: 'Chaque semaine',      short: 'Semaine',    perMonth: 52 / 12 },
+  '2weeks':{ label: 'Toutes les 2 semaines', short: '2 semaines', perMonth: 26 / 12 },
+  month:   { label: 'Chaque mois',         short: 'Mois',       perMonth: 1 },
+  quarter: { label: 'Chaque trimestre',    short: 'Trimestre',  perMonth: 1 / 3 },
+};
+const DCA_WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const _dcaWeekly = f => f === 'week' || f === '2weeks';
+function _dcaAddDays(ymd, n) { const d = dcaParseYmd(ymd); d.setDate(d.getDate() + n); return dcaYmd(d); }
+// Date de l'échéance du mois (y, m) : jour ramené à la fin des mois courts
+function _dcaMonthDay(y, m, day) { return dcaYmd(new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate()))); }
+// Libellé de la fréquence : « Chaque mois · le 5 », « Chaque lundi », « Toutes les 2 semaines · mardi »
+function dcaFreqLabel(p) {
+  if (p.freq === 'week') return `Chaque ${DCA_WEEKDAYS[p.day - 1]}`;
+  if (p.freq === '2weeks') return `Toutes les 2 semaines · ${DCA_WEEKDAYS[p.day - 1]}`;
+  return `${DCA_FREQS[p.freq].label} · le ${p.day}`;
 }
-// Toutes les échéances de la 1re date d'effet jusqu'à `untilYmd` (incluse) : [{ date, plan }]
-// Le jour 31 est ramené à la fin des mois courts ; une échéance antérieure à la date d'effet du plan est sautée.
-function dcaOccurrences(plans, untilYmd) {
+// En pause à cette date ?
+function dcaPausedAt(p, ymd) { return (p.pauses || []).some(x => x.from <= ymd && (!x.to || ymd < x.to)); }
+// Échéances du DCA entre `fromYmd` et `untilYmd` (inclus) : à partir de sa date de début, jusqu'à sa date de fin, hors pauses.
+// Mensuel / trimestriel : le jour du mois à partir du mois de début (tous les 3 mois pour le trimestre) ;
+// hebdomadaire : le jour de la semaine, à partir du premier qui suit la date de début (tous les 14 jours pour « 2 semaines »).
+function dcaDueDates(p, fromYmd, untilYmd) {
   const out = [];
-  if (!plans.length) return out;
-  let cur = dcaParseYmd(plans[0].from); cur = new Date(cur.getFullYear(), cur.getMonth(), 1);
-  const until = dcaParseYmd(untilYmd);
-  while (cur <= until) {
-    const y = cur.getFullYear(), m = cur.getMonth(), last = new Date(y, m + 1, 0).getDate();
-    for (let i = 0; i < plans.length; i++) {
-      const c = dcaYmd(new Date(y, m, Math.min(plans[i].day, last)));
-      const next = plans[i + 1];
-      if (c >= plans[i].from && (!next || c < next.from)) { if (c <= untilYmd) out.push({ date: c, plan: plans[i] }); break; }
-    }
-    cur = new Date(y, m + 1, 1);
+  if (!p || !dcaValidYmd(p.from)) return out;
+  const end = p.until && p.until < untilYmd ? p.until : untilYmd;
+  if (end < p.from) return out;
+  const keep = d => { if (d >= p.from && d >= fromYmd && d <= end && !dcaPausedAt(p, d)) out.push(d); };
+  if (_dcaWeekly(p.freq)) {
+    const step = p.freq === 'week' ? 7 : 14;
+    const start = dcaParseYmd(p.from), wd = (start.getDay() + 6) % 7 + 1;   // 1 = lundi
+    let d = _dcaAddDays(p.from, (p.day - wd + 7) % 7);
+    if (d < fromYmd) d = _dcaAddDays(d, Math.floor((dcaParseYmd(fromYmd) - dcaParseYmd(d)) / 864e5 / step) * step);
+    for (let i = 0; d <= end && i < 2000; i++, d = _dcaAddDays(d, step)) keep(d);
+    return out;
+  }
+  const step = p.freq === 'quarter' ? 3 : 1, f = dcaParseYmd(p.from);
+  for (let y = f.getFullYear(), m = f.getMonth(), i = 0; i < 2000; i++, m += step) {
+    const d = _dcaMonthDay(y, m, p.day);
+    if (d > end) break;
+    keep(d);
   }
   return out;
 }
-// Échéances passées, cumul théorique, 12 prochaines échéances (stratégie en vigueur à chaque date) et plan courant
-function dcaStats(plans, today) {
-  const past = dcaOccurrences(plans, today);
-  const cumul = past.reduce((s, o) => s + o.plan.budget, 0);
-  const horizon = dcaParseYmd(today); horizon.setMonth(horizon.getMonth() + 14);
-  const future = dcaOccurrences(plans, dcaYmd(horizon)).filter(o => o.date > today).slice(0, 12);
-  let run = cumul;
-  const proj = future.map(o => { run += o.plan.budget; return { date: o.date, budget: o.plan.budget, cumul: run }; });
-  return { today, past, cumul, next: future[0] || null, proj, current: dcaPlanAt(plans, today) || plans[0] || null };
+// Montant d'une échéance (somme des lignes)
+function dcaProgramAmount(p) { return Math.round((p.lines || []).reduce((s, l) => s + (+l.amount || 0), 0) * 100) / 100; }
+// État à une date : 'ended' (date de fin passée), 'paused', 'active'
+function dcaStatus(p, today) {
+  if (p.until && p.until < today) return 'ended';
+  return dcaPausedAt(p, today) ? 'paused' : 'active';
+}
+// Équivalent mensuel d'un DCA actif ; total des DCA actifs
+function dcaMonthly(p) { return dcaProgramAmount(p) * DCA_FREQS[p.freq].perMonth; }
+function dcaMonthlyTotal(programs, today) {
+  return Math.round(programs.filter(p => dcaStatus(p, today) === 'active').reduce((s, p) => s + dcaMonthly(p), 0) * 100) / 100;
+}
+// Échéances passées (ou du jour) encore à valider : ni faites ni sautées, suivies depuis trackFrom
+function dcaPending(p, today) {
+  const done = p.done || {};
+  return dcaDueDates(p, p.trackFrom || p.from, today).filter(d => !done[d]);
+}
+// Prochaine échéance après aujourd'hui (null si aucune dans les 400 jours : arrêté, en pause sans fin…)
+function dcaNext(p, today) { return dcaDueDates(p, _dcaAddDays(today, 1), _dcaAddDays(today, 400))[0] || null; }
+// Investi via ce DCA : échéances faites + reprise de l'ancien plan ; nombre d'échéances faites et sautées
+function dcaTotals(p) {
+  const v = Object.values(p.done || {});
+  const done = v.filter(x => x.status === 'done');
+  return {
+    invested: Math.round((done.reduce((s, x) => s + (+x.amount || 0), 0) + (p.legacy ? p.legacy.amount : 0)) * 100) / 100,
+    done: done.length + (p.legacy ? p.legacy.count : 0),
+    skipped: v.filter(x => x.status === 'skipped').length,
+  };
+}
+// Quantité proposée pour « C'est fait » : arrondie à l'entier (actions, ETF, fonds), fractionnée à 8 décimales (crypto)
+function dcaSuggestQty(amount, price, crypto) {
+  if (!(amount > 0) || !(price > 0)) return 0;
+  const q = amount / price;
+  return crypto ? Math.floor(q * 1e8) / 1e8 : Math.round(q);
 }
 
 // ═══════════════════════════════════════════════
@@ -115,46 +164,57 @@ function dcaResolveLine(lines, index, info) {
   });
 }
 
-// Lignes d'un plan à enregistrer. draft : [{ticker, color}] saisies ; weights : poids (%) déjà validés.
-// ctx : { plans (historique), securities (SECURITIES_DB), watchlist, isinMap }.
-// Un ISIN déjà résolu dans l'historique (ou connu de la table locale) est remplacé par son ticker ; sinon il est conservé,
-// à résoudre en ligne plus tard (dca-isin.js). Les informations connues (nom, devise, symbole Yahoo) sont reprises de l'historique.
-function dcaBuildLines(draft, weights, ctx) {
-  const history = ctx.plans.flatMap(p => p.lines || []);
-  let lines = draft.map((line, i) => {
-    const ticker = line.ticker.trim().toUpperCase();
-    const known = history.find(h => h.ticker === ticker || h.isin === ticker);
-    const isin = dcaIsIsin(ticker) ? ticker : known?.isin;
-    return {
-      ticker,
-      name: ctx.securities[ticker]?.name || ctx.watchlist.find(w => w.ticker === ticker)?.name || known?.name || ticker,
-      weight: weights[i], color: line.color,
-      ...(isin ? { isin, resolved: ticker !== isin && !!known?.resolved } : {}),
-      ...(known?.yahooSymbol && ticker !== isin ? { yahooSymbol: known.yahooSymbol } : {}),
-      ...(known?.currency ? { currency: known.currency } : {}),
-    };
-  });
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (!line.isin || line.resolved) continue;
-    const mapped = ctx.isinMap ? ctx.isinMap[line.isin] : null;
-    const known = history.find(h => h.isin === line.isin && h.resolved);
-    const info = typeof mapped === 'string' ? { ticker: mapped } : mapped || known;
-    if (info?.ticker) lines = dcaResolveLine(lines, i, { ...info, name: ctx.securities[info.ticker]?.name || info.name || info.ticker });
+// ═══════════════════════════════════════════════
+// MIGRATION v1 → v2
+// ═══════════════════════════════════════════════
+// L'ancien plan unique (historique de stratégies mensuelles) devient UN DCA mensuel « Mon DCA » : lignes de la stratégie
+// en vigueur (montant = budget × poids), compte à choisir ; les échéances passées ne deviennent pas « à faire » (trackFrom = today)
+// et leur cumul théorique est repris (legacy). Les objectifs et hypothèses de projection sont conservés tels quels.
+function dcaMigrate(d, today) {
+  if (!d || d.v === 2) return d;
+  const plans = Array.isArray(d.plans) ? [...d.plans].sort((a, b) => a.from < b.from ? -1 : 1) : [];
+  const out = { v: 2, programs: [], goals: Array.isArray(d.goals) ? d.goals : [] };
+  if (d.projection) out.projection = d.projection;
+  if (!plans.length) return out;
+  let cur = plans[0], count = 0, amount = 0;
+  for (const p of plans) if (p.from <= today) cur = p;
+  // Cumul théorique de l'ancien module : une échéance par mois au jour du plan en vigueur, jusqu'à aujourd'hui
+  let m = dcaParseYmd(plans[0].from); m = new Date(m.getFullYear(), m.getMonth(), 1);
+  for (let i = 0; i < 1200 && dcaYmd(m) <= today; i++, m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
+    for (let k = 0; k < plans.length; k++) {
+      const c = _dcaMonthDay(m.getFullYear(), m.getMonth(), plans[k].day), next = plans[k + 1];
+      if (c >= plans[k].from && (!next || c < next.from)) { if (c <= today) { count++; amount += plans[k].budget; } break; }
+    }
   }
-  return lines;
+  const amounts = dcaWeightsToAmounts(cur.lines.map(l => l.weight), cur.budget);
+  out.programs.push({
+    id: 'dca_migre', name: 'Mon DCA', freq: 'month', day: cur.day, from: plans[0].from, mode: 'amt', budget: cur.budget,
+    lines: cur.lines.map((l, i) => ({
+      ticker: l.ticker, name: l.name || l.ticker, accId: '', amount: amounts[i], pct: l.weight,
+      ...(l.isin ? { isin: l.isin, resolved: !!l.resolved } : {}), ...(l.yahooSymbol ? { yahooSymbol: l.yahooSymbol } : {}),
+      ...(l.currency ? { currency: l.currency } : {}),
+    })),
+    done: {}, trackFrom: _dcaAddDays(today, 1), legacy: { count, amount: Math.round(amount * 100) / 100 },
+  });
+  return out;
 }
 
 // ═══════════════════════════════════════════════
 // FORMULAIRES : validation
 // ═══════════════════════════════════════════════
-// Plan saisi (hors répartition) → message d'erreur ou null
-function dcaPlanError(p) {
-  if (!Number.isFinite(p.budget) || p.budget <= 0) return 'Indique un budget mensuel';
-  if (!Number.isInteger(p.day) || p.day < 1 || p.day > 31) return 'Jour du mois entre 1 et 31';
-  if (!dcaValidYmd(p.from)) return "Indique une date d'effet valide";
-  if (p.lines.some(l => !l.ticker)) return 'Renseigne le ticker ou l’ISIN de chaque ligne';
-  if (new Set(p.lines.map(l => l.ticker)).size !== p.lines.length) return 'Un titre apparaît deux fois';
+// DCA saisi → message d'erreur ou null. accounts : comptes existants (chaque ligne doit en viser un).
+function dcaProgramError(p, accounts) {
+  if (!String(p.name || '').trim()) return 'Donne un nom au DCA';
+  if (!DCA_FREQS[p.freq]) return 'Choisis une fréquence';
+  if (_dcaWeekly(p.freq) ? !(Number.isInteger(p.day) && p.day >= 1 && p.day <= 7) : !(Number.isInteger(p.day) && p.day >= 1 && p.day <= 31))
+    return _dcaWeekly(p.freq) ? 'Choisis le jour de la semaine' : 'Jour du mois entre 1 et 31';
+  if (!dcaValidYmd(p.from)) return 'Indique une date de début valide';
+  if (!Array.isArray(p.lines) || !p.lines.length) return 'Ajoute au moins un titre';
+  if (p.lines.some(l => !l.ticker)) return 'Choisis le titre de chaque ligne';
+  const keys = p.lines.map(l => l.ticker + '|' + l.accId);
+  if (new Set(keys).size !== keys.length) return 'Un titre apparaît deux fois sur le même compte';
+  if (p.lines.some(l => !l.accId || !(accounts || []).some(a => a.id === l.accId))) return 'Choisis le compte de chaque ligne';
+  if (p.lines.some(l => !(l.amount > 0))) return 'Indique un montant pour chaque ligne';
   return null;
 }
 function dcaGoalError(g) {
@@ -167,22 +227,26 @@ function dcaGoalError(g) {
 // ═══════════════════════════════════════════════
 // DONNÉES ENREGISTRÉES : validation
 // ═══════════════════════════════════════════════
-// Données DCA lues du stockage → message d'erreur (première anomalie) ou null. null / absent = aucune donnée (valide).
+// Données DCA lues du stockage (APRÈS migration) → message d'erreur (première anomalie) ou null. null / absent = aucune donnée.
 // Une donnée mal formée ne doit JAMAIS être remplacée en silence par du vide (elle serait écrasée à la prochaine sauvegarde).
 function dcaDataError(d) {
   if (d === null || d === undefined) return null;
   if (typeof d !== 'object' || Array.isArray(d)) return 'format inattendu';
-  const plans = d.plans === undefined ? [] : d.plans, goals = d.goals === undefined ? [] : d.goals;
-  if (!Array.isArray(plans)) return 'liste des plans attendue';
+  const programs = d.programs === undefined ? [] : d.programs, goals = d.goals === undefined ? [] : d.goals;
+  if (!Array.isArray(programs)) return 'liste des DCA attendue';
   if (!Array.isArray(goals)) return 'liste des objectifs attendue';
-  for (const [i, p] of plans.entries()) {
-    const at = `plan n°${i + 1}`;
+  for (const [i, p] of programs.entries()) {
+    const at = `DCA n°${i + 1}`;
     if (!p || typeof p !== 'object') return `${at} invalide`;
-    if (!dcaValidYmd(p.from)) return `${at} : date d'effet invalide`;
-    if (!Number.isFinite(p.budget) || p.budget <= 0) return `${at} : budget invalide`;
-    if (!Number.isInteger(p.day) || p.day < 1 || p.day > 31) return `${at} : jour invalide`;
-    if (!Array.isArray(p.lines) || !p.lines.length) return `${at} : répartition absente`;
-    if (p.lines.some(l => !l || typeof l.ticker !== 'string' || !l.ticker || !Number.isFinite(l.weight) || l.weight < 0)) return `${at} : ligne de répartition invalide`;
+    if (typeof p.id !== 'string' || !p.id) return `${at} : identifiant invalide`;
+    if (!DCA_FREQS[p.freq]) return `${at} : fréquence invalide`;
+    if (!Number.isInteger(p.day) || p.day < 1 || p.day > (_dcaWeekly(p.freq) ? 7 : 31)) return `${at} : jour invalide`;
+    if (!dcaValidYmd(p.from)) return `${at} : date de début invalide`;
+    if (p.until !== undefined && !dcaValidYmd(p.until)) return `${at} : date de fin invalide`;
+    if (!Array.isArray(p.lines) || !p.lines.length) return `${at} : aucun titre`;
+    if (p.lines.some(l => !l || typeof l.ticker !== 'string' || !l.ticker || !Number.isFinite(l.amount) || l.amount < 0)) return `${at} : ligne invalide`;
+    if (p.pauses !== undefined && (!Array.isArray(p.pauses) || p.pauses.some(x => !x || !dcaValidYmd(x.from) || (x.to !== undefined && !dcaValidYmd(x.to))))) return `${at} : pause invalide`;
+    if (p.done !== undefined && (p.done === null || typeof p.done !== 'object' || Array.isArray(p.done))) return `${at} : échéances invalides`;
   }
   for (const [i, g] of goals.entries()) {
     const at = `objectif n°${i + 1}`;
@@ -192,6 +256,21 @@ function dcaDataError(d) {
     if (!dcaValidYmd(g.date)) return `${at} : date cible invalide`;
   }
   if (d.projection !== undefined && (d.projection === null || typeof d.projection !== 'object')) return 'hypothèses de projection invalides';
+  return null;
+}
+// Ancien format (v1) : validé avant migration (même exigence : jamais de migration silencieuse de données abîmées)
+function dcaV1DataError(d) {
+  const plans = d.plans === undefined ? [] : d.plans;
+  if (!Array.isArray(plans)) return 'liste des plans attendue';
+  for (const [i, p] of plans.entries()) {
+    const at = `plan n°${i + 1}`;
+    if (!p || typeof p !== 'object') return `${at} invalide`;
+    if (!dcaValidYmd(p.from)) return `${at} : date d'effet invalide`;
+    if (!Number.isFinite(p.budget) || p.budget <= 0) return `${at} : budget invalide`;
+    if (!Number.isInteger(p.day) || p.day < 1 || p.day > 31) return `${at} : jour invalide`;
+    if (!Array.isArray(p.lines) || !p.lines.length) return `${at} : répartition absente`;
+    if (p.lines.some(l => !l || typeof l.ticker !== 'string' || !l.ticker || !Number.isFinite(l.weight) || l.weight < 0)) return `${at} : ligne de répartition invalide`;
+  }
   return null;
 }
 

@@ -1,6 +1,6 @@
-// DCA : résolution en ligne des ISIN saisis dans un plan (ISIN → ticker, nom, devise, symbole Yahoo).
+// DCA : résolution en ligne des ISIN saisis dans un DCA (ISIN → ticker, nom, devise, symbole Yahoo).
 // Une tentative automatique par ISIN et par mode durant la session ; une synchronisation manuelle (force) retente les échecs.
-// Garanties : un titre déjà présent dans le plan n'est jamais dupliqué (conflit compté, ligne laissée telle quelle) ;
+// Garanties : un titre déjà présent dans le DCA n'est jamais dupliqué (conflit compté, ligne laissée telle quelle) ;
 // si l'on bascule démo ↔ réel pendant une requête, la réponse tardive est ignorée (jamais écrite dans l'autre mode).
 // Dépend, À L APPEL seulement, de S, toast, saveDca, renderScreen, resolveIsinOnline ; dca-calc.js (dcaIsIsin, dcaResolveLine) chargé avant.
 
@@ -18,7 +18,7 @@ async function dcaResolveIsins(force = false) {
     return { ...result, unavailable: true };
   }
   const key = isin => `${demo ? 'demo' : 'real'}:${isin}`;
-  const todo = [...new Set(data.plans.flatMap(plan => (plan.lines || [])
+  const todo = [...new Set(data.programs.flatMap(plan => (plan.lines || [])
     .filter(l => l && dcaIsIsin(l.isin) && !l.resolved).map(l => l.isin)))]
     .filter(isin => force || !_dcaIsinTried.has(key(isin)));
   if (!todo.length) {
@@ -40,7 +40,7 @@ async function dcaResolveIsins(force = false) {
       if (!current()) { result.cancelled = true; return result; }
       if (!info || typeof info.ticker !== 'string' || !info.ticker.trim()) { result.failed++; continue; }
       let changed = false;
-      for (const plan of data.plans) {
+      for (const plan of data.programs) {
         const index = (plan.lines || []).findIndex(l => l && l.isin === isin && !l.resolved);
         if (index < 0) continue;
         try {

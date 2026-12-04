@@ -9,7 +9,7 @@ describe('dcaResolveIsins', () => {
   let S, toasts, saves, renders, resolver, api;
   // Un module neuf par test : la mémoire « déjà tenté » est propre à chaque test
   beforeEach(() => {
-    S = { isDemo: false, screen: 'dca', dca: { plans: [{ from: '2024-01-01', budget: 100, day: 5, lines: [line(ISIN_A, { isin: ISIN_A, resolved: false }), line('MC')] }], goals: [] } };
+    S = { isDemo: false, screen: 'dca', dca: { v: 2, programs: [{ id: 'p1', name: 'DCA', freq: 'month', from: '2024-01-01', day: 5, lines: [line(ISIN_A, { isin: ISIN_A, resolved: false }), line('MC')] }], goals: [] } };
     toasts = []; saves = 0; renders = [];
     resolver = async isin => ({ ticker: 'IWDA', name: 'iShares World', yahooSymbol: 'IWDA.AS', currency: 'EUR' });
     api = () => loadClassic('js/features/dca-isin.js', {
@@ -21,23 +21,23 @@ describe('dcaResolveIsins', () => {
   it('résout un ISIN : ticker, nom, devise, symbole ; sauvegarde ; réaffiche l\'écran ; prévient', async () => {
     const r = await api().dcaResolveIsins();
     expect(r).toMatchObject({ resolved: 1, conflicts: 0, failed: 0, cancelled: false });
-    expect(S.dca.plans[0].lines[0]).toMatchObject({ ticker: 'IWDA', name: 'iShares World', resolved: true, yahooSymbol: 'IWDA.AS', currency: 'EUR', isin: ISIN_A });
+    expect(S.dca.programs[0].lines[0]).toMatchObject({ ticker: 'IWDA', name: 'iShares World', resolved: true, yahooSymbol: 'IWDA.AS', currency: 'EUR', isin: ISIN_A });
     expect(saves).toBe(1);
     expect(renders).toEqual(['dca']);
     expect(toasts.at(-1)).toBe('1 titre(s) reconnu(s) · 0 doublon(s) refusé(s) · 0 recherche(s) infructueuse(s)');
   });
 
-  it('résout le même ISIN dans tous les plans de l\'historique', async () => {
-    S.dca.plans.push({ from: '2025-01-01', budget: 100, day: 5, lines: [line(ISIN_A, { isin: ISIN_A, resolved: false })] });
+  it('résout le même ISIN dans tous les DCA', async () => {
+    S.dca.programs.push({ id: 'p2', name: 'DCA 2', freq: 'month', from: '2025-01-01', day: 5, lines: [line(ISIN_A, { isin: ISIN_A, resolved: false })] });
     expect((await api().dcaResolveIsins()).resolved).toBe(2);
-    expect(S.dca.plans.every(p => p.lines[0].ticker === 'IWDA')).toBe(true);
+    expect(S.dca.programs.every(p => p.lines[0].ticker === 'IWDA')).toBe(true);
   });
 
   it('refuse un doublon : le titre résolu figure déjà dans le plan, la ligne est laissée telle quelle', async () => {
     resolver = async () => ({ ticker: 'MC', name: 'LVMH' });
     const r = await api().dcaResolveIsins();
     expect(r).toMatchObject({ resolved: 0, conflicts: 1 });
-    expect(S.dca.plans[0].lines[0].ticker).toBe(ISIN_A);
+    expect(S.dca.programs[0].lines[0].ticker).toBe(ISIN_A);
     expect(saves).toBe(0);
     expect(toasts.at(-1)).toContain('1 doublon(s) refusé(s)');
   });
@@ -49,7 +49,7 @@ describe('dcaResolveIsins', () => {
     expect(await api().dcaResolveIsins(true)).toMatchObject({ failed: 1 });
     resolver = async () => ({ ticker: '   ' });
     expect(await api().dcaResolveIsins(true)).toMatchObject({ failed: 1 });
-    expect(S.dca.plans[0].lines[0].ticker).toBe(ISIN_A);
+    expect(S.dca.programs[0].lines[0].ticker).toBe(ISIN_A);
   });
 
   it('une seule tentative automatique par ISIN ; la synchronisation manuelle (force) retente', async () => {
@@ -63,7 +63,7 @@ describe('dcaResolveIsins', () => {
   });
 
   it('rien à résoudre : silencieux en automatique, message en manuel', async () => {
-    S.dca.plans[0].lines[0] = line('IWDA', { isin: ISIN_A, resolved: true });
+    S.dca.programs[0].lines[0] = line('IWDA', { isin: ISIN_A, resolved: true });
     const a = api();
     await a.dcaResolveIsins();
     expect(toasts).toEqual([]);
@@ -94,12 +94,12 @@ describe('dcaResolveIsins', () => {
     resolver = () => new Promise(res => { release = () => res({ ticker: 'IWDA' }); });
     const a = api();
     const pending = a.dcaResolveIsins();
-    S.isDemo = true; S.dca = { plans: [], goals: [] };   // bascule de mode : S.dca est remplacé
+    S.isDemo = true; S.dca = { v: 2, programs: [], goals: [] };   // bascule de mode : S.dca est remplacé
     release();
     const r = await pending;
     expect(r.cancelled).toBe(true);
     expect(saves).toBe(0);
-    expect(S.dca.plans).toEqual([]);
+    expect(S.dca.programs).toEqual([]);
   });
 
   it('l\'écran n\'est réaffiché que si l\'utilisateur est sur l\'écran DCA', async () => {
@@ -109,9 +109,9 @@ describe('dcaResolveIsins', () => {
   });
 
   it('plusieurs ISIN : chacun est traité', async () => {
-    S.dca.plans[0].lines = [line(ISIN_A, { isin: ISIN_A, resolved: false }), line(ISIN_B, { isin: ISIN_B, resolved: false })];
+    S.dca.programs[0].lines = [line(ISIN_A, { isin: ISIN_A, resolved: false }), line(ISIN_B, { isin: ISIN_B, resolved: false })];
     resolver = async isin => ({ ticker: isin === ISIN_A ? 'IWDA' : 'AI' });
     expect(await api().dcaResolveIsins()).toMatchObject({ resolved: 2 });
-    expect(S.dca.plans[0].lines.map(l => l.ticker)).toEqual(['IWDA', 'AI']);
+    expect(S.dca.programs[0].lines.map(l => l.ticker)).toEqual(['IWDA', 'AI']);
   });
 });

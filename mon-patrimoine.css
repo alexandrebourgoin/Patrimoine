@@ -141,6 +141,30 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .dca-proj-row{display:grid;grid-template-columns:.8fr 1.1fr 1fr 1.1fr 1fr;gap:6px;align-items:center;font-size:12px;padding:9px 0;border-top:1px solid var(--border)}
 .dca-proj-row.head{border-top:none;padding:8px 0;color:var(--text2);font-size:11px;font-weight:700}
 .dca-proj-row .dim{color:var(--text2)}
+/* DCA : plusieurs plans (js/features/dca.js) */
+.dca-sum{margin:12px 20px 0;padding:14px 16px;border-radius:var(--r);background:var(--card);border:1px solid var(--border);display:flex;gap:12px}
+.dca-sum>div{flex:1;min-width:0}
+.dca-sum-k{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.4px}
+.dca-sum-v{font-size:20px;font-weight:800;margin-top:3px}
+.dca-due{margin:12px 20px 0;padding:12px 14px;border-radius:14px;background:var(--gain-dim);border:1px solid var(--gain);display:flex;align-items:center;gap:12px}
+.dca-due-t{font-size:13px;font-weight:800}
+.dca-done-btn{flex-shrink:0;min-height:40px;padding:0 16px;border-radius:12px;border:0;background:var(--gain);color:#04241A;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.dca-cards{margin:0 20px;display:flex;flex-direction:column;gap:10px}
+.dca-card{padding:14px 16px;border-radius:var(--r);background:var(--card);border:1px solid var(--border);cursor:pointer}
+.dca-card-top{display:flex;align-items:center;gap:10px}
+.dca-card-name{flex:1;min-width:0;font-size:15px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dca-card-amt{font-size:15px;font-weight:800}
+.dca-card-meta{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:8px}
+.dca-freq{padding:3px 8px;border-radius:6px;background:var(--accent-dim);color:var(--accent);font-size:11px;font-weight:700}
+.dca-when{font-size:12px;color:var(--text2);margin-top:8px}
+.dca-when.due{color:var(--gain);font-weight:700}
+.dca-dot{width:8px;height:8px;border-radius:4px;flex-shrink:0;background:var(--text2)}
+.dca-dot.done{background:var(--gain)}
+.dca-line{padding:10px;border-radius:12px;background:var(--card);border:1px solid var(--border);margin-bottom:10px}
+.dca-line .ac-list{top:calc(100% + 4px)}
+.dca-check{display:flex;gap:10px;align-items:center;font-size:13px;font-weight:600;margin:4px 0 8px;cursor:pointer}
+.dca-check input{width:18px;height:18px;accent-color:var(--gain)}
+#dca-modal-body .type-btn.on{background:var(--accent-dim);border-color:var(--accent);color:var(--accent)}   /* fréquence, € / % : choix visible */
 /* Synthèse du patrimoine (Accueil et Analyse) et légendes des répartitions */
 .wl-card{margin:6px 20px 16px;padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--border)}
 .wl-amount{font-size:28px;font-weight:800;margin:4px 0 6px}
