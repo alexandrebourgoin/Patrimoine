@@ -7,6 +7,7 @@
 let _editTxAccId=null, _editTxHoldId=null, _editTxIdx=null, _editTxType='BUY';
 
 function openEditTx(accId, holdId, idx){
+  if(typeof linkedGuard==='function'&&linkedGuard(S.accounts.find(a=>a.id===accId))) return;   // compte lié : lecture seule
   _editTxAccId=accId; _editTxHoldId=holdId; _editTxIdx=idx;
   const acc=S.accounts.find(a=>a.id===accId);
   const h=acc?.holdings.find(h=>h.id===holdId);
@@ -60,6 +61,7 @@ document.getElementById('edit-tx-submit').addEventListener('click',()=>{
 let _mAccId=null, _mHoldId=null, _mType='BUY';
 
 function openAddOrder(accId, holdId) {
+  if(typeof linkedGuard==='function'&&linkedGuard(S.accounts.find(a=>a.id===accId))) return;   // compte lié : lecture seule
   _mAccId=accId; _mHoldId=holdId; _mType='BUY';
   const acc=S.accounts.find(a=>a.id===accId);
   const h=acc?.holdings.find(h=>h.id===holdId);

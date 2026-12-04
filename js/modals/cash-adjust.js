@@ -7,6 +7,7 @@ const _caEl = id => document.getElementById(id);
 
 function openCashAdjust(accId) {
   const acc = S.accounts.find(a => a.id === accId); if (!acc) return;
+  if (typeof linkedGuard === 'function' && linkedGuard(acc)) return;   // compte lié : lecture seule
   const date = _dayKey(Date.now());
   _ca = { accId, date, rows: cashAdjustRows(acc, date, S.currency) };
   renderCashAdjust();

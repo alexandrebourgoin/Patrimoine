@@ -203,7 +203,8 @@ function openImportPreview(rows, format, unknownTickers) {
   `;
 
   const sel = document.getElementById('csv-acc-select');
-  _csvAccPrev = (S.accounts.find(a => a.id === S.accountId) || S.accounts[0] || {}).id || '__new__';
+  const _csvDest = S.accounts.filter(a => !a.sync);   // un compte lié (lecture seule) n'est jamais proposé
+  _csvAccPrev = (_csvDest.find(a => a.id === S.accountId) || _csvDest[0] || {}).id || '__new__';
   sel.value = _csvAccPrev;
   sel.addEventListener('change', () => { if (sel.value === '__new__') csvCreateAccount(); else _csvAccPrev = sel.value; });
 
@@ -217,7 +218,7 @@ function openImportPreview(rows, format, unknownTickers) {
 // Le nouveau compte reste EN ATTENTE (_csvNewAcc) : il n'est ajouté qu'à la validation de l'import (annuler = aucun compte créé).
 let _csvAccPrev = '__new__', _csvNewAcc = null;
 function csvAccountOptionsHTML(accounts, pending) {
-  const opts = (accounts || []).map(a => `<option value="${esc(String(a.id))}">${esc(a.name)}</option>`).join('');
+  const opts = (accounts || []).filter(a => !a.sync).map(a => `<option value="${esc(String(a.id))}">${esc(a.name)}</option>`).join('');
   const neu = pending ? `<optgroup label="Nouveau compte (créé à l'import)"><option value="${esc(String(pending.id))}">${esc(pending.name)}</option></optgroup>` : '';
   return `${neu}${opts ? `<optgroup label="Compte existant">${opts}</optgroup>` : ''}<option value="__new__">➕ Créer un nouveau compte</option>`;
 }
@@ -231,7 +232,7 @@ function csvCreateAccount() {
     const sel = document.getElementById('csv-acc-select');
     if (acc) { _csvNewAcc = acc; _csvAccPrev = acc.id; }
     sel.innerHTML = csvAccountOptionsHTML(S.accounts, _csvNewAcc);
-    sel.value = (S.accounts.some(a => a.id === _csvAccPrev) || (_csvNewAcc && _csvNewAcc.id === _csvAccPrev)) ? _csvAccPrev : '__new__';
+    sel.value = (S.accounts.some(a => a.id === _csvAccPrev && !a.sync) || (_csvNewAcc && _csvNewAcc.id === _csvAccPrev)) ? _csvAccPrev : '__new__';
     _csvShow(true);
   }, { draft: true });
 }
@@ -254,6 +255,8 @@ function confirmImport() {
   if (!targetAcc) { toast('Compte introuvable'); return; }
 
   const usable = _csvPendingRows.filter(r => !r._skip && r.ticker && r.qty && r.price);
+  // Compte lié à un service (lecture seule, js/services/linked.js) : ses positions viennent de la source, pas d'un fichier
+  if (targetAcc.sync) { toast('Compte synchronisé (lecture seule) : ses positions viennent de la source, pas d\'un import'); return; }
   const rejected = csvRejectedTickers(targetAcc, usable, SECURITIES_DB);
   const refused = new Set(rejected.map(x => x.ticker));
   const rows = usable.filter(r => !refused.has(r.ticker));
