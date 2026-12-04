@@ -30,8 +30,9 @@ function srchResults(q, mode) {
     // No query — show all holdings grouped by account
     if(!S.accounts.length) return `<div style="text-align:center;padding:40px 20px;color:var(--text2);font-size:13px">Aucun compte</div>`;
     return S.accounts.map(acc=>{
-      if(!acc.holdings.length) return '';
-      const rows=acc.holdings.map(h=>srchRow(h,acc)).join('');
+      const open=openHoldings(acc.holdings);   // positions soldées masquées
+      if(!open.length) return '';
+      const rows=open.map(h=>srchRow(h,acc)).join('');
       return `<div style="margin-bottom:6px">
         <div style="padding:6px 20px 4px;font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--text3);display:flex;align-items:center;gap:6px">${accTypeBadgeHTML(acc.type,18)} ${esc(acc.name)}</div>
         <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);margin:0 20px;overflow:hidden">${rows}</div>
@@ -40,7 +41,7 @@ function srchResults(q, mode) {
   }
   const ql=q.toLowerCase();
   const results=S.accounts.flatMap(acc=>
-    acc.holdings
+    openHoldings(acc.holdings)
       .filter(h=>h.name.toLowerCase().includes(ql)||h.ticker.toLowerCase().includes(ql)||h.sector.toLowerCase().includes(ql)||h.type.toLowerCase().includes(ql))
       .map(h=>({h,acc}))
   );

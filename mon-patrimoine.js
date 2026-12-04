@@ -54,7 +54,7 @@ const S = {
   lockDelay:  60,     // secondes en arrière-plan avant re-verrouillage (0 = immédiat)
   lockFails:  0,      // essais ratés consécutifs
   lockUntil:  0,      // fin du blocage anti-force brute (timestamp ms)
-  dca: { plans: [], goals: [] }, // DCA & objectifs (chargé par loadDca, voir js/features/dca.js)
+  dca: { v: 2, programs: [], goals: [] }, // DCA & objectifs (chargé par loadDca, voir js/features/dca.js)
   _debugLog: [],      // non persisté
   _tdOffset:  0,      // rotation Twelve Data (non persisté)
 };
@@ -63,7 +63,7 @@ const S = {
 // Le 3e chiffre EST la version du cache du service worker : 1.10.NN ↔ patrimoine-vNN.
 // Toute modif de fichier impose de bumper les deux (sw.js + ici) — un écart est signalé
 // dans Réglages → À propos, qui affiche le cache réellement servi.
-const APP_VERSION = '1.11.122';
+const APP_VERSION = '1.11.127';
 const CACHE_NAME  = 'patrimoine-v' + APP_VERSION.split('.')[2];
 
 
@@ -149,7 +149,8 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', ()=
 });
 // Auto-refresh au démarrage (uniquement si activé dans les réglages)
 if (S.autoRefresh && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  const _stale = !S.lastPriceUpdate || (Date.now() - S.lastPriceUpdate > 15 * 60 * 1000);
+  // Cours de plus de 15 min, ou compte lié à un service synchronisé il y a plus d'1 h (js/services/linked.js)
+  const _stale = !S.lastPriceUpdate || (Date.now() - S.lastPriceUpdate > 15 * 60 * 1000) || linkedDue(S.accounts).length > 0;
   if (_stale) setTimeout(fetchLivePrices, 800);
 }
 // Popup changelog si nouvelle version

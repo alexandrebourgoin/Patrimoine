@@ -141,6 +141,30 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .dca-proj-row{display:grid;grid-template-columns:.8fr 1.1fr 1fr 1.1fr 1fr;gap:6px;align-items:center;font-size:12px;padding:9px 0;border-top:1px solid var(--border)}
 .dca-proj-row.head{border-top:none;padding:8px 0;color:var(--text2);font-size:11px;font-weight:700}
 .dca-proj-row .dim{color:var(--text2)}
+/* DCA : plusieurs plans (js/features/dca.js) */
+.dca-sum{margin:12px 20px 0;padding:14px 16px;border-radius:var(--r);background:var(--card);border:1px solid var(--border);display:flex;gap:12px}
+.dca-sum>div{flex:1;min-width:0}
+.dca-sum-k{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.4px}
+.dca-sum-v{font-size:20px;font-weight:800;margin-top:3px}
+.dca-due{margin:12px 20px 0;padding:12px 14px;border-radius:14px;background:var(--gain-dim);border:1px solid var(--gain);display:flex;align-items:center;gap:12px}
+.dca-due-t{font-size:13px;font-weight:800}
+.dca-done-btn{flex-shrink:0;min-height:40px;padding:0 16px;border-radius:12px;border:0;background:var(--gain);color:#04241A;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.dca-cards{margin:0 20px;display:flex;flex-direction:column;gap:10px}
+.dca-card{padding:14px 16px;border-radius:var(--r);background:var(--card);border:1px solid var(--border);cursor:pointer}
+.dca-card-top{display:flex;align-items:center;gap:10px}
+.dca-card-name{flex:1;min-width:0;font-size:15px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dca-card-amt{font-size:15px;font-weight:800}
+.dca-card-meta{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:8px}
+.dca-freq{padding:3px 8px;border-radius:6px;background:var(--accent-dim);color:var(--accent);font-size:11px;font-weight:700}
+.dca-when{font-size:12px;color:var(--text2);margin-top:8px}
+.dca-when.due{color:var(--gain);font-weight:700}
+.dca-dot{width:8px;height:8px;border-radius:4px;flex-shrink:0;background:var(--text2)}
+.dca-dot.done{background:var(--gain)}
+.dca-line{padding:10px;border-radius:12px;background:var(--card);border:1px solid var(--border);margin-bottom:10px}
+.dca-line .ac-list{top:calc(100% + 4px)}
+.dca-check{display:flex;gap:10px;align-items:center;font-size:13px;font-weight:600;margin:4px 0 8px;cursor:pointer}
+.dca-check input{width:18px;height:18px;accent-color:var(--gain)}
+#dca-modal-body .type-btn.on{background:var(--accent-dim);border-color:var(--accent);color:var(--accent)}   /* fréquence, € / % : choix visible */
 /* Synthèse du patrimoine (Accueil et Analyse) et légendes des répartitions */
 .wl-card{margin:6px 20px 16px;padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--border)}
 .wl-amount{font-size:28px;font-weight:800;margin:4px 0 6px}
@@ -309,6 +333,18 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .acc-hero{padding:8px 20px 18px;border-bottom:1px solid var(--border)}
 .acc-hero-val{background:linear-gradient(135deg,var(--text) 0%,var(--accent2) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:30px;font-weight:800;letter-spacing:-1px;margin:4px 0 10px}
 .ticker{width:44px;height:44px;border-radius:12px;background:var(--accent-dim);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--accent);letter-spacing:-.3px;flex-shrink:0}
+/* Trouver le cours d'un titre (js/screens/stale.js) */
+#sym-manual-box.hidden{display:none}
+.sym-res{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;margin-bottom:8px;padding:10px 14px;border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.sym-res:active{background:var(--card2)}
+.sym-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sym-name{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sym-sub{font-size:12px;color:var(--text2)}
+.sym-warn{font-size:11px;font-weight:700;color:var(--warn,#b45309)}
+.sym-price{font-size:13px;font-weight:700;flex-shrink:0}
+.sym-src{margin-top:4px;font-size:12px;color:var(--text2)}   /* fiche du titre : source du cours */
+.sym-src.stale{color:var(--loss);font-weight:700}
+.sym-src-link{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:2px}
 
 /* ─── STOCK DETAIL ─── */
 .stock-hero{padding:8px 20px 18px;border-bottom:1px solid var(--border)}
@@ -389,6 +425,11 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .hold-add-btn{width:32px;height:32px;border-radius:9px;background:var(--accent-dim);display:flex;align-items:center;justify-content:center;color:var(--accent);flex-shrink:0;cursor:pointer;transition:background .15s}
 .hold-add-btn:active{background:var(--accent);color:#fff}
 .hold-add-btn svg{width:18px;height:18px;pointer-events:none}
+/* Compte lié à un service (js/screens/linked.js) : pas d'ajout ni de suppression de position */
+.acc-synced .hold-add-btn,.acc-synced .hold-del-btn{display:none!important}
+
+/* Compte lié : lien / récap de la création et étapes de la fenêtre « Mise à jour automatique » */
+#acc-link-api.hidden,#acc-link-recap.hidden,#ls-list.hidden,#ls-key.hidden,#ls-status.hidden,#ls-help.hidden,#ls-back.hidden,#ls-sync.hidden,#ls-del.hidden{display:none!important}
 .top-btn{width:36px;height:36px;border-radius:8px;background:var(--card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--text2);flex-shrink:0;cursor:pointer;transition:background .12s}
 .top-btn:active{background:var(--card2)}
 .assistant-badge{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--loss);color:#fff;font-size:10px;font-weight:800;line-height:16px;text-align:center;box-shadow:0 0 0 2px var(--bg);box-sizing:border-box}
@@ -508,12 +549,18 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .add-modal-bg.show{opacity:1;pointer-events:all}
 .add-modal-sheet{position:fixed;bottom:0;left:50%;transform:translateX(-50%) translateY(110%);width:100%;max-width:480px;background:var(--surface);border-radius:20px 20px 0 0;z-index:215;transition:transform .32s cubic-bezier(.4,0,.2,1);padding-bottom:max(20px,env(safe-area-inset-bottom))}
 .add-modal-sheet.show{transform:translateX(-50%) translateY(0)}
+/* Toute fenêtre du bas tient dans l'écran visible et défile (petit téléphone, clavier ouvert) : sans ça, une fenêtre plus haute
+   que l'écran avait son haut coupé et rien ne bougeait. Les fenêtres qui fixent leur propre hauteur (style en ligne) la gardent. */
+.add-modal-sheet,.modal-sheet,.confirm-sheet,.acc-action-sheet,.rename-sheet{max-height:92vh;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* Clavier virtuel ouvert (classe kb-open posée par js/core/modals.js d'après visualViewport) : la fenêtre se pose AU-DESSUS du
+   clavier et ne dépasse pas la zone visible restante, y compris celles qui fixent leur hauteur en ligne. */
+.kb-open .add-modal-sheet,.kb-open .modal-sheet,.kb-open .confirm-sheet,.kb-open .acc-action-sheet,.kb-open .rename-sheet{bottom:var(--kb,0px);max-height:calc(var(--vvh,100dvh) - 12px)!important;overflow-y:auto}
 #cf-modal-sheet{max-height:90vh;max-height:90dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #cf-list{max-height:30vh;max-height:30dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 
 /* ─── AUTOCOMPLETE ─── */
 .ac-wrap{position:relative}
-.ac-list{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--surface);border:1.5px solid var(--accent);border-radius:10px;z-index:220;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.15)}
+.ac-list{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--surface);border:1.5px solid var(--accent);border-radius:10px;z-index:220;overflow-x:hidden;overflow-y:auto;max-height:min(50vh,340px);overscroll-behavior:contain;box-shadow:0 8px 24px rgba(0,0,0,.15)}   /* longue liste : elle défile */
 .ac-list.hidden{display:none}
 .ac-item{padding:9px 12px;display:flex;gap:10px;align-items:center;cursor:pointer;transition:background .1s;border-bottom:1px solid var(--border)}
 .ac-item:last-child{border-bottom:none}
@@ -523,6 +570,11 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .ac-sub{font-size:10px;color:var(--text2);flex-shrink:0}
 .ac-empty .ac-tick{font-size:15px;text-align:center;line-height:1}
 .ac-empty .ac-name{color:var(--text2);font-weight:600}
+.ac-place{display:block;font-size:10px;font-weight:500;color:var(--text2);overflow:hidden;text-overflow:ellipsis}
+.ac-cand .ac-name{white-space:normal}
+/* Cotations trouvées en ligne : la liste prend la largeur du formulaire (la colonne du ticker est étroite) */
+.ac-list.ac-wide{right:auto;width:calc(min(100vw, 480px) - 40px);max-height:60vh;max-height:60dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#pos-modal-sheet{max-height:92vh;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}   /* fiche plus haute que l'écran (petit téléphone, clavier ouvert) : elle défile */
 
 /* ─── EDIT / DELETE TRANSACTION ─── */
 .tx-edit-btn,.tx-del-btn{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;transition:background .12s}
@@ -624,3 +676,10 @@ html.bgshield #bg-shield{opacity:1;pointer-events:auto}
 .wl-warn{margin-top:8px;padding:7px 10px;border-radius:10px;background:rgba(255,120,120,.18);color:#fff;font-size:12px;font-weight:600;cursor:pointer}
 .pocket-note{margin-top:8px}
 .pocket-note-an{padding-bottom:10px}
+
+/* Fenêtres longues (création et modification d'un compte) : défilement au doigt dans la fenêtre, jamais derrière.
+   Le choix du type (#tp-sheet) défile déjà : style en ligne dans mon-patrimoine.html. */
+#acc-modal-sheet,#rename-acc-sheet{max-height:92vh;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.tp-row.off{opacity:.5;cursor:default}
+.tp-row.off .tp-badge{filter:grayscale(1)}
+.tp-why{color:var(--loss)}

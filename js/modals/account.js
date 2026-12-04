@@ -106,6 +106,7 @@ function openAccModal(onDone, opts){
   document.getElementById('acc-currency').value='EUR';
   syncAccCurrency('acc-type','acc-currency',true);   // la devise suit le type proposé par défaut
   document.getElementById('acc-obs-tog').classList.remove('on');
+  if(typeof linkedAccReset==='function') linkedAccReset();   // « Mettre à jour via un service » (js/screens/linked.js)
   document.getElementById('acc-modal-bg').classList.add('show');
   document.getElementById('acc-modal-sheet').classList.add('show');
   syncAccNamePlaceholder();
@@ -124,7 +125,7 @@ document.getElementById('acc-obs-tog').addEventListener('click',()=>{
   _accObserver=!_accObserver;
   document.getElementById('acc-obs-tog').classList.toggle('on',_accObserver);
 });
-document.getElementById('acc-submit').addEventListener('click',()=>{
+document.getElementById('acc-submit').addEventListener('click',async()=>{
   const type=readAccType('acc-type',ACCOUNT_TYPES[0]);
   const bank=document.getElementById('acc-bank').value.trim();
   const name=document.getElementById('acc-name').value.trim()||accDefaultName(type,bank,S.accounts);   // nom proposé si vide
@@ -147,6 +148,7 @@ document.getElementById('acc-submit').addEventListener('click',()=>{
   const acc={id,name,type,bank,currency,value:0,change1d:0,holdings:[],cashflows,observer:_accObserver,...(startDate?{startDate}:{}),...(share<100?{share}:{}),...(rate!=null?{rate}:{})};
   if(_accDraft){ acc.value=accTotal(acc); _accDraftResult=acc; closeAccModal(); return; }   // préparé seulement : créé par l'appelant à la validation
   acc.value=accTotal(acc);
+  if(typeof linkedAccCreate==='function'&&await linkedAccCreate(acc)) return;   // compte lié à un service : créé seulement si le service répond (js/screens/linked.js)
   S.accounts.push(acc);
   closeAccModal();
   refreshMain();
@@ -161,6 +163,7 @@ function deleteAccount(accId){
   const acc=S.accounts.find(a=>a.id===accId); if(!acc) return;
   openConfirm(`Supprimer le compte "${acc.name}" ?`,()=>{
     S.accounts=S.accounts.filter(a=>a.id!==accId);
+    linkedKeysDelete(accId);   // clé d'un compte lié à un service : effacée de l'appareil avec le compte
     if(S.screen==='account'&&S.accountId===accId) back();
     refreshMain();
     toast('Compte supprimé');
@@ -234,6 +237,12 @@ function accShareInput(id){
 // EDIT ACCOUNT (nom, icône, type, devise)
 // ═══════════════════════════════════════════════
 let _renameAccId=null;
+// Compte concerné par le choix du type (js/modals/type-picker.js) : le compte modifié, ou un brouillon vide à la création
+function accTypePickerContext(selId){
+  if(selId==='rename-acc-type') return S.accounts.find(a=>a.id===_renameAccId)||null;
+  if(selId==='acc-type') return { id:null, type:'', holdings:[], observer:!!_accObserver };
+  return null;
+}
 function openRenameAcc(accId, currentName){
   _renameAccId=accId;
   const acc=S.accounts.find(a=>a.id===accId);
@@ -265,14 +274,10 @@ document.getElementById('rename-acc-submit').addEventListener('click',()=>{
   const shareBefore=accShare(acc);   // avant tout changement de type ou de part (message sur l'historique)
   const newType0=readAccType('rename-acc-type',acc.type||ACCOUNT_TYPES[0]);
   const name=document.getElementById('rename-acc-input').value.trim()||accDefaultName(newType0,document.getElementById('rename-acc-bank').value,S.accounts.filter(a=>a.id!==acc.id));
-  if(newType0!==acc.type){ const limit=accTypeLimitError(S.accounts,newType0,acc.id,acc.observer); if(limit){toast(limit);return;} }
+  { const why=accTypeBlockReason(acc,newType0,S.accounts); if(why){toast(why);return;} }   // positions non autorisées, nombre maximal
   acc.name=name;
   // Changer de type ne doit pas rendre interdites des positions déjà saisies (un compte déjà non conforme reste modifiable sans changer de type)
   const newType=readAccType('rename-acc-type',acc.type||ACCOUNT_TYPES[0]);
-  if(newType!==acc.type){
-    const bad=accTypeViolations(acc,newType);
-    if(bad.length){toast('Type incompatible avec : '+bad.map(h=>h.ticker).join(', '));return;}
-  }
   accApplyTypeChange(acc,newType);   // garde l'ancien type s'il a été retiré de la liste (acc.formerType)
   acc.bank=document.getElementById('rename-acc-bank').value.trim();
   const startDate=document.getElementById('rename-acc-start').value||'';

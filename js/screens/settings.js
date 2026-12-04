@@ -455,6 +455,7 @@ SCREEN_BIND.settings = function (el, id) {
         localStorage.removeItem(STORE_IMMO_LEGACY);
         localStorage.removeItem(STORE_PRICES);
         localStorage.removeItem(STORE_WEALTH);
+        linkedKeysPrune([]);   // clés des comptes liés (eToro…) : plus aucun compte, plus aucune clé
         location.reload();
       });
     });

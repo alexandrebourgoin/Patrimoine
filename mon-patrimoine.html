@@ -199,6 +199,28 @@
   </div>
 </div>
 
+<!-- SUIVRE UNE ADRESSE CRYPTO (self-custody, lecture seule : js/screens/wallet.js) -->
+<div id="wal-bg" class="add-modal-bg"></div>
+<div id="wal-sheet" class="add-modal-sheet">
+  <div class="modal-drag"></div>
+  <div class="modal-body">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div class="modal-title" style="margin-bottom:0">Suivre une adresse</div>
+      <div id="wal-close" class="oa-x" style="width:32px;height:32px;border-radius:50%;background:var(--card2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text2);font-size:16px">✕</div>
+    </div>
+    <div class="t-sm" style="margin-bottom:12px">Colle l'adresse <b>publique</b> de ton portefeuille (Ledger, Trezor, Phantom, MetaMask…). Les soldes sont lus sur la blockchain, en lecture seule, auprès de services publics (mempool.space, Blockscout, CoinGecko, nœuds publics) qui voient donc l'adresse. Ne colle jamais ta phrase de récupération ni une clé privée.</div>
+    <div class="form-field" style="margin-bottom:10px"><div class="form-label">Adresse</div>
+      <input class="form-input" id="wal-addr" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="bc1…, 0x… ou adresse Solana"></div>
+    <div class="form-field" style="margin-bottom:6px"><div class="form-label">Blockchain</div>
+      <select class="form-input" id="wal-chain" style="cursor:pointer"><option value="btc">Bitcoin</option><option value="evm">Ethereum &amp; réseaux EVM (Arbitrum, Base, Optimism, Polygon, BNB)</option><option value="sol">Solana (+ jetons SPL)</option></select></div>
+    <div class="t-sm" id="wal-evm-hint" style="margin-bottom:6px">Une adresse 0x… est lue sur tous les réseaux à la fois : Ethereum, Arbitrum, Base, Optimism, Polygon et BNB Chain.</div>
+    <div class="form-field hidden" id="wal-name-row" style="margin-bottom:6px"><div class="form-label">Nom du compte</div>
+      <input class="form-input" id="wal-name" type="text" autocomplete="off" placeholder="Ledger, Phantom…"></div>
+    <div class="t-sm" id="wal-err" style="min-height:18px;color:var(--loss);margin-bottom:8px"></div>
+    <button class="form-submit" id="wal-submit">Ajouter et lire les soldes</button>
+  </div>
+</div>
+
 <!-- LIQUIDITÉS PAR DEVISE ET INDICE DE COMPARAISON (js/modals/cash-adjust.js, js/screens/account.js) -->
 <div id="ca-bg" class="add-modal-bg"></div>
 <div id="ca-sheet" class="add-modal-sheet" style="max-height:92vh;overflow-y:auto">
@@ -391,6 +413,24 @@
   </div>
 </div>
 
+<!-- TROUVER LE COURS d'un titre non synchronisé (écran Non synchro ; choix mémorisé : symbols.js) -->
+<div id="sym-bg" class="add-modal-bg"></div>
+<div id="sym-sheet" class="add-modal-sheet" style="max-height:92dvh;overflow-y:auto;overscroll-behavior:contain">
+  <div class="modal-drag"></div>
+  <div class="modal-body">
+    <div class="oa-head" style="margin-bottom:2px"><div class="modal-title" style="margin-bottom:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="sym-title">Trouver le cours</div><div id="sym-close" class="oa-x">✕</div></div>
+    <div class="t-sm" id="sym-sub" style="margin-bottom:12px"></div>
+    <div style="display:flex;gap:8px;margin-bottom:6px"><input class="form-input" id="sym-q" type="search" autocomplete="off" spellcheck="false" placeholder="Nom, ticker ou ISIN" style="flex:1;min-width:0"><button type="button" class="form-input" id="sym-go" style="width:auto;padding:0 14px;font-weight:700;color:var(--accent);cursor:pointer">Chercher</button></div>
+    <div id="sym-list"></div>
+    <div id="sym-manual-box" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
+      <div class="form-label">Pas de cotation en ligne ?</div>
+      <div style="display:flex;gap:8px;align-items:stretch"><input class="form-input" id="sym-manual" type="text" inputmode="decimal" placeholder="Cours actuel" style="flex:1;min-width:0"><span class="t-sm" id="sym-manual-ccy" style="align-self:center">EUR</span><button type="button" class="form-input" id="sym-manual-ok" style="width:auto;padding:0 14px;font-weight:700;cursor:pointer">Utiliser</button></div>
+      <div class="t-sm" style="margin-top:6px">Le cours saisi s'applique à toutes les positions de ce titre ; il ne sera plus signalé.</div>
+    </div>
+    <div id="sym-open" class="tap" style="text-align:center;margin-top:14px;font-size:13px;font-weight:600;color:var(--text3);cursor:pointer">Voir la position</div>
+  </div>
+</div>
+
 <!-- FX RATES MODAL -->
 <div id="fx-modal-bg" class="add-modal-bg"></div>
 <div id="fx-modal-sheet" class="add-modal-sheet">
@@ -506,6 +546,30 @@
       <div class="toggle" id="acc-obs-tog"><div class="toggle-thumb"></div></div>
     </div>
     <button class="form-submit" id="acc-submit">Créer le compte</button>
+    <!-- Compte lié à un service (js/screens/linked.js) : lien discret, puis récap une fois le service choisi -->
+    <div id="acc-link-api" class="tap" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:12px;font-size:13px;font-weight:600;color:var(--text3);cursor:pointer"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Mettre à jour via un service</div>
+    <div id="acc-link-recap" class="hidden" style="display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--card2);font-size:13px;font-weight:600"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-name style="flex:1"></span><span id="acc-link-edit" class="tap" style="color:var(--accent);cursor:pointer">Modifier</span><span id="acc-link-del" class="tap" style="color:var(--text3);cursor:pointer">Retirer</span></div>
+  </div>
+</div>
+
+<!-- MISE À JOUR AUTOMATIQUE : compte lié à un service (js/screens/linked.js, registre : js/services/linked.js) -->
+<div id="ls-bg" class="add-modal-bg"></div>
+<div id="ls-sheet" class="add-modal-sheet" style="max-height:92dvh;overflow-y:auto;overscroll-behavior:contain">
+  <div class="modal-drag"></div>
+  <div class="modal-body">
+    <div class="oa-head" style="margin-bottom:12px"><div class="modal-title" style="margin-bottom:0" id="ls-title">Mise à jour automatique</div><div id="ls-close" class="oa-x">✕</div></div>
+    <div id="ls-list"></div>
+    <div id="ls-key" class="hidden">
+      <div id="ls-status" class="t-sm hidden" style="margin-bottom:12px"></div>
+      <div class="form-row"><div class="form-field"><div class="form-label" id="ls-key-label">Clé</div><input class="form-input" id="ls-key-input" type="password" autocomplete="off" spellcheck="false"></div></div>
+      <div class="t-sm" style="display:flex;justify-content:space-between;gap:8px;margin:-4px 0 12px"><span>Lecture seule : aucun ordre possible</span><span id="ls-help-link" class="tap" style="color:var(--accent);font-weight:700;cursor:pointer;white-space:nowrap">Où la trouver ?</span></div>
+      <div id="ls-help" class="t-sm hidden" style="margin:-4px 0 12px;padding:10px 12px;border-radius:12px;background:var(--card2)"></div>
+      <div class="t-sm" id="ls-transit" style="margin:-4px 0 12px">Ta clé passe par le proxy des cours de l'application, qui la transmet au service sans la garder. Elle reste enregistrée sur cet appareil uniquement.</div>
+      <button class="form-submit" id="ls-ok">Valider</button>
+      <div id="ls-back" class="tap hidden" style="text-align:center;margin-top:12px;font-size:13px;font-weight:600;color:var(--text3);cursor:pointer">‹ Autre service</div>
+      <div id="ls-sync" class="tap hidden" style="text-align:center;margin-top:12px;font-size:13px;font-weight:700;color:var(--accent);cursor:pointer">Synchroniser maintenant</div>
+      <div id="ls-del" class="tap hidden" style="text-align:center;margin-top:12px;font-size:13px;font-weight:700;color:var(--loss);cursor:pointer">Supprimer la clé de cet appareil</div>
+    </div>
   </div>
 </div>
 
@@ -930,7 +994,10 @@
 <script src="js/core/shell.js"></script>
 <script src="js/core/back-handler.js"></script>
 <script src="js/core/app-update.js"></script>
+<script src="js/features/symbols.js"></script>
 <script src="js/services/prices.js"></script>
+<script src="js/services/linked.js"></script>
+<script src="js/services/etoro.js"></script>
 <script src="js/services/csv-import.js"></script>
 <script src="js/features/home-watch.js"></script>
 <script src="js/features/lock.js"></script>
@@ -975,6 +1042,7 @@
 <script src="js/screens/search.js"></script>
 <script src="js/screens/account.js"></script>
 <script src="js/screens/savings.js"></script>
+<script src="js/screens/linked.js"></script>
 <script src="js/screens/stock.js"></script>
 <script src="js/screens/analysis.js"></script>
 <script src="js/screens/assistant.js"></script>
@@ -983,6 +1051,8 @@
 <script src="js/screens/orders.js"></script>
 <script src="js/screens/stale.js"></script>
 <script src="js/screens/immo.js"></script>
+<script src="js/services/wallet.js"></script>
+<script src="js/screens/wallet.js"></script>
 <script src="js/screens/credits.js"></script>
 <script src="js/screens/early-repay.js"></script>
 <script src="mon-patrimoine.js"></script>

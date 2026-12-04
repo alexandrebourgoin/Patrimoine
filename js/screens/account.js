@@ -185,9 +185,11 @@ function renderAccount() {
     </div>
     <div class="acc-hero-val t-num" id="js-acc-val">${accHeroValHTML(acc)}</div>
     ${isSavingsAccount(acc)?`<div class="t-sm" style="margin-top:4px;color:var(--loss)">Ce ${esc(acc.type)} contient des titres saisis auparavant : supprime-les pour passer à l'affichage livret (solde, taux, versements).</div>`:''}
+    ${linkedChipHTML(acc)}
     ${tracked?`<div class="t-sm" style="margin-top:2px">${accNative(acc,secVal)} de titres · ${accNative(acc,cash)} de liquidités</div>`:''}${accCashDetailHTML(acc,perf)}
     ${accPerfCardHTML(acc,perf,sum)}
     ${accBenchHTML(acc,perf,sum)}
+    ${typeof walletCardHTML==='function'?walletCardHTML(acc):''}
     ${accEnvelopeHTML(acc)}
     ${accRetiredTypeHTML(acc)}
     ${tracked?`<div class="row gap8" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);align-items:center">
@@ -236,8 +238,21 @@ function renderAccount() {
 }
 
 // ── HOLDS HELPERS ──
+// Position soldée : plus aucune quantité détenue. Elle n'est plus affichée (liste du compte, nombre de valeurs, recherche),
+// mais reste dans les données avec ses mouvements : relevé du compte, ordres, et reprise si on rachète le même titre.
+function holdingClosed(h) {
+  return !!h && h.type !== 'Cash' && (h.transactions || []).length > 0 && !(Math.abs(+h.quantity || 0) > 1e-9);
+}
+function openHoldings(hs) { return (hs || []).filter(h => !holdingClosed(h)); }
+// Liste du compte : une position soldée reste visible tant qu'un ordre limite la vise (rachat prévu, écran « Ordres »)
+function accountHoldingsShown(acc) {
+  let ordered = new Set();
+  try { if (typeof oaRead === 'function') ordered = new Set((oaRead().orders || []).filter(o => String(o.accId) === String(acc.id)).map(o => String(o.holdId))); } catch (e) {}
+  return (acc.holdings || []).filter(h => !holdingClosed(h) || ordered.has(String(h.id)));
+}
+
 function getFilteredHoldings(acc) {
-  let hs=[...acc.holdings];
+  let hs=accountHoldingsShown(acc);
   if(S.search){const q=S.search.toLowerCase();hs=hs.filter(h=>h.name.toLowerCase().includes(q)||h.ticker.toLowerCase().includes(q));}
   hs.sort((a,b)=>{
     if(S.sort==='name'||S.sort==='type') return S.sortDir*a[S.sort].localeCompare(b[S.sort]);
@@ -473,8 +488,10 @@ SCREEN_BIND.account = function (el, id) {
 
     const savings=savingsView(acc);
     if(acc) { if(savings) renderMovesHTML(acc); else renderHoldsHTML(acc); }
+    bindLinkedAccount(el,acc);   // compte lié à un service : lecture seule (js/screens/linked.js)
 
     el.querySelector('#js-add-hold')?.addEventListener('click',()=>openPosModal(S.accountId));
+    if(typeof bindWalletCard==='function') bindWalletCard(el,acc);   // adresses crypto suivies (js/screens/wallet.js)
 
     // Cashflows button
     el.querySelector('#js-cf-btn')?.addEventListener('click',()=>openCfModal(S.accountId));
