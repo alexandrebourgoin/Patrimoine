@@ -254,6 +254,8 @@ function confirmImport() {
   if (!targetAcc) { toast('Compte introuvable'); return; }
 
   const usable = _csvPendingRows.filter(r => !r._skip && r.ticker && r.qty && r.price);
+  // Compte lié à un service (lecture seule, js/services/linked.js) : ses positions viennent de la source, pas d'un fichier
+  if (targetAcc.sync) { toast('Compte synchronisé (lecture seule) : ses positions viennent de la source, pas d\'un import'); return; }
   const rejected = csvRejectedTickers(targetAcc, usable, SECURITIES_DB);
   const refused = new Set(rejected.map(x => x.ticker));
   const rows = usable.filter(r => !refused.has(r.ticker));
