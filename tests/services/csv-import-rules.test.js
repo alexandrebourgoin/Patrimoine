@@ -164,3 +164,11 @@ describe('confirmImport', () => {
     expect(calls.confirm.m).toMatch(/^2 titres refusés par les règles du compte : ZZZ1 \(.*\), /);
   });
 });
+
+describe('import CSV et adresses crypto', () => {
+  it('un compte suivi par une adresse crypto n\'est pas proposé comme destination', () => {
+    const api = loadClassic('js/services/csv-import.js', { globals: { esc: s => String(s) }, exports: ['csvAccountOptionsHTML'] });
+    const html = api.csvAccountOptionsHTML([{ id: 'a', name: 'CTO' }, { id: 'w', name: 'Ledger', wallets: [{ chain: 'btc', address: 'bc1q' }] }]);
+    expect(html).toContain('>CTO<'); expect(html).not.toContain('Ledger');
+  });
+});

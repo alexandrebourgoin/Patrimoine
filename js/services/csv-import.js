@@ -203,7 +203,7 @@ function openImportPreview(rows, format, unknownTickers) {
   `;
 
   const sel = document.getElementById('csv-acc-select');
-  const _csvDest = S.accounts.filter(a => !a.sync);   // un compte lié (lecture seule) n'est jamais proposé
+  const _csvDest = S.accounts.filter(a => !a.sync && !(a.wallets || []).length);   // jamais proposé : compte lié ou suivi par une adresse
   _csvAccPrev = (_csvDest.find(a => a.id === S.accountId) || _csvDest[0] || {}).id || '__new__';
   sel.value = _csvAccPrev;
   sel.addEventListener('change', () => { if (sel.value === '__new__') csvCreateAccount(); else _csvAccPrev = sel.value; });
@@ -218,7 +218,9 @@ function openImportPreview(rows, format, unknownTickers) {
 // Le nouveau compte reste EN ATTENTE (_csvNewAcc) : il n'est ajouté qu'à la validation de l'import (annuler = aucun compte créé).
 let _csvAccPrev = '__new__', _csvNewAcc = null;
 function csvAccountOptionsHTML(accounts, pending) {
-  const opts = (accounts || []).filter(a => !a.sync).map(a => `<option value="${esc(String(a.id))}">${esc(a.name)}</option>`).join('');
+  // Exclus : comptes liés à un service (lecture seule, a.sync) et comptes suivis par une adresse crypto (la blockchain y fait foi :
+  // un import serait corrigé à la lecture suivante)
+  const opts = (accounts || []).filter(a => !a.sync && !(a.wallets || []).length).map(a => `<option value="${esc(String(a.id))}">${esc(a.name)}</option>`).join('');
   const neu = pending ? `<optgroup label="Nouveau compte (créé à l'import)"><option value="${esc(String(pending.id))}">${esc(pending.name)}</option></optgroup>` : '';
   return `${neu}${opts ? `<optgroup label="Compte existant">${opts}</optgroup>` : ''}<option value="__new__">➕ Créer un nouveau compte</option>`;
 }
@@ -232,7 +234,7 @@ function csvCreateAccount() {
     const sel = document.getElementById('csv-acc-select');
     if (acc) { _csvNewAcc = acc; _csvAccPrev = acc.id; }
     sel.innerHTML = csvAccountOptionsHTML(S.accounts, _csvNewAcc);
-    sel.value = (S.accounts.some(a => a.id === _csvAccPrev && !a.sync) || (_csvNewAcc && _csvNewAcc.id === _csvAccPrev)) ? _csvAccPrev : '__new__';
+    sel.value = (S.accounts.some(a => a.id === _csvAccPrev && !a.sync && !(a.wallets || []).length) || (_csvNewAcc && _csvNewAcc.id === _csvAccPrev)) ? _csvAccPrev : '__new__';
     _csvShow(true);
   }, { draft: true });
 }

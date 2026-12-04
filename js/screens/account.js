@@ -189,6 +189,7 @@ function renderAccount() {
     ${tracked?`<div class="t-sm" style="margin-top:2px">${accNative(acc,secVal)} de titres · ${accNative(acc,cash)} de liquidités</div>`:''}${accCashDetailHTML(acc,perf)}
     ${accPerfCardHTML(acc,perf,sum)}
     ${accBenchHTML(acc,perf,sum)}
+    ${typeof walletCardHTML==='function'?walletCardHTML(acc):''}
     ${accEnvelopeHTML(acc)}
     ${accRetiredTypeHTML(acc)}
     ${tracked?`<div class="row gap8" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);align-items:center">
@@ -490,6 +491,7 @@ SCREEN_BIND.account = function (el, id) {
     bindLinkedAccount(el,acc);   // compte lié à un service : lecture seule (js/screens/linked.js)
 
     el.querySelector('#js-add-hold')?.addEventListener('click',()=>openPosModal(S.accountId));
+    if(typeof bindWalletCard==='function') bindWalletCard(el,acc);   // adresses crypto suivies (js/screens/wallet.js)
 
     // Cashflows button
     el.querySelector('#js-cf-btn')?.addEventListener('click',()=>openCfModal(S.accountId));

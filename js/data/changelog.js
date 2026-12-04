@@ -2,6 +2,9 @@
 // La clé doit correspondre à APP_VERSION (mon-patrimoine.js). Sans entrée pour la version courante, aucun popup.
 
 const CHANGELOG = {
+  '1.11.127': [
+    { type:'new', text:"Crypto : suivre une adresse publique (self-custody) en lecture seule : Bitcoin, Ethereum et réseaux EVM, Solana. Le solde vient de la blockchain ; un compte suivi par une adresse n'est jamais proposé comme destination d'un import CSV ni d'un DCA." },
+  ],
   '1.11.126': [
     { type:'new', text:"DCA : plusieurs DCA en parallèle, un compte par ligne, saisie dynamique et bouton « C'est fait » pour valider une échéance." },
     { type:'new', text:"Cours : l'application cherche la cotation des titres non synchronisés (valable partout dans l'app)." },
