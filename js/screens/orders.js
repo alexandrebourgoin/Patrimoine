@@ -27,7 +27,8 @@ function oaSave(kind, list) {
 }
 const _oaTarget = o => oaFindTarget(S.accounts, o);
 const _oaQuoteOf = ticker => oaQuote(S.accounts, S.watchlist, ticker);
-function orderAlertBadgeCount() { return oaBadgeCount(S.accounts, S.watchlist, oaRead()); }
+// Pastille : ordres en cours + alertes déclenchées + DCA ayant une échéance à valider (dcaDueCount : js/features/dca.js)
+function orderAlertBadgeCount() { return oaBadgeCount(S.accounts, S.watchlist, oaRead()) + (typeof dcaDueCount === 'function' ? dcaDueCount() : 0); }
 NAV_BADGES.orders = orderAlertBadgeCount;
 // Accueil « À surveiller » : alertes de cours atteintes, ordres en attente (registre : js/features/home-watch.js)
 HOME_WATCH.orders = () => {
@@ -103,6 +104,14 @@ function _oaAlertCard({ a, q, hit }) {
 }
 // En-tête de section : titre + compteur, bouton d'ajout compact à droite
 const _oaSec = (title, count, attr, label) => `<div class="oa-sec"><div class="oa-h">${title} <span class="oa-count">${count}</span></div><button class="oa-add" ${attr}="1">+ ${label}</button></div>`;
+// Échéances DCA à valider (affichées seulement s'il y en a) : mêmes cartes et même validation que l'écran DCA
+function _oaDcaSection() {
+  if (typeof dcaDueList !== 'function' || !S.dca) return '';
+  const today = _dcaToday(), due = dcaDueList(S.dca.programs, today);
+  if (!due.length) return '';
+  return `<div class="oa-sec"><div class="oa-h">Échéances DCA <span class="oa-count">${due.length}</span></div><button class="oa-add" data-odca="1">Voir les DCA</button></div>
+    <div class="oa-dca">${due.map(x => dcaDueCardHTML(x, today)).join('')}</div>`;
+}
 function renderOrders() {
   const data = oaRead();
   const rows = data.orders.map(o => ({ o, r: _oaTarget(o) })).filter(x => x.r);
@@ -128,11 +137,12 @@ function renderOrders() {
   return `${moduleBarHTML('orders', "Suivi manuel : aucun ordre n'est passé par l'application")}
   <div style="padding:4px 16px 110px">
     ${banner}${legacyCard}
+    ${_oaDcaSection()}
     ${_oaSec('Ordres en cours', rows.length, 'data-onew', 'Ordre')}
     ${orphanNote}${rows.map(({ o, r }) => _oaOrderCard(o, r)).join('') || '<div class="oa-empty">Aucun ordre en cours.</div>'}
     ${_oaSec('Alertes de prix', nHit ? `${alerts.length} · ${plural(nHit, 'déclenchée')}` : alerts.length, 'data-anew', 'Alerte')}
     ${alerts.map(_oaAlertCard).join('') || '<div class="oa-empty">Aucune alerte.</div>'}
-    <div class="oa-note">Ordres limites passés chez ton courtier : « Exécuté ✓ » ajoute le mouvement au compte. Alertes vérifiées à l'ouverture de l'écran et à chaque actualisation des cours (pas quand l'appli est fermée). La pastille additionne les ordres en cours et les alertes déclenchées.</div>
+    <div class="oa-note">Ordres limites passés chez ton courtier : « Exécuté ✓ » ajoute le mouvement au compte. Alertes vérifiées à l'ouverture de l'écran et à chaque actualisation des cours (pas quand l'appli est fermée). La pastille additionne les ordres en cours, les alertes déclenchées et les DCA à valider.</div>
   </div>`;
 }
 
@@ -146,9 +156,11 @@ SCREEN_BIND.orders = function (el) {
   el.querySelector('#js-back')?.addEventListener('click', back);
   el.onclick = e => {
     const on = sel => e.target.closest(sel);
+    if (on('[data-odca]')) return go('dca');
     if (on('[data-onew]')) return openOaOrder();
     if (on('[data-anew]')) return openOaAlert();
     let t;
+    if ((t = on('[data-done]'))) return openDcaDone(t.dataset.done);
     if ((t = on('[data-oexec]'))) return openOaExec(t.dataset.oexec);
     if ((t = on('[data-oedit]'))) return openOaOrder(t.dataset.oedit);
     if ((t = on('[data-ocancel]'))) {
