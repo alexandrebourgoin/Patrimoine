@@ -8,6 +8,8 @@ const toast = vi.fn();
 const { parseCsvText, parseCSV, _csvParseLine, _csvCleanNum, _csvParseDate } = loadClassic('js/services/csv-import.js', {
   globals: {
     S: { accounts: [] }, ISIN_MAP, SECURITIES_DB, toast, esc: s => String(s),
+    // format complet (js/features/csv-full.js) : seul l'aiguillage est testé ici
+    csvfTable: t => String(t).split(/\r?\n/).map(l => l.split(/[;,]/)), csvfIsFormat: h => h.some(x => /^nature$/i.test(String(x).trim())),
     registerModal() {}, recalcHolding() {}, refreshMain() {}, haptic() {},
   },
   exports: ['parseCsvText', 'parseCSV', '_csvParseLine', '_csvCleanNum', '_csvParseDate'],
