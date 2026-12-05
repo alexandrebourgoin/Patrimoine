@@ -4,7 +4,7 @@
 // ═══════════════════════════════════════════════
 // CASHFLOW MODAL
 // ═══════════════════════════════════════════════
-let _cfAccId=null, _cfType='DEP';
+let _cfAccId=null, _cfType='DEP', _cfEditId=null;   // _cfEditId : mouvement en cours de modification (null = nouveau)
 
 // Liste des mouvements déjà saisis, avec suppression — indispensable depuis que les
 // apports/retraits entrent dans le solde du compte (une saisie erronée le fausse).
@@ -14,10 +14,10 @@ function renderCfList(){
   const cfs=[...(acc?.cashflows||[])].sort((a,b)=>b.date.localeCompare(a.date));
   if(!cfs.length){ el.innerHTML=''; return; }
   const accCcy=PU.cfCcy(acc,{});   // devise d'un apport ancien (sans ccy) : celle du compte
-  el.innerHTML=`<div class="t-label" style="margin:14px 0 4px">Mouvements enregistrés</div>`+
+  el.innerHTML=`<div class="t-label" style="margin:14px 0 4px">Mouvements enregistrés <span class="t-sm" style="text-transform:none;letter-spacing:0">· touche une ligne pour la modifier</span></div>`+
     cfs.map(c=>{
       const dep=c.type!=='WIT', lab=_cfLabel(acc,c.type);
-      return `<div class="tx-item" style="padding:10px 0">
+      return `<div class="tx-item tap${c.id===_cfEditId?' cf-editing':''}" data-cfedit="${esc(c.id)}" style="padding:10px 0;cursor:pointer${c.id===_cfEditId?';background:var(--accent-dim);border-radius:10px':''}">
         <div class="tx-dot ${c.type==='INT'?'div':dep?'buy':'sell'}">${c.type==='INT'?'INT':dep?'AP':'RE'}</div>
         <div class="flex1 col gap4" style="min-width:0">
           <div style="font-size:13px;font-weight:700">${lab} · ${fmtDate(c.date)}</div>
@@ -29,8 +29,13 @@ function renderCfList(){
         </div>
       </div>`;
     }).join('');
+  el.querySelectorAll('[data-cfedit]').forEach(r=>r.addEventListener('click',e=>{
+    if(e.target.closest&&e.target.closest('[data-cfdel]')) return;   // la corbeille garde son rôle
+    cfEdit(r.dataset.cfedit);
+  }));
   el.querySelectorAll('[data-cfdel]').forEach(b=>b.addEventListener('click',()=>{
     const acc=S.accounts.find(a=>a.id===_cfAccId); if(!acc) return;
+    if(b.dataset.cfdel===_cfEditId) _cfFormReset(acc);
     acc.cashflows=(acc.cashflows||[]).filter(c=>c.id!==b.dataset.cfdel);
     acc.value=accTotal(acc);
     renderCfList();
@@ -59,26 +64,42 @@ function _cfSyncSavings(acc){
   if(room) cap.textContent=`Plafond ${room.short} ${masked(room.ceiling)} d'apports · déjà versé ${masked(room.used)} · encore ${masked(room.left)}${room.shared?` (plafond commun PEA + PEA-PME ${masked(room.shared)})`:''}. Un retrait ne libère pas de place.`;
   cap.classList.toggle('hidden',!max&&!room);
 }
+// Remplit le formulaire : vide (nouveau mouvement) ou avec le mouvement à modifier
+function _cfFill(acc,c){
+  _cfType=c?c.type:'DEP';
+  document.getElementById('cf-amount').value=c?String(c.amount):'';
+  document.getElementById('cf-note').value=c?(c.note||''):'';
+  document.getElementById('cf-date').value=c?c.date:_dayKey(Date.now());
+  // Chaque apport / retrait a sa devise (par défaut celle du compte) : il alimente la poche de liquidités de cette devise
+  const base=acc?.currency||S.currency, cur=c?PU.cfCcy(acc,c):base;
+  const sel=document.getElementById('cf-ccy');
+  sel.innerHTML=[...new Set([base,cur,...Object.keys(FX_RATES)])].map(x=>`<option value="${x}">${x}</option>`).join('');
+  sel.value=cur;
+  document.querySelectorAll('[data-cftype]').forEach(b=>b.classList.toggle('on',b.dataset.cftype===_cfType));
+  document.getElementById('cf-submit').textContent=c?'Enregistrer la modification':'Enregistrer';
+  const cancel=document.getElementById('cf-edit-cancel'); if(cancel) cancel.classList.toggle('hidden',!c);
+  _cfSyncSavings(acc);
+}
+function _cfFormReset(acc){ _cfEditId=null; _cfFill(acc,null); }
+// Modifier un mouvement déjà saisi : le formulaire se remplit, « Enregistrer la modification » le remplace
+function cfEdit(id){
+  const acc=S.accounts.find(a=>a.id===_cfAccId); if(!acc) return;
+  const c=(acc.cashflows||[]).find(x=>x.id===id); if(!c) return;
+  _cfEditId=id; _cfFill(acc,c); renderCfList();
+  document.getElementById('cf-modal-sheet')?.scrollTo?.({top:0,behavior:'smooth'});
+}
 function openCfModal(accId){
   if(typeof linkedGuard==='function'&&linkedGuard(S.accounts.find(a=>a.id===accId))) return;   // compte lié : lecture seule
-  _cfAccId=accId; _cfType='DEP';
-  document.getElementById('cf-amount').value='';
-  document.getElementById('cf-note').value='';
-  document.getElementById('cf-date').value=_dayKey(Date.now());
-  // Chaque apport / retrait a sa devise (par défaut celle du compte) : il alimente la poche de liquidités de cette devise
+  _cfAccId=accId; _cfEditId=null;
   const acc=S.accounts.find(a=>a.id===accId);
-  const base=acc?.currency||S.currency;
-  const sel=document.getElementById('cf-ccy');
-  sel.innerHTML=[...new Set([base,...Object.keys(FX_RATES)])].map(c=>`<option value="${c}">${c}</option>`).join('');
-  sel.value=base;
-  document.querySelectorAll('[data-cftype]').forEach(b=>b.classList.toggle('on',b.dataset.cftype==='DEP'));
-  _cfSyncSavings(acc);
+  _cfFill(acc,null);
   renderCfList();
   document.getElementById('cf-modal-bg').classList.add('show');
   document.getElementById('cf-modal-sheet').classList.add('show');
   setTimeout(()=>document.getElementById('cf-amount').focus(),330);
 }
 function closeCfModal(){
+  _cfEditId=null;
   document.getElementById('cf-modal-bg').classList.remove('show');
   document.getElementById('cf-modal-sheet').classList.remove('show');
 }
@@ -89,6 +110,7 @@ document.querySelectorAll('[data-cftype]').forEach(b=>b.addEventListener('click'
   b.classList.add('on');
   _cfType=b.dataset.cftype;
 }));
+document.getElementById('cf-edit-cancel')?.addEventListener('click',()=>{ const acc=S.accounts.find(a=>a.id===_cfAccId); _cfFormReset(acc); renderCfList(); });
 // Livret : la place restante sous le plafond dépend de la date choisie
 document.getElementById('cf-date').addEventListener('change',()=>{ const acc=S.accounts.find(a=>a.id===_cfAccId); if(acc) _cfSyncSavings(acc); });
 document.getElementById('cf-submit').addEventListener('click',()=>{
@@ -100,17 +122,23 @@ document.getElementById('cf-submit').addEventListener('click',()=>{
   if(!acc) return;
   if(!acc.cashflows) acc.cashflows=[];
   const ccy=document.getElementById('cf-ccy').value||acc.currency||S.currency;
+  // Modification : les plafonds se vérifient SANS l'ancien montant du mouvement modifié
+  const editing=_cfEditId&&acc.cashflows.some(c=>c.id===_cfEditId)?_cfEditId:null;
+  const chk=editing?{...acc,cashflows:acc.cashflows.filter(c=>c.id!==editing)}:acc;
+  const accs=editing?S.accounts.map(a=>a===acc?chk:a):S.accounts;
   // Livret : un versement ne peut pas dépasser le plafond (les intérêts, eux, peuvent le dépasser)
-  if(_cfType==='DEP'){ const err=savingsDepositError(acc,toRefCcy(amount,ccy),(v,c)=>toRefCcy(v,c),date); if(err){toast(err);return;} }
+  if(_cfType==='DEP'){ const err=savingsDepositError(chk,toRefCcy(amount,ccy),(v,c)=>toRefCcy(v,c),date); if(err){toast(err);return;} }
   // PEA, PEA-PME : le total des apports ne dépasse jamais le plafond, quels que soient les retraits
-  if(_cfType==='DEP'){ const err=envelopeDepositError(acc,toRefCcy(amount,ccy),S.accounts,(v,c)=>toRefCcy(v,c)); if(err){toast(err);return;} }
-  acc.cashflows.push({id:'cf_'+Date.now().toString(36),date,type:_cfType,amount,ccy,note});
+  if(_cfType==='DEP'){ const err=envelopeDepositError(chk,toRefCcy(amount,ccy),accs,(v,c)=>toRefCcy(v,c)); if(err){toast(err);return;} }
+  if(editing) acc.cashflows=acc.cashflows.map(c=>c.id===editing?{...c,date,type:_cfType,amount,ccy,note}:c);
+  else acc.cashflows.push({id:'cf_'+Date.now().toString(36),date,type:_cfType,amount,ccy,note});
   acc.cashflows.sort((a,b)=>a.date.localeCompare(b.date));
   acc.value=accTotal(acc); // le solde intègre désormais les apports/retraits non investis
   closeCfModal();
   renderScreen('account');
   refreshMain(); // persiste le cashflow (saveData) — sans ça l'apport disparaissait au rechargement
-  toast(_cfLabel(acc,_cfType)+(_cfType==='INT'?' enregistrés ✓':' enregistré ✓'));
+  _cfEditId=null;
+  toast(editing?'Mouvement modifié ✓':_cfLabel(acc,_cfType)+(_cfType==='INT'?' enregistrés ✓':' enregistré ✓'));
 });
 
 

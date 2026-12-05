@@ -27,7 +27,7 @@ describe('Apports / retraits : devise par mouvement', () => {
         maskedNative: (v, c) => `${v} ${c}`, toast: m => toasts.push(m), accTotal: () => 42, renderScreen() {}, refreshMain() {}, registerModal() {},
         ...SAV, ...taxEnv, toRefCcy: v => v, masked: v => String(v),
       },
-      exports: ['openCfModal', 'renderCfList'],
+      exports: ['openCfModal', 'renderCfList', 'cfEdit'],
     });
   });
   const submit = ({ amount = '100', ccy, date = '2026-11-01' } = {}) => {
@@ -102,5 +102,37 @@ describe('Apports / retraits : devise par mouvement', () => {
     expect(dom.els['cf-title'].textContent).toBe('Apport / Retrait');
     expect(dom.els['cf-int-btn'].classList.on.has('hidden')).toBe(true);
     expect(dom.els['cf-cap'].classList.on.has('hidden')).toBe(true);
+  });
+  it('modifier un mouvement : le formulaire se remplit, l\'enregistrement le REMPLACE (même identifiant, aucun doublon)', () => {
+    acc.cashflows = [{ id: 'c1', date: '2024-03-04', type: 'DEP', amount: 15000, ccy: 'EUR', note: 'Ouverture' }];
+    api.openCfModal('a1');
+    api.cfEdit('c1');
+    expect(dom.els['cf-amount'].value).toBe('15000');
+    expect(dom.els['cf-date'].value).toBe('2024-03-04');
+    expect(dom.els['cf-note'].value).toBe('Ouverture');
+    expect(dom.els['cf-submit'].textContent).toBe('Enregistrer la modification');
+    dom.els['cf-amount'].value = '14000'; dom.els['cf-date'].value = '2024-03-01';
+    dom.handlers['cf-submit'].click();
+    expect(acc.cashflows).toEqual([{ id: 'c1', date: '2024-03-01', type: 'DEP', amount: 14000, ccy: 'EUR', note: 'Ouverture' }]);
+    expect(toasts.at(-1)).toBe('Mouvement modifié ✓');
+  });
+  it('modifier un retrait en apport (type), devise d\'origine gardée', () => {
+    acc.cashflows = [{ id: 'c2', date: '2025-01-10', type: 'WIT', amount: 300, ccy: 'USD' }];
+    api.openCfModal('a1'); api.cfEdit('c2');
+    expect(dom.els['cf-ccy'].value).toBe('USD');
+    dom.btns[0].click();   // Apport
+    dom.handlers['cf-submit'].click();
+    expect(acc.cashflows[0]).toMatchObject({ id: 'c2', type: 'DEP', amount: 300, ccy: 'USD' });
+  });
+  it('« Annuler la modification » et la réouverture repartent sur un nouveau mouvement', () => {
+    acc.cashflows = [{ id: 'c1', date: '2024-03-04', type: 'DEP', amount: 15000, ccy: 'EUR' }];
+    api.openCfModal('a1'); api.cfEdit('c1');
+    dom.handlers['cf-edit-cancel'].click();
+    expect(dom.els['cf-amount'].value).toBe('');
+    expect(dom.els['cf-submit'].textContent).toBe('Enregistrer');
+    api.cfEdit('c1'); api.openCfModal('a1');
+    dom.els['cf-amount'].value = '50'; dom.els['cf-date'].value = '2026-11-01';
+    dom.handlers['cf-submit'].click();
+    expect(acc.cashflows).toHaveLength(2);
   });
 });
