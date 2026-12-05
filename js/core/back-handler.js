@@ -43,7 +43,7 @@
     }
 
     // Close any open modal first (regardless of stack depth) — registre : js/core/modals.js
-    if (anyModalOpen()) { closeAllModals(); return; }
+    if (anyModalOpen()) { if (typeof dirtyGuard === 'function' && dirtyGuard(closeAllModals)) return; closeAllModals(); return; }   // saisie en cours : confirmation (js/core/dirty-guard.js)
 
     if (S.stack.length > 1) {
       back();
@@ -74,6 +74,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (typeof typePickerOpen === 'function' && typePickerOpen()) { closeTypePicker(); return; }
     if (anyModalOpen()) {
+      if (typeof dirtyGuard === 'function' && dirtyGuard(closeAllModals)) return;   // saisie en cours : confirmation
       closeAllModals();
     } else if (S.stack.length > 1) {
       back();
