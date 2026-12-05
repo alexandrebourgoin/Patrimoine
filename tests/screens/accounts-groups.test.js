@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { loadClassic } from '../helpers/load-classic.js';
+
+// Comptes regroupés : Bourse & crypto, Épargne, Liquidités (js/screens/accounts.js)
+const S = { accGroupsClosed: [] };
+
+describe('groupes de comptes', () => {
+  const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPE_GROUPS', 'accTypeTone'] });
+  const G = loadClassic('js/screens/accounts.js', { globals: { S, SCREEN_BIND: {}, accShare: a => (a.share || 100) / 100, ...rules }, exports: ['accGroup', 'accGroups', 'accGroupList'] });
+  it('les 3 catégories du choix du type à la création, dans le même ordre et avec leur couleur', () => {
+    expect(G.accGroupList().map(x => x.label)).toEqual(rules.ACCOUNT_TYPE_GROUPS.map(x => x.label));
+    expect(G.accGroupList()[0].color).toBe('var(--tp-bourse)');
+  });
+  it('chaque type de la liste est dans sa catégorie ; un type hors liste est rangé d\'après son nom', () => {
+    rules.ACCOUNT_TYPE_GROUPS.forEach(gr => gr.types.forEach(type => expect(G.accGroup({ type })).toBe(gr.tone)));
+    expect(G.accGroup({ type: 'Compte à terme' })).toBe('livret');
+    expect(G.accGroup({ type: 'Contrat retraite' })).toBe('retraite');
+    expect(G.accGroup({ type: 'SCPI' })).toBe('bourse');
+    expect(G.accGroup({ type: '' })).toBe('bourse');
+  });
+  it('groupes non vides, dans l\'ordre, ordre des comptes conservé ; total = ma part hors observateurs', () => {
+    const accs = [
+      { id: 'cc', type: 'Compte courant', value: 100 },
+      { id: 'pea', type: "Plan d'Épargne en Actions (PEA)", value: 1000 },
+      { id: 'cto', type: 'Compte-Titres Ordinaire', value: 400, share: 50 },
+      { id: 'obs', type: 'Compte-Titres Ordinaire', value: 9999, observer: true },
+      { id: '3a', type: 'Pilier 3a', value: 300 },
+    ];
+    const out = G.accGroups(accs, 1600);
+    expect(out.map(x => x.k)).toEqual(['bourse', 'retraite', 'livret']);
+    expect(out[0].accs.map(a => a.id)).toEqual(['pea', 'cto', 'obs']);
+    expect(out[0].value).toBe(1200);
+    expect(out[0].pct).toBeCloseTo(75);
+    expect(out[1].accs.map(a => a.id)).toEqual(['3a']);
+  });
+});
