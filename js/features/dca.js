@@ -135,6 +135,27 @@ const _dcaBanner = () => _dcaLoadError
 const _dcaSec = (t, extra = '') => `<div class="t-section px" style="padding:20px 20px 8px;display:flex;align-items:center;justify-content:space-between">${t}${extra}</div>`;
 const _dcaPct = n => (Math.round(n * 10) / 10).toString().replace('.', ',');
 
+// Échéances à valider, la plus ancienne d'abord → [{ p, d }] (d : dates en attente). Aussi affichées dans Ordres (js/screens/orders.js).
+function dcaDueList(progs, today) {
+  return (progs || []).filter(x => dcaStatus(x, today) !== 'ended').map(x => ({ p: x, d: dcaPending(x, today) })).filter(x => x.d.length)
+    .sort((a, b) => a.d[0] < b.d[0] ? -1 : 1);
+}
+// Nombre de DCA ayant au moins une échéance à valider (pastille d'Ordres)
+function dcaDueCount() { return S.dca ? dcaDueList(S.dca.programs, _dcaToday()).length : 0; }
+// Carte d'une échéance à valider ; « C'est fait » (data-done) ouvre la validation (openDcaDone)
+function dcaDueCardHTML({ p: x, d }, today) {
+  return `<div class="dca-due">
+    <div class="flex1"><div class="dca-due-t">${d[0] === today ? 'Échéance du jour' : 'Échéance du ' + _fmtDay(d[0])} : ${esc(x.name)}</div>
+      <div class="t-sm">${masked(dcaProgramAmount(x))} · ${x.lines.length} titre${x.lines.length > 1 ? 's' : ''}${d.length > 1 ? ` · ${d.length - 1} autre${d.length > 2 ? 's' : ''} ensuite` : ''}</div></div>
+    <button class="dca-done-btn" data-done="${esc(x.id)}">C'est fait</button></div>`;
+}
+// Après une validation : réaffiche l'écran d'où elle a été lancée (DCA ou Ordres) et la pastille
+function _dcaRerender() {
+  renderScreen('dca');
+  if (S.screen === 'orders') renderScreen('orders');
+  if (typeof renderNav === 'function') renderNav();
+}
+
 function renderDca() {
   const p = _dcaView && _dcaProg(_dcaView);
   if (p) return renderDcaDetail(p);
@@ -143,8 +164,7 @@ function renderDca() {
   const header = `${moduleBarHTML('dca', "Investissements programmés et objectifs")}${_dcaBanner()}`;
   const monthly = dcaMonthlyTotal(progs, today);
   const invested = progs.reduce((s, x) => s + dcaTotals(x).invested, 0);
-  const pending = progs.filter(x => dcaStatus(x, today) !== 'ended').map(x => ({ p: x, d: dcaPending(x, today) })).filter(x => x.d.length)
-    .sort((a, b) => a.d[0] < b.d[0] ? -1 : 1);
+  const pending = dcaDueList(progs, today);
   const card = x => {
     const st = dcaStatus(x, today), pend = dcaPending(x, today), next = st === 'active' ? dcaNext(x, today) : null;
     const accs = [...new Set(x.lines.map(l => l.accId))].map(_dcaAccName);
@@ -167,10 +187,7 @@ function renderDca() {
   ${progs.length ? `<div class="dca-sum">
     <div><div class="dca-sum-k">Par mois (équivalent)</div><div class="dca-sum-v">${masked(monthly)}</div></div>
     <div><div class="dca-sum-k">Investi via DCA</div><div class="dca-sum-v">${masked(invested)}</div></div></div>` : ''}
-  ${pending.map(({ p: x, d }) => `<div class="dca-due">
-    <div class="flex1"><div class="dca-due-t">${d[0] === today ? 'Échéance du jour' : 'Échéance du ' + _fmtDay(d[0])} : ${esc(x.name)}</div>
-      <div class="t-sm">${masked(dcaProgramAmount(x))} · ${x.lines.length} titre${x.lines.length > 1 ? 's' : ''}${d.length > 1 ? ` · ${d.length - 1} autre${d.length > 2 ? 's' : ''} ensuite` : ''}</div></div>
-    <button class="dca-done-btn" data-done="${esc(x.id)}">C'est fait</button></div>`).join('')}
+  ${pending.map(x => dcaDueCardHTML(x, today)).join('')}
   ${empty}
   ${group('En cours', active)}${group('En pause', paused)}${group('Terminés', ended)}
   ${renderDcaGoals(monthly, today)}
@@ -467,7 +484,7 @@ function openDcaDone(id) {
   if (!p) return;
   const pend = dcaPending(p, today);
   if (!pend.length) return toast('Aucune échéance à valider');
-  if (p.lines.some(l => !S.accounts.some(a => a.id === l.accId))) { _dcaView = p.id; renderScreen('dca'); return toast('Choisis d\'abord le compte de chaque titre (Modifier)'); }
+  if (p.lines.some(l => !S.accounts.some(a => a.id === l.accId))) { _dcaView = p.id; if (S.screen === 'dca') renderScreen('dca'); else go('dca'); return toast('Choisis d\'abord le compte de chaque titre (Modifier)'); }
   _dcaDoneDraft = { id, date: pend[0], left: pend.length - 1, openedAt: Date.now(), rows: p.lines.map(l => {
     const q = _dcaLineQuote(l), crypto = l.type === 'Crypto';
     const budget = q.price ? l.amount / toRefCcy(1, q.currency) : 0;   // montant prévu dans la devise de cotation
@@ -593,7 +610,7 @@ function skipDcaDone() {
 // Échéance suivante encore à valider : la fenêtre enchaîne ; sinon retour à l'écran
 function _dcaAfterDone(p) {
   closeDcaModal();
-  renderScreen('dca');
+  _dcaRerender();
   if (dcaPending(p, _dcaToday()).length) openDcaDone(p.id);
 }
 

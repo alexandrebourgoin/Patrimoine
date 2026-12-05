@@ -683,3 +683,6 @@ html.bgshield #bg-shield{opacity:1;pointer-events:auto}
 .tp-row.off{opacity:.5;cursor:default}
 .tp-row.off .tp-badge{filter:grayscale(1)}
 .tp-why{color:var(--loss)}
+
+/* Ordres : échéances DCA à valider (cartes de l'écran DCA, sans marge latérale) */
+.oa-dca .dca-due{margin:0 0 10px}
