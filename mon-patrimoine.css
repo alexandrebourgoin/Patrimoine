@@ -683,3 +683,9 @@ html.bgshield #bg-shield{opacity:1;pointer-events:auto}
 .tp-row.off{opacity:.5;cursor:default}
 .tp-row.off .tp-badge{filter:grayscale(1)}
 .tp-why{color:var(--loss)}
+
+/* Module « Immo & crédits » : chiffres clés, crédits sous chaque bien (js/screens/immo.js) */
+.im-figs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.im-fig{font-size:14px;font-weight:800;margin-top:2px}
+.im-mini{margin-top:10px;background:var(--card2);border-radius:12px;padding:10px 12px;text-align:left}
+.im-mini-top{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600}

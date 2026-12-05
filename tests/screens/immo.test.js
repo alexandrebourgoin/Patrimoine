@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 import { LOAN } from '../helpers/loan.js';
 
-const CALC = ['IMMO_KINDS', 'immoValid', 'immoFormError', 'immoLoan', 'immoLoans', 'immoLoanSchedules', 'immoCalc', 'immoTotals', 'immoAge', 'immoNotaryEstimate'];
+const CALC = ['immoDebtShare', 'IMMO_KINDS', 'immoValid', 'immoFormError', 'immoLoan', 'immoLoans', 'immoLoanSchedules', 'immoCalc', 'immoTotals', 'immoAge', 'immoNotaryEstimate'];
 const calc = loadClassic('js/features/realestate-calc.js', { globals: LOAN, exports: CALC });
 const { createImmoStore } = loadClassic('js/features/realestate-storage.js', { globals: { immoValid: calc.immoValid }, exports: ['createImmoStore'] });
 
@@ -42,6 +42,9 @@ describe('Écrans Immobilier', () => {
         toast: m => toasts.push(m), esc: s => String(s), masked: v => v.toFixed(2), fmtDate: d => d, _dayKey: () => '2026-11-22',
         renderScreen: id => calls.render.push(id), go: id => calls.go.push(id), back() { calls.back++; },
         openConfirm: (m, cb) => { calls.confirm = { m, cb }; },
+        // Autres crédits (js/screens/credits.js, js/features/credits.js)
+        crRead: () => [], creditTotals: () => ({ myRemaining: 0, myMonthly: 0, remaining: 0 }), crSectionHTML: () => '<AUTRES-CREDITS/>',
+        openCreditForm: () => { calls.crnew = true; },
       },
       exports: ['renderImmo', 'renderImmoDetail', 'openImmoForm', 'openImmoAmort', 'SCREEN_BIND'],
     });
@@ -60,18 +63,30 @@ describe('Écrans Immobilier', () => {
   const save = () => dom.handlers['im-save'].click();
 
   describe('liste', () => {
-    it('affiche le patrimoine net, la valeur brute, le crédit restant et une tuile par bien', () => {
+    it('module « Immo & crédits » : immobilier net, valeur, crédits, mensualités ; chaque bien avec ses crédits ; puis les autres crédits', () => {
       store().save([prop({ growth: 0, loan: { amount: 50000, rate: 0, years: 10, payment: 0, first: '' } })]);
       const html = api.renderImmo();
-      expect(html).toContain('Patrimoine immobilier net');
-      expect(html).toContain('Valeur brute 100000.00 · Crédit restant');
+      expect(html).toContain('Immobilier net');
+      expect(html).toContain('Valeur des biens</div><div class="t-num im-fig">100000.00');
+      expect(html).toContain('Crédits restant dus');
+      expect(html).toContain('Mensualités');
       expect(html).toContain('data-imopen="im1"');
-      expect(html).toContain('Crédit remboursé :');
+      expect(html).toMatch(/data-imopen="im1"[\s\S]*class="im-mini"/);   // le crédit est dans la tuile du bien
+      expect(html.indexOf('data-imopen="im1"')).toBeLessThan(html.indexOf('<AUTRES-CREDITS/>'));
     });
-    it('liste vide : message d\'invitation, sans bloc de totaux à 0,00 €', () => {
+    it('liste vide : message d\'invitation, sans bloc de totaux à 0,00 €, section autres crédits présente', () => {
       const html = api.renderImmo();
       expect(html).toContain('Aucun bien');
-      expect(html).not.toContain('Patrimoine immobilier net');
+      expect(html).not.toContain('Immobilier net');
+      expect(html).toContain('<AUTRES-CREDITS/>');
+    });
+    it('« + Crédit » ouvre le formulaire de crédit ; toucher un crédit ouvre sa fiche', () => {
+      const el = bind('immo');
+      el.onclick(clickOn('data-crnew'));
+      expect(calls.crnew).toBe(true);
+      el.onclick(clickOn('data-cropen', 'c1'));
+      expect(S.creditId).toBe('c1');
+      expect(calls.go).toEqual(['creditdetail']);
     });
     it('mode courant uniquement', () => {
       store('demo').save([prop({ id: 'imD', name: 'Bien démo' })]);
