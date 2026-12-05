@@ -93,4 +93,36 @@ describe('Feuille « Régulariser les liquidités »', () => {
     expect(dom.els['ca-body'].innerHTML).toContain('Régularisations enregistrées');
     expect(dom.els['ca-body'].innerHTML).toContain('5 EUR · 7 USD');
   });
+  it('modifier une régularisation : date et soldes repris, enregistrement = remplacement (même identifiant)', () => {
+    acc.cashAdjust = [{ id: 'r1', date: '2026-11-23', balances: { EUR: 72, USD: 3519 } }];
+    api.openCashAdjust('a1');
+    fire('ca-body', 'click', hit({ '[data-caedit]': { dataset: { caedit: 'r1' } } }));
+    const html = dom.els['ca-body'].innerHTML;
+    expect(html).toContain('Modifier la régularisation');
+    expect(html).toContain('value="2026-11-23"');
+    expect(html).toContain('value="3519"');
+    expect(html).toContain('Enregistrer la modification');
+    setRow('USD', '3600');
+    save();
+    expect(acc.cashAdjust).toEqual([{ id: 'r1', date: '2026-11-23', balances: { EUR: 72, USD: 3600 } }]);
+    expect(toasts.at(-1)).toBe('Régularisation modifiée ✓');
+  });
+  it('modifier la DATE d\'une régularisation : déplacée (pas de doublon), soldes saisis gardés', () => {
+    acc.cashAdjust = [{ id: 'r1', date: '2026-11-23', balances: { EUR: 72 } }];
+    api.openCashAdjust('a1');
+    fire('ca-body', 'click', hit({ '[data-caedit]': { dataset: { caedit: 'r1' } } }));
+    fire('ca-body', 'change', { target: { id: 'ca-date', value: '2026-11-20' } });
+    expect(dom.els['ca-body'].innerHTML).toContain('value="72"');
+    save();
+    expect(acc.cashAdjust).toEqual([{ id: 'r1', date: '2026-11-20', balances: { EUR: 72 } }]);
+  });
+  it('« Annuler la modification » : retour à une nouvelle régularisation du jour', () => {
+    acc.cashAdjust = [{ id: 'r1', date: '2026-11-23', balances: { EUR: 72 } }];
+    api.openCashAdjust('a1');
+    fire('ca-body', 'click', hit({ '[data-caedit]': { dataset: { caedit: 'r1' } } }));
+    fire('ca-body', 'click', hit({ '#ca-edit-cancel': {} }));
+    const html = dom.els['ca-body'].innerHTML;
+    expect(html).toContain('Régulariser les liquidités');
+    expect(html).toContain('value="2026-11-24"');
+  });
 });
