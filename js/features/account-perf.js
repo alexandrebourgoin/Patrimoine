@@ -1,11 +1,10 @@
 // Performance d'un compte : fonctions PURES (aucun accès à S, au DOM, au stockage ni à l'horloge).
 // UNE seule méthode, utilisée par l'écran du compte ET la liste des comptes : performance pondérée des flux (Dietz modifié).
 //
-// Flux EXTERNES = les apports et retraits saisis (acc.cashflows, type DEP / WIT), chacun dans sa devise, convertis en devise appli,
-// PLUS l'écart de chaque régularisation de liquidités (acc.cashAdjust : solde réel saisi − solde calculé à cette date).
+// Flux EXTERNES = UNIQUEMENT les apports et retraits saisis (acc.cashflows, type DEP / WIT), chacun dans sa devise, convertis en devise appli.
 // Les achats, ventes et dividendes ne sont jamais des flux (de l'argent qui change de forme, pas de l'argent qui entre ou sort).
-// Une régularisation est traitée comme un apport ou un retrait : elle corrige le niveau de liquidités sans jamais compter comme un gain.
-// Elle n'entre PAS dans les « apports / retraits cumulés » affichés (ce ne sont pas des versements de l'utilisateur).
+// Une régularisation de liquidités (acc.cashAdjust) n'est PAS un flux (décision de Julien, 05/12/2026) : elle remet le solde au niveau
+// réel (dividendes reçus, frais payés, ventes non saisies…) ; son écart fait donc partie du gain ou de la perte, comme la valeur des titres.
 //
 //   gain = V1 − V0 − Σ flux          pourcentage = gain / (V0 + Σ flux × part de la période restant à courir)
 //
@@ -22,17 +21,9 @@ function accFlows(acc, conv) {
     .map(c => ({ date: c.date, amt: (c.type === 'WIT' ? -1 : 1) * conv(+c.amount || 0, PU.cfCcy(acc, c)) }));
 }
 
-// Flux de la performance : apports / retraits + écarts de régularisation. Chaque écart se mesure juste avant la régularisation
-// (mouvements du jour compris, régularisations antérieures prises en compte) : écart = Σ soldes saisis − Σ poches calculées, converti en devise appli.
+// Flux de la performance : les apports et retraits saisis, rien d'autre (les régularisations de liquidités n'en sont pas, voir en tête).
 function accPerfFlows(acc, conv) {
-  const flows = accFlows(acc, conv);
-  const sum = pk => Object.entries(pk).reduce((s, [c, v]) => s + conv(v, c), 0);
-  [...(acc.cashAdjust || [])].filter(a => a && a.date).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).forEach(a => {
-    const prior = { ...acc, cashAdjust: (acc.cashAdjust || []).filter(x => x && x.date && x.date < a.date) };
-    const jump = sum(a.balances || {}) - sum(PU.accCashByCcy(prior, a.date));
-    if (Math.abs(jump) > 0.005) flows.push({ date: a.date, amt: jump });
-  });
-  return flows;
+  return accFlows(acc, conv);
 }
 
 // Premier jour connu du compte : le plus ancien apport, retrait ou mouvement

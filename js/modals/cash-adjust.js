@@ -1,5 +1,5 @@
 // Feuille « Régulariser les liquidités » : plusieurs poches (devises) fixées à une même date. Corrige le niveau de liquidités,
-// sans effet sur la performance (ce n'est ni un apport ni un retrait). Règles : js/features/cash-pockets.js (pures).
+// ni apport ni retrait : son écart (dividendes, frais…) compte dans la performance comme un gain ou une perte. Règles : js/features/cash-pockets.js (pures).
 // Feuille déclarée dans mon-patrimoine.html (#ca-*). Dépend, À L APPEL seulement, de S et des helpers de mon-patrimoine.js.
 
 let _ca = null;   // { accId, date, rows:[{ccy, val}] }
