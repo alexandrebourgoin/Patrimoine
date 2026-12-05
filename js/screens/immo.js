@@ -43,13 +43,13 @@ const _imBanner = () => _imError
   : '';
 
 // Module « Immo & crédits » : en haut les biens, chacun avec ses crédits ; en bas les autres crédits (crSectionHTML, js/screens/credits.js)
-function _imMiniLoan(p, L, s, idx, many) {
-  const k = immoDebtShare(p, L), meta = [`${String(L.rate || 0).replace('.', ',')} %`, s.next ? `${masked((s.pmt + s.ins) * k)}/mois` : 'remboursé', `fin ${fmtDate(s.end)}`];
-  return `<div class="im-mini">
-    <div class="im-mini-top"><span>${esc(L.label || (many ? 'Crédit ' + (idx + 1) : 'Crédit'))}</span><b class="t-num t-loss">−${masked(s.remaining * k)}</b></div>
-    <div class="t-sm">${meta.join(' · ')}${k < 1 ? ` · ma part ${Math.round(k * 100)} %` : ''}</div>
-    <div class="acc-bar" style="margin-top:8px"><div class="acc-bar-fill" style="width:${Math.max(0, Math.min(100, s.pct)).toFixed(1)}%"></div></div>
-  </div>`;
+// Crédits d'un bien, en une ligne : % du capital remboursé (tous ses crédits cumulés) et capital restant dû (ma part).
+// Le détail de chaque crédit (taux, mensualité, fin) est dans la fiche du bien.
+function _imLoanSummary(c) {
+  const L = c.loan; if (!L) return '';
+  const n = L.parts.length, pct = Math.max(0, Math.min(100, L.pct));
+  return `<div class="acc-bar" style="margin-top:12px"><div class="acc-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+      <div class="im-loan-sum t-sm"><span>${n > 1 ? `${n} crédits · ` : ''}${pct.toFixed(1).replace('.', ',')} % remboursé</span><span class="t-num">reste ${masked(c.myDebt)}</span></div>`;
 }
 // Mensualités en cours (ma part, assurance comprise) des crédits d'un bien
 function _imMonthly(p, today) {
@@ -65,14 +65,14 @@ function renderImmo() {
       <button class="form-submit" data-imlegacy="1" style="margin:10px 0 0;height:40px">Copier dans le mode ${S.isDemo ? 'démo' : 'réel'}</button></div>`
     : '';
   const tiles = list.map(p => {
-    const c = immoCalc(p, today), parts = c.loan ? c.loan.parts : [];
+    const c = immoCalc(p, today);
     return `<button type="button" class="acc-card tap im-tile" data-imopen="${esc(p.id)}">
       <div class="row gap12">
         <div class="acc-icon" style="background:var(--card2)">⌂</div>
         <div class="flex1" style="min-width:0"><div class="im-name">${esc(p.name)}</div><div class="t-sm">${esc(IMMO_KINDS[p.kind])}${c.share < 1 ? ` · ma part ${p.share} %` : ''}</div></div>
         <div class="col right gap4"><span class="t-num" style="font-weight:800">${masked(c.myEquity)}</span><span class="t-sm">net · valeur ${masked(c.myValue)}</span></div>
       </div>
-      ${parts.map(({ L, s }, i) => _imMiniLoan(p, L, s, i, parts.length > 1)).join('')}
+      ${_imLoanSummary(c)}
     </button>`;
   }).join('');
   const monthly = list.reduce((t, p) => t + _imMonthly(p, today), 0) + T.myMonthly;

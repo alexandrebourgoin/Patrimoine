@@ -71,8 +71,15 @@ describe('Écrans Immobilier', () => {
       expect(html).toContain('Crédits restant dus');
       expect(html).toContain('Mensualités');
       expect(html).toContain('data-imopen="im1"');
-      expect(html).toMatch(/data-imopen="im1"[\s\S]*class="im-mini"/);   // le crédit est dans la tuile du bien
+      expect(html).toMatch(/data-imopen="im1"[\s\S]*[\d,]+ % remboursé<\/span><span class="t-num">reste /);   // synthèse du crédit dans la tuile du bien
+      expect(html.includes('crédits · ')).toBe(false);
       expect(html.indexOf('data-imopen="im1"')).toBeLessThan(html.indexOf('<AUTRES-CREDITS/>'));
+    });
+    it('plusieurs crédits sur un bien : une seule ligne, % remboursé cumulé et reste dû total (ma part)', () => {
+      store().save([prop({ growth: 0, loans: [{ id: 'l1', amount: 60000, rate: 0, years: 10 }, { id: 'l2', amount: 40000, rate: 0, years: 20 }] })]);
+      const html = api.renderImmo();
+      expect(html.match(/im-loan-sum/g)).toHaveLength(1);
+      expect(html).toMatch(/2 crédits · [\d,]+ % remboursé/);
     });
     it('liste vide : message d\'invitation, sans bloc de totaux à 0,00 €, section autres crédits présente', () => {
       const html = api.renderImmo();
