@@ -11,23 +11,25 @@ function accListSub(a) {
   return [known ? '' : (a.type || ''), what, a.bank || ''].filter(Boolean).join(' · ');
 }
 
-// ── GROUPES ── Bourse & crypto (titres, PEA, assurance-vie, crypto, SCPI…), Épargne (livrets, PEL, CEL, comptes à terme, PER, épargne salariale, Pilier 3a), Liquidités (comptes courants).
-// Le groupe vient du type du compte. L'ordre des comptes (S.accounts, glisser-déposer) est conservé dans chaque groupe.
-const ACC_GROUPS = [
-  { k: 'inv', label: 'Bourse & crypto', color: '#4F8EF7' },
-  { k: 'epa', label: 'Épargne', color: '#2DD4BF' },
-  { k: 'liq', label: 'Liquidités', color: '#F59E0B' },
-];
+// ── GROUPES ── les 3 catégories du choix du type à la création (ACCOUNT_TYPE_GROUPS, js/features/account-rules.js) :
+// Bourse et crypto, Assurance-vie et retraite, Livrets et comptes courants. Couleur = celle de la catégorie (--tp-<tone>).
+// Un type hors liste (données anciennes : SCPI, saisie libre…) est rangé d'après son nom. L'ordre des comptes est conservé dans chaque groupe.
+const _ACC_GROUPS_FALLBACK = [{ label: 'Bourse et crypto', tone: 'bourse' }, { label: 'Assurance-vie et retraite', tone: 'retraite' }, { label: 'Livrets et comptes courants', tone: 'livret' }];
+function accGroupList() {
+  const src = typeof ACCOUNT_TYPE_GROUPS !== 'undefined' ? ACCOUNT_TYPE_GROUPS : _ACC_GROUPS_FALLBACK;
+  return src.map(g => ({ k: g.tone, label: g.label, color: `var(--tp-${g.tone})` }));
+}
 function accGroup(a) {
+  const tone = typeof accTypeTone === 'function' ? accTypeTone(a.type) : '';
+  if (tone) return tone;
   const t = (a.type || '').toLowerCase();
-  if (/courant/.test(t)) return 'liq';
-  if (/\b(livret|ldds|lep|pel|cel)\b|à terme|épargne suisse/.test(t)) return 'epa';
-  if (/pilier|retraite|\bper\b|épargne salariale/.test(t)) return 'epa';   // prévoyance et retraite : épargne (l'assurance-vie reste en Bourse)
-  return 'inv';
+  if (/courant|\b(livret|ldds|lep|pel|cel)\b|à terme|épargne suisse/.test(t)) return 'livret';
+  if (/assurance|pilier|retraite|\bper\b|épargne salariale/.test(t)) return 'retraite';
+  return 'bourse';
 }
 // Groupes non vides, dans l'ordre : comptes, total (ma part, hors observateurs) et part du financier
 function accGroups(accounts, total) {
-  return ACC_GROUPS.map(g => {
+  return accGroupList().map(g => {
     const accs = accounts.filter(a => accGroup(a) === g.k);
     const value = accs.filter(a => !a.observer).reduce((s, a) => s + (+a.value || 0) * accShare(a), 0);
     return { ...g, accs, value, pct: total > 0 ? value / total * 100 : 0 };
