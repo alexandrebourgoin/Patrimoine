@@ -42,8 +42,22 @@ const _imBanner = () => _imError
   ? `<div class="oa-banner err">Données illisibles : ${esc(_imError)}. Rien n'est modifié ni supprimé ; l'enregistrement est bloqué tant que ces données ne sont pas corrigées.</div>`
   : '';
 
+// Module « Immo & crédits » : en haut les biens, chacun avec ses crédits ; en bas les autres crédits (crSectionHTML, js/screens/credits.js)
+// Crédits d'un bien, en une ligne : % du capital remboursé (tous ses crédits cumulés) et capital restant dû (ma part).
+// Le détail de chaque crédit (taux, mensualité, fin) est dans la fiche du bien.
+function _imLoanSummary(c) {
+  const L = c.loan; if (!L) return '';
+  const n = L.parts.length, pct = Math.max(0, Math.min(100, L.pct));
+  return `<div class="acc-bar" style="margin-top:12px"><div class="acc-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+      <div class="im-loan-sum t-sm"><span>${n > 1 ? `${n} crédits · ` : ''}${pct.toFixed(1).replace('.', ',')} % remboursé</span><span class="t-num">reste ${masked(c.myDebt)}</span></div>`;
+}
+// Mensualités en cours (ma part, assurance comprise) des crédits d'un bien
+function _imMonthly(p, today) {
+  return immoLoanSchedules(p, today).reduce((t, { L, s }) => t + (s.next ? (s.pmt + s.ins) * immoDebtShare(p, L) : 0), 0);
+}
 function renderImmo() {
   const list = imRead(), today = _imToday(), tot = immoTotals(list, today);
+  const cr = crRead(), T = creditTotals(cr, today);
   const legacy = _imLegacy(list);
   const legacyCard = legacy
     ? `<div class="oa-banner"><div style="font-size:13px;font-weight:700">Anciens biens détectés</div>
@@ -56,21 +70,26 @@ function renderImmo() {
       <div class="row gap12">
         <div class="acc-icon" style="background:var(--card2)">⌂</div>
         <div class="flex1" style="min-width:0"><div class="im-name">${esc(p.name)}</div><div class="t-sm">${esc(IMMO_KINDS[p.kind])}${c.share < 1 ? ` · ma part ${p.share} %` : ''}</div></div>
-        <div class="col right gap4"><span class="t-num" style="font-weight:800">${masked(c.myEquity)}</span><span class="t-sm">Valeur nette${c.share < 1 || c.myDebt !== c.debt ? ' (ma part)' : ''}</span></div>
+        <div class="col right gap4"><span class="t-num" style="font-weight:800">${masked(c.myEquity)}</span><span class="t-sm">net · valeur ${masked(c.myValue)}</span></div>
       </div>
-      ${c.loan ? `<div class="acc-bar" style="margin-top:12px"><div class="acc-bar-fill" style="width:${Math.max(0, Math.min(100, c.loan.pct))}%"></div></div>
-      <div class="t-sm" style="margin-top:4px">Crédit remboursé : ${c.loan.pct.toFixed(1)} %</div>` : ''}
+      ${_imLoanSummary(c)}
     </button>`;
   }).join('');
-  return `${moduleBarHTML('immo', "Sélectionne un bien pour consulter sa fiche. Ni loyers, ni fiscalité.")}
-  <div style="padding:12px 20px">
+  const monthly = list.reduce((t, p) => t + _imMonthly(p, today), 0) + T.myMonthly;
+  const debts = tot.debt + T.myRemaining;
+  const fig = (k, v, cls = '') => `<div><div class="t-sm">${k}</div><div class="t-num im-fig${cls}">${v}</div></div>`;
+  return `${moduleBarHTML('immo', 'Biens immobiliers avec leurs crédits, et autres crédits (consommation, auto, travaux). Ni loyers, ni fiscalité.')}
+  <div style="padding:12px 20px 4px">
     ${_imBanner()}${legacyCard}
-    ${list.length ? `<div class="t-label">Patrimoine immobilier net</div>
+    ${list.length || cr.length ? `<div class="t-label">Immobilier net</div>
     <div class="t-num" style="font-size:28px;font-weight:800">${masked(tot.equity)}</div>
-    <div class="t-sm">Valeur brute ${masked(tot.value)} · Crédit restant ${masked(tot.debt)}</div>` : ''}
-    <button class="form-submit" data-imnew="1">+ Ajouter un bien</button>
+    <div class="im-figs">${fig('Valeur des biens', masked(tot.value))}${fig('Crédits restant dus', debts > 0.005 ? '−' + masked(debts) : masked(0), debts > 0.005 ? ' t-loss' : '')}${fig('Mensualités', masked(monthly) + '<span class="t-sm">/mois</span>')}</div>` : ''}
   </div>
-  <div class="col gap12 px" style="padding-bottom:100px">${tiles || '<div class="t-sm" style="text-align:center;padding:20px">Aucun bien. Ajoute ta résidence principale ou un bien locatif.</div>'}</div>`;
+  <div class="px" style="padding-bottom:110px">
+    <div class="oa-sec"><div class="oa-h">Biens <span class="oa-count">${list.length}</span></div><button class="oa-add" data-imnew="1">+ Bien</button></div>
+    <div class="col gap12">${tiles || '<div class="oa-empty">Aucun bien. Ajoute ta résidence principale ou un bien locatif, avec son crédit.</div>'}</div>
+    ${crSectionHTML(today)}
+  </div>`;
 }
 
 // Bien détenu en partie, ou crédit supporté en partie : on affiche aussi « ma part »
@@ -143,6 +162,9 @@ SCREEN_BIND.immo = function (el) {
   el.querySelector('#js-back')?.addEventListener('click', back);
   el.onclick = e => {
     if (e.target.closest('[data-imnew]')) return openImmoForm();
+    if (e.target.closest('[data-crnew]')) return openCreditForm();
+    const cr = e.target.closest('[data-cropen]');
+    if (cr) { S.creditId = cr.dataset.cropen; go('creditdetail'); return; }
     const tile = e.target.closest('[data-imopen]');
     if (tile) { S.immoId = tile.dataset.imopen; go('immodetail'); return; }
     if (e.target.closest('[data-imlegacy]')) {

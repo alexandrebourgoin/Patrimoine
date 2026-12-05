@@ -66,15 +66,16 @@ const NAV_CATALOG = {
   analysis:  { label:'Analyse',    kind:'screen' },
   dca:       { label:'DCA',        kind:'screen' },
   orders:    { label:'Ordres',     kind:'screen' },
-  immo:      { label:'Immobilier', kind:'screen' },
+  immo:      { label:'Immo & crédits', kind:'screen' },   // biens, leurs crédits et les autres crédits (un seul module)
   stale:     { label:'Non synchro', kind:'screen' },
   assistant: { label:'Assistant',  kind:'screen' },
-  credits:   { label:'Crédits',    kind:'screen' },
   settings:  { label:'Réglages',   kind:'screen' },
   refresh:   { label:'Actualiser', kind:'action' },
   privacy:   { label:'Masquer',    kind:'action' },
 };
 const NAV_DEFAULT = ['dashboard','comptes','recherche','analysis'];
+// Anciens raccourcis repris par un autre module : « Crédits » est dans « Immo & crédits »
+const NAV_ALIAS = { credits: 'immo' };
 const NAV_MIN = 3, NAV_MAX = 5;
 
 // Pastilles de compteur : chaque module enregistre sa fonction (NAV_BADGES.<clé> = () => nombre) ; l'assistant est géré ici.
@@ -100,7 +101,7 @@ function activeNavItems() {
 // La barre du bas est visible sur les écrans principaux, sur tous les écrans de module du catalogue (DCA, Ordres,
 // Immobilier, Assistant, Réglages…), raccourci ou non, ET sur les écrans de détail (compte, fiche titre, fiche d'un bien,
 // d'un crédit, titre suivi) : on ne perd jamais le menu (demande de Julien, 28/11). Sur un détail, l'onglet de son module est allumé.
-const NAV_PARENT = { account: 'comptes', stock: 'comptes', watchstock: 'dashboard', immodetail: 'immo', creditdetail: 'credits' };
+const NAV_PARENT = { account: 'comptes', stock: 'comptes', watchstock: 'dashboard', immodetail: 'immo', creditdetail: 'immo' };
 function navVisibleFor(screen) {
   return NAV_SCREENS.includes(screen) || NAV_CATALOG[screen]?.kind === 'screen' || activeNavItems().includes(screen) || !!NAV_PARENT[screen];
 }
@@ -124,6 +125,7 @@ function togglePrivacy() {
 }
 // Exécute un raccourci / une entrée de menu
 function runShortcut(key) {
+  key = NAV_ALIAS[key] || key;
   const def = NAV_CATALOG[key]; if (!def) return;
   if (key==='refresh') { fetchLivePrices(); return; }
   if (key==='privacy') { togglePrivacy(); return; }
@@ -137,7 +139,7 @@ function runShortcut(key) {
 }
 function sanitizeNavItems(arr) {
   if (!Array.isArray(arr)) return NAV_DEFAULT.slice();
-  const out = [...new Set(arr.filter(k => NAV_CATALOG[k]))].slice(0, NAV_MAX);
+  const out = [...new Set(arr.map(k => NAV_ALIAS[k] || k).filter(k => NAV_CATALOG[k]))].slice(0, NAV_MAX);
   return out.length >= NAV_MIN ? out : NAV_DEFAULT.slice();
 }
 
@@ -162,7 +164,7 @@ function renderDrawer() {
       <div class="dr-sec">Actions</div>
       ${['privacy','refresh', ...(S.assistantEnabled?['assistant']:[]), 'settings'].map(k=>drawerRow(k)).join('')}
       <div class="dr-sec">Écrans</div>
-      ${[...NAV_SCREENS, 'dca', 'orders', 'stale', 'immo', 'credits'].map(k=>drawerRow(k)).join('')}
+      ${[...NAV_SCREENS, 'dca', 'orders', 'stale', 'immo'].map(k=>drawerRow(k)).join('')}
       <div class="dr-sep"></div>
       <div class="dr-row" id="js-drawer-edit"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span class="dr-lbl">Personnaliser la barre du bas</span></div>
       ${typeof drawerBackupRow === 'function' ? drawerBackupRow() : ''}`;
