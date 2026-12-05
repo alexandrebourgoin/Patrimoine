@@ -11,7 +11,7 @@ function accListSub(a) {
   return [known ? '' : (a.type || ''), what, a.bank || ''].filter(Boolean).join(' · ');
 }
 
-// ── GROUPES ── Bourse & crypto (titres, enveloppes, crypto, SCPI…), Épargne (livrets, PEL, CEL, comptes à terme), Liquidités (comptes courants).
+// ── GROUPES ── Bourse & crypto (titres, PEA, assurance-vie, crypto, SCPI…), Épargne (livrets, PEL, CEL, comptes à terme, PER, épargne salariale, Pilier 3a), Liquidités (comptes courants).
 // Le groupe vient du type du compte. L'ordre des comptes (S.accounts, glisser-déposer) est conservé dans chaque groupe.
 const ACC_GROUPS = [
   { k: 'inv', label: 'Bourse & crypto', color: '#4F8EF7' },
@@ -22,6 +22,7 @@ function accGroup(a) {
   const t = (a.type || '').toLowerCase();
   if (/courant/.test(t)) return 'liq';
   if (/\b(livret|ldds|lep|pel|cel)\b|à terme|épargne suisse/.test(t)) return 'epa';
+  if (/pilier|retraite|\bper\b|épargne salariale/.test(t)) return 'epa';   // prévoyance et retraite : épargne (l'assurance-vie reste en Bourse)
   return 'inv';
 }
 // Groupes non vides, dans l'ordre : comptes, total (ma part, hors observateurs) et part du financier

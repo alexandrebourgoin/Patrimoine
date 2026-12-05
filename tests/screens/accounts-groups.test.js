@@ -16,6 +16,9 @@ describe('groupes de comptes', () => {
     expect(t('LDDS')).toBe('epa');
     expect(t("Plan Épargne Logement (PEL)")).toBe('epa');
     expect(t('Compte à terme')).toBe('epa');
+    expect(t('Pilier 3a')).toBe('epa');
+    expect(t("Plan d'Épargne Retraite (PER)")).toBe('epa');
+    expect(t('Épargne salariale (PEE / PERCO)')).toBe('epa');
     expect(t('Compte courant')).toBe('liq');
     expect(t('')).toBe('inv');
   });
