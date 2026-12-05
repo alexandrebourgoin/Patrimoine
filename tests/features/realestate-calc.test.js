@@ -241,3 +241,16 @@ describe('quote-part d\'un bien (E05) : propriété et dette distinctes', () => 
     expect(R.immoFormError(prop({ share: 0 }), [])).toBe('La part de propriété doit être comprise entre 1 et 100 %');
   });
 });
+
+describe('type de crédit', () => {
+  const base = { id: 'a', name: 'A', kind: 'main', buyDate: '2025-01-01', price: 100000 };
+  it('« in fine » ou « amortissable » acceptés, autre valeur refusée', () => {
+    expect(R.immoValid({ ...base, loans: [{ amount: 1000, years: 5, rate: 2, type: 'infine' }] })).toBe(true);
+    expect(R.immoValid({ ...base, loans: [{ amount: 1000, years: 5, rate: 2, type: 'amort' }] })).toBe(true);
+    expect(R.immoValid({ ...base, loans: [{ amount: 1000, years: 5, rate: 2, type: 'balloon' }] })).toBe(false);
+  });
+  it('bien financé in fine : dette = tout le capital jusqu\'à la fin', () => {
+    const c = R.immoCalc({ ...base, buyDate: '2025-09-11', price: 300000, growth: 0, loans: [{ amount: 250000, years: 15, rate: 3.4, type: 'infine' }] }, '2026-12-03');
+    expect(c.debt).toBe(250000); expect(c.equity).toBe(50000);
+  });
+});

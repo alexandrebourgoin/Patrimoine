@@ -197,6 +197,36 @@ describe('Écrans Immobilier', () => {
       expect(p.loans[0]).toMatchObject({ label: 'Prêt principal', amount: 90000, rate: 3.5, years: 20, insurance: 25, first: '' });
       expect(p.loan).toBeFalsy();
     });
+    it('nouveau bien : un bloc de crédit vide est affiché d\'emblée (taux, durée…), ignoré s\'il reste vide', () => {
+      api.openImmoForm();
+      expect(dom.els['im-loans'].innerHTML).toContain('data-lf="rate"');
+      expect(dom.els['im-loans'].innerHTML).toContain('Type de crédit');
+      expect((dom.els['im-loans'].innerHTML.match(/data-loan="/g) || []).length).toBe(1);
+      fillForm({ loans: [{ amount: '' }] }); save();
+      expect(store().read()[0].loans).toEqual([]);
+    });
+    it('prêt in fine : type enregistré ; amortissable : rien d\'ajouté (format inchangé)', () => {
+      fillForm({ loans: [{ label: 'In fine', amount: '250000', rate: '3,4', years: '15', type: 'infine' }, { label: 'PTZ', amount: '40000', rate: '0', years: '20', type: 'amort' }] }); save();
+      const [a, b] = store().read()[0].loans;
+      expect(a).toMatchObject({ label: 'In fine', amount: 250000, type: 'infine' });
+      expect(b.type).toBeUndefined();
+    });
+    it('fiche d\'un bien in fine : mensualité « intérêts seuls », capital à rembourser à la fin, pas de remboursement anticipé', () => {
+      store().save([prop({ loans: [{ id: 'l1', amount: 80000, rate: 3, years: 10, type: 'infine' }] })]);
+      S.immoId = 'im1';
+      const html = api.renderImmoDetail();
+      expect(html).toContain('Mensualité (intérêts seuls)');
+      expect(html).toContain('200.00');                                   // 80 000 × 3 % / 12
+      expect(html).toContain('3 % · 10 ans · in fine');
+      expect(html).toContain('Capital à rembourser le 2035-09-11');
+      expect(html).not.toContain('Simuler un remboursement anticipé');
+      expect(html).toContain("Tableau d'amortissement");
+    });
+    it('« Modifier » un bien in fine : le type est présélectionné', () => {
+      store().save([prop({ loans: [{ id: 'l1', amount: 80000, rate: 3, years: 10, type: 'infine' }] })]);
+      api.openImmoForm('im1');
+      expect(dom.els['im-loans'].innerHTML).toContain('<option value="infine" selected>');
+    });
     it('quote-part : 60 % du bien, 50 % de la dette du crédit ; 100 % ou vide → rien d\'enregistré', () => {
       fillForm({ 'im-share': '60', loans: [{ amount: '100000', rate: '1', years: '20', debtShare: '50' }] }); save();
       const p = store().read()[0];
