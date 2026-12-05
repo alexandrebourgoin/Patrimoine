@@ -474,20 +474,25 @@ function openDcaDone(id) {
     return { ticker: l.ticker, name: l.name, accId: l.accId, currency: q.currency, crypto, planned: l.amount,
       price: q.price ? Math.round(q.price * 100) / 100 : NaN, qty: q.price ? dcaSuggestQty(budget, q.price, crypto) : NaN };
   }) };
-  _dcaDoneDraft.deposit = _dcaDepositDefault(_dcaDoneDraft);
+  _dcaDoneDraft.deposit = true;   // un DCA = un virement puis un achat : l'apport est proposé coché, toujours (décochable)
   openDcaModal(_dcaDoneHTML());
   _dcaDoneTotals();
 }
 const _dcaTracksCash = a => !!((a.cashflows && a.cashflows.length) || (a.cashAdjust && a.cashAdjust.length));
-// Apport coché d'office seulement si un compte suivi en trésorerie passerait en négatif avec ces achats
-function _dcaDepositDefault(dd) {
-  const byAcc = {};
-  dd.rows.forEach(r => { if (r.qty > 0 && r.price > 0) byAcc[r.accId] = (byAcc[r.accId] || 0) + toRefCcy(r.qty * r.price, r.currency); });
-  return Object.entries(byAcc).some(([id, v]) => { const a = S.accounts.find(x => x.id === id); return a && _dcaTracksCash(a) && accCash(a) - v < -0.005; });
+// Achats nets déjà saisis (achats − ventes − dividendes, devise appli) d'un compte qui ne suit pas encore ses liquidités :
+// son premier apport les fera apparaître en liquidités négatives (on le signale sous la case « apport »).
+function _dcaUncoveredBuys(a) {
+  if (_dcaTracksCash(a)) return 0;
+  return (a.holdings || []).reduce((t, h) => t + (h.transactions || []).reduce((u, tx) => {
+    const v = toRefCcy((+tx.qty || 0) * (+tx.price || 0), h.currency || 'EUR');
+    return u + (tx.type === 'BUY' ? v : (tx.type === 'SELL' || tx.type === 'DIV') ? -v : 0);
+  }, 0), 0);
 }
 function _dcaDoneHTML() {
   const dd = _dcaDoneDraft, p = _dcaProg(dd.id), num = v => Number.isFinite(v) ? String(v).replace('.', ',') : '';
-  const tracked = [...new Set(dd.rows.map(r => r.accId))].some(id => { const a = S.accounts.find(x => x.id === id); return a && _dcaTracksCash(a); });
+  // Comptes sans apport saisi mais avec des achats : l'apport de cette échéance ne couvrira pas les achats précédents
+  const uncovered = [...new Set(dd.rows.map(r => r.accId))].map(id => S.accounts.find(x => x.id === id)).filter(Boolean)
+    .map(a => ({ a, v: _dcaUncoveredBuys(a) })).filter(x => x.v > 0.005);
   return _dcaHead(`C'est fait : ${esc(p.name)}`) + `
     <div class="t-sm" style="margin:-8px 0 12px">Échéance du ${_fmtDate(dd.date)}${dd.left ? ` · encore ${dd.left} ensuite` : ''} · vérifie ce que tu as réellement acheté</div>
     ${dd.rows.map((r, i) => `<div class="dca-line" data-r="${i}">
@@ -500,7 +505,8 @@ function _dcaDoneHTML() {
       ${r.qty === 0 ? `<div class="t-sm" style="margin-top:6px">Prévu ${masked(r.planned)} : moins d'une part au cours connu. Saisis la quantité réelle (0 = pas d'achat).</div>` : ''}
     </div>`).join('')}
     <div class="t-sm" style="margin:4px 0 10px">Quantité arrondie à l'entier (fractionnée pour les cryptos) d'après le cours connu ; corrige-la si ton courtier a acheté autrement. Chaque achat s'ajoute à la position du compte (PRU et historique mis à jour).</div>
-    ${tracked ? `<label class="dca-check"><input type="checkbox" id="dd-dep"${dd.deposit ? ' checked' : ''}> Ajouter aussi l'apport correspondant (virement vers le compte)</label>` : ''}
+    <label class="dca-check"><input type="checkbox" id="dd-dep"${dd.deposit ? ' checked' : ''}> Ajouter aussi l'apport correspondant (virement vers le compte)</label>
+    ${uncovered.map(({ a, v }) => `<div class="t-sm" style="margin:-4px 0 10px">« ${esc(a.name)} » n'a encore aucun apport : ses achats déjà saisis (${masked(v)}) apparaîtront en liquidités négatives. Ajoute un apport de départ du même montant (Mouvements) si cet argent venait de l'extérieur.</div>`).join('')}
     <div style="display:flex;align-items:center;margin:6px 0 12px"><span class="flex1 t-sm" style="font-weight:600">Total acheté</span><b id="dd-total" style="font-size:16px">—</b></div>
     <button class="form-submit" id="dd-save" style="background:var(--gain)">Ajouter les achats aux comptes</button>
     <button class="form-submit" id="dd-skip" style="background:transparent;color:var(--text2);border:1px solid var(--border);margin-top:10px">Sauter cette échéance</button>`;
@@ -569,7 +575,7 @@ function saveDcaDone() {
       acc.holdings.push(h);
     }
     recalcHolding(h);
-    if (dd.deposit && _dcaTracksCash(acc)) { const k = acc.id + '|' + r.currency; deposits[k] = (deposits[k] || 0) + r.qty * r.price; }
+    if (dd.deposit) { const k = acc.id + '|' + r.currency; deposits[k] = (deposits[k] || 0) + r.qty * r.price; }
   }
   Object.entries(deposits).forEach(([k, v], n) => {
     const [accId, ccy] = k.split('|'), acc = S.accounts.find(a => a.id === accId);

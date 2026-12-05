@@ -287,13 +287,29 @@ describe('DCA : « C\'est fait »', () => {
     expect(h).toMatchObject({ ticker: 'AI', name: 'Air Liquide', type: 'Action', country: 'France', sector: 'Chimie', currency: 'EUR', quantity: 2 });
     expect(t.S.accounts[1].cashflows.at(-1)).toMatchObject({ date: TODAY, type: 'DEP', amount: 320, ccy: 'EUR', note: 'DCA ETF Monde' });
   });
-  it('apport coché d\'office seulement si le cash suivi du compte passerait en négatif', () => {
+  it('apport toujours proposé et coché, même sur un compte qui n\'a encore aucun apport ; décoché : aucun apport', () => {
     const t = setup();
     t.S.dca.programs = [due()];
-    t.S.dca.programs[0].lines = [{ ticker: 'AI', name: 'Air Liquide', accId: 'cto', amount: 300, type: 'Action', country: 'France' }];
-    t.S.watchlist = [{ ticker: 'AI', price: 160, currency: 'EUR' }];
+    t.S.accounts[0].holdings = [];   // PEA ouvert pour le DCA : aucun apport, aucun achat
     t.api.openDcaDone('p1');
-    expect(t.modal.body.innerHTML).toContain('id="dd-dep" checked');   // 2 × 160 = 320 > 100 € de cash
+    expect(t.modal.body.innerHTML).toContain('id="dd-dep" checked');
+    expect(t.modal.body.innerHTML.includes('n\'a encore aucun apport')).toBe(false);
+    t.modal.setDone([[2, 500]]); t.modal.f('#dd-total'); t.modal.f('#dd-dep').checked = true;   // faux DOM : l'état coché du HTML
+    later(); t.api.saveDcaDone();
+    expect(t.S.accounts[0].cashflows).toEqual([expect.objectContaining({ date: TODAY, type: 'DEP', amount: 1000, ccy: 'EUR', note: 'DCA ETF Monde' })]);
+    // échéance suivante, case décochée : achat seul
+    const t2 = setup();
+    t2.S.dca.programs = [due()];
+    t2.api.openDcaDone('p1');
+    t2.modal.setDone([[2, 500]]); t2.modal.f('#dd-total'); t2.modal.f('#dd-dep').checked = false;
+    later(); t2.api.saveDcaDone();
+    expect(t2.S.accounts[0].cashflows).toEqual([]);
+  });
+  it('compte sans apport mais avec des achats déjà saisis : on signale qu\'ils apparaîtront en liquidités négatives', () => {
+    const t = setup();
+    t.S.dca.programs = [due()];
+    t.api.openDcaDone('p1');   // PEA : 1 × 450 € acheté, aucun apport
+    expect(t.modal.body.innerHTML).toContain('« PEA » n\'a encore aucun apport : ses achats déjà saisis (450€)');
   });
   it('règles du compte vérifiées AVANT toute écriture (action américaine sur un PEA)', () => {
     const t = setup();
