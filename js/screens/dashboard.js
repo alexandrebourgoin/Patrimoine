@@ -1,23 +1,14 @@
-// Écran Accueil (dashboard) : rendu + cartes Grandes classes / Évolution / Titres suivis + binding.
+// Écran Accueil (dashboard) : patrimoine net et sa variation, évolution du patrimoine net, ce qui a changé, tuiles, À surveiller, titres suivis + binding.
 // Dépend, À L APPEL seulement, de S et des helpers de mon-patrimoine.js ; enregistre son binding dans SCREEN_BIND (js/core/screens.js, chargé avant).
 
 // ── DASHBOARD ──
 function renderDash() {
-  const w=totalWealth();   // comptes financiers : base de la variation du jour (l'immobilier n'a pas de variation quotidienne)
   const wl=wealthNow();    // patrimoine net = comptes financiers + immobilier − crédits restants
-  const wChg=(S.accounts.length&&w>0)?S.accounts.filter(a=>!a.observer).reduce((s,a)=>s+(a.change1d??0)*(a.value/w),0):0;
-  const allH=S.accounts.filter(a=>!a.observer).flatMap(a=>a.holdings); // cohérent avec totalWealth()
-  const totPnl=allH.reduce((s,h)=>s+(h.pnlRef??h.pnl??0),0);
-  const totInv=allH.reduce((s,h)=>s+toRefCcy((h.avgBuyPrice||0)*(h.quantity||0),h.currency||'EUR'),0);
-  const totPnlPct=totInv>0?(totPnl/totInv)*100:0;
-  const spark=sparkData(w*.86,28,.022); spark[spark.length-1]=w;
-
+  const hasAny=wl.gross>0||S.accounts.length>0;
+  const ns=hasAny?netNow():null;   // évolution du patrimoine net sur la période choisie (js/screens/net-chart.js)
   const wealthDisplay = S.privacy
     ? '<span style="font-size:28px;letter-spacing:4px;color:rgba(255,255,255,.6)">● ● ●</span>'
     : `<div class="wealth-amount t-num">${fmtCur(wl.net)}</div>`;
-  const wlRow=(k,v)=>`<div class="wl-row dark"><span>${k}</span><span class="t-num">${masked(v)}</span></div>`;
-  const wlDetail=homeWealthRowsHTML(wl);   // lignes cliquables vers Comptes / Immobilier / Crédits (js/screens/home-links.js)
-  const nAcc=S.accounts.filter(a=>!a.observer).length;
   return `<div class="dash-top">
     ${renderTopBar(`
       <div id="js-privacy-btn" class="top-btn tap" title="Masquer les montants" style="color:${S.privacy?'var(--accent)':'var(--text2)'}">
@@ -31,32 +22,16 @@ function renderDash() {
     <div class="wealth-card anim">
     <div class="wealth-label">Patrimoine net</div>
     ${wealthDisplay}
-    ${wlDetail}
-    <div class="row gap8" style="margin:8px 0 0">
-      <div class="badge ${wChg>=0?'up':'dn'}">${wChg>=0?'▲':'▼'} ${Math.abs(wChg).toFixed(2)}%</div>
-      <span style="font-size:12px;color:rgba(255,255,255,.75)">Variation du jour des comptes financiers (hors immobilier et crédits) · ${S.accounts.length} compte${S.accounts.length>1?'s':''}${wl.count?` · ${wl.count} bien${wl.count>1?'s':''} immobilier${wl.count>1?'s':''}`:''}</span>
-    </div>
-    <div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:6px">
-      P&amp;L des positions financières&nbsp;·&nbsp;<span style="font-weight:700;color:${totPnl>=0?'rgba(110,255,200,1)':'rgba(255,150,150,1)'}">${S.privacy?'● ● ●':(totPnl>=0?'+':'')+fmtCur(totPnl)+'&nbsp;('+fmtPct(totPnlPct)+')'}</span>
-    </div>
-    ${S.lastPriceUpdate?`<div style="font-size:10px;color:rgba(255,255,255,.28);margin-top:5px">Cours · ${timeSince(S.lastPriceUpdate)}</div>`:''}
+    ${ns?netVarHTML(ns):''}
+    ${homeReadWarningsHTML()}
+    ${S.lastPriceUpdate?`<div style="font-size:10px;color:rgba(255,255,255,.4);margin-top:8px">Cours · ${timeSince(S.lastPriceUpdate)}</div>`:''}
   </div>
-  ${renderHistCard()}
-  ${renderPocketCard()}
+  ${ns?netCardHTML(ns):''}
+  ${ns?netDecompHTML(ns):''}
+  ${homeTilesHTML(wl)}
   ${homeWatchHTML()}
+  ${hasAny?'<button class="home-more tap" data-wgo="analysis">Voir l\'analyse détaillée</button>':''}
   ${renderWatchlistCard()}`;
-}
-
-// ── GRANDES CLASSES D'ACTIFS (même calcul que l'Analyse : analysisNow().byPocket, immobilier net compris) ──
-function renderPocketCard() {
-  const d = analysisNow();
-  const segs = buildSegs(d.byPocket, POCKET_C);
-  if (!segs.length) return '';
-  return `<div class="pocket-card tap anim" id="js-pocket-card" title="Ouvrir l'Analyse">
-    <div class="pocket-head"><span>Grandes classes d'actifs</span><span class="pocket-more">Analyse →</span></div>
-    ${donutBlock('', segs)}
-    ${pocketNotesHTML(d, 'pocket-note')}
-  </div>`;
 }
 
 // ── WATCHLIST CARD ──
@@ -107,57 +82,9 @@ function renderWatchlistCard() {
   </div>`;
 }
 
-// ── HISTORY CARD ──
-function renderHistCard() {
-  if (!S.accounts.length) return '';
-  const periods = ['1S','1M','3M','1A'];
-  const pills = periods.map(p => `<div class="hperiod${p===S.histPeriod?' on':''}" data-period="${p}">${p}</div>`).join('');
-  const pts = genHistData(S.histPeriod);
-  const chartW = chartWidth(72);
-  const pct = ((pts[pts.length-1] - pts[0]) / pts[0] * 100);
-  const color = pct >= 0 ? 'var(--gain)' : 'var(--loss)';
-  const _real = !!pts.real;
-  const _chip = `<span style="font-size:10px;font-weight:600;white-space:nowrap;color:${_real?'var(--gain)':'var(--text3)'}" title="${_real?'Historique réel — reconstitué à partir de vos cours et transactions, affiné chaque jour':'Courbe estimée — récupérez l’historique de vos titres pour la fiabiliser'}">${_real?'● réel':'○ estimé'}</span>`;
-  return `<div class="hist-card anim">
-    <div class="hist-head">
-      <div class="row gap8" style="align-items:center"><div style="font-size:11px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--text2)">${imRead().length?'Évolution des comptes financiers':'Évolution du patrimoine'}</div>${_chip}</div>
-      <div class="hist-periods">${pills}</div>
-    </div>
-    <div class="hist-wrap" id="js-hist-wrap">
-      ${histSvg(pts, chartW, 80)}
-      <div class="hist-tip" id="js-hist-tip"></div>
-    </div>
-    <div class="hist-range">
-      <span>${masked(pts[0])}</span>
-      <span style="font-weight:700;color:${color}">${pct>=0?'+':''}${pct.toFixed(2)}%</span>
-      <span>${masked(pts[pts.length-1])}</span>
-    </div>
-  </div>`;
-}
-
-
 SCREEN_BIND.dashboard = function (el, id) {
     bindHomeLinks(el);
-    el.querySelector('#js-pocket-card')?.addEventListener('click', () => go('analysis'));
-    // History period selector
-    el.querySelectorAll('.hperiod').forEach(p=>p.addEventListener('click',()=>{
-      S.histPeriod=p.dataset.period;
-      const wrap=el.querySelector('#js-hist-wrap');
-      if(!wrap) return;
-      const pts=genHistData(S.histPeriod);
-      const chartW=chartWidth(72);
-      wrap.innerHTML=histSvg(pts,chartW,80)+'<div class="hist-tip" id="js-hist-tip"></div>';
-      el.querySelectorAll('.hperiod').forEach(x=>x.classList.toggle('on',x.dataset.period===S.histPeriod));
-      const pct=((pts[pts.length-1]-pts[0])/pts[0]*100);
-      const color=pct>=0?'var(--gain)':'var(--loss)';
-      const rangeEl=el.querySelector('.hist-range');
-      if(rangeEl) rangeEl.innerHTML=`<span>${masked(pts[0])}</span><span style="font-weight:700;color:${color}">${pct>=0?'+':''}${pct.toFixed(2)}%</span><span>${masked(pts[pts.length-1])}</span>`;
-      initHistChart(el.querySelector('.hist-card'), pts);
-      attachChartFs(el.querySelector('#js-hist-wrap'), 'hist');
-    }));
-    const histCard=el.querySelector('.hist-card');
-    if(histCard) initHistChart(histCard, genHistData(S.histPeriod));
-    attachChartFs(el.querySelector('#js-hist-wrap'), 'hist');
+    bindNetCard(el);   // périodes de la courbe (js/screens/net-chart.js)
     el.querySelector('#js-settings-btn')?.addEventListener('click', ()=>go('settings'));
     el.querySelector('#js-assistant-btn')?.addEventListener('click', ()=>go('assistant'));
     el.querySelector('#js-watch-add')?.addEventListener('click', openWatchModal);
