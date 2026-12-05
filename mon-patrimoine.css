@@ -149,6 +149,8 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .dca-due{margin:12px 20px 0;padding:12px 14px;border-radius:14px;background:var(--gain-dim);border:1px solid var(--gain);display:flex;align-items:center;gap:12px}
 .dca-due-t{font-size:13px;font-weight:800}
 .dca-done-btn{flex-shrink:0;min-height:40px;padding:0 16px;border-radius:12px;border:0;background:var(--gain);color:#04241A;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer}
+/* Ordres : échéances DCA à valider (cartes de l'écran DCA, sans marge latérale) */
+.oa-dca .dca-due{margin:0 0 10px}
 .dca-cards{margin:0 20px;display:flex;flex-direction:column;gap:10px}
 .dca-card{padding:14px 16px;border-radius:var(--r);background:var(--card);border:1px solid var(--border);cursor:pointer}
 .dca-card-top{display:flex;align-items:center;gap:10px}
@@ -683,6 +685,3 @@ html.bgshield #bg-shield{opacity:1;pointer-events:auto}
 .tp-row.off{opacity:.5;cursor:default}
 .tp-row.off .tp-badge{filter:grayscale(1)}
 .tp-why{color:var(--loss)}
-
-/* Ordres : échéances DCA à valider (cartes de l'écran DCA, sans marge latérale) */
-.oa-dca .dca-due{margin:0 0 10px}
