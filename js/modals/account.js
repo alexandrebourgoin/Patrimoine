@@ -13,6 +13,11 @@ if (typeof HOME_WATCH !== 'undefined') HOME_WATCH.accountLimits = () => accTypeL
 // Accueil « À surveiller » (sous garde) : comptes dont le type n'est plus proposé, à reclasser (migration guidée)
 if (typeof HOME_WATCH !== 'undefined') HOME_WATCH.accountTypes = () => accToReclassify(S.accounts)
   .map(a => ({ level: 'info', go: 'account', accountId: a.id, text: `« ${a.name} » à reclasser`, sub: `Le type « ${a.type} » n'est plus proposé` }));
+// Accueil « À surveiller » (sous garde) : positions qui ne respectent pas les règles de leur compte (souvent un import CSV) — à corriger
+// dans la position (type d'actif, pays), jamais bloquant
+if (typeof HOME_WATCH !== 'undefined') HOME_WATCH.accountRules = () => accRuleProblems(S.accounts)
+  .map(x => ({ level: 'alert', go: 'account', accountId: x.acc.id, text: `« ${x.acc.name} » : ${x.holdings.length} position${x.holdings.length > 1 ? 's' : ''} à vérifier`,
+    sub: x.holdings.slice(0, 3).map(y => `${y.h.ticker} (${y.reason})`).join(' · ') + (x.holdings.length > 3 ? '…' : '') }));
 
 // Aligne le sélecteur de devise sur le type choisi (règle : accCurrencyForType). apply = true à la création, false pour un compte existant.
 function syncAccCurrency(typeSelId, curSelId, apply){

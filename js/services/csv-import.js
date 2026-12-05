@@ -246,8 +246,8 @@ function closeCsvModal() {
 }
 
 // ── Confirmation d import + écouteurs de la modale CSV (déplacés depuis mon-patrimoine.js) ──
-// Les règles du compte de destination (types d'actifs autorisés, PEA européen… : js/features/account-rules.js) s'appliquent aussi
-// à l'import : un NOUVEAU titre interdit est refusé (tous ses mouvements), l'utilisateur est prévenu et confirme l'import du reste.
+// Les règles du compte de destination (types d'actifs autorisés, PEA européen… : js/features/account-rules.js) ne bloquent pas l'import :
+// un NOUVEAU titre non conforme est importé, l'utilisateur est prévenu avant, puis il est signalé dans « À surveiller ».
 // Un nouveau compte se prépare d'abord avec la fenêtre de création (csvCreateAccount) et n'est ajouté qu'ici, si l'import a lieu.
 function confirmImport() {
   const accIdVal = document.getElementById('csv-acc-select')?.value;
@@ -259,22 +259,23 @@ function confirmImport() {
   const usable = _csvPendingRows.filter(r => !r._skip && r.ticker && r.qty && r.price);
   // Compte lié à un service (lecture seule, js/services/linked.js) : ses positions viennent de la source, pas d'un fichier
   if (targetAcc.sync) { toast('Compte synchronisé (lecture seule) : ses positions viennent de la source, pas d\'un import'); return; }
+  // Règles du compte (types d'actifs, PEA européen…) : jamais bloquantes à l'import (05/12). Les titres concernés sont importés
+  // et signalés dans « À surveiller » (accRuleProblems) pour être corrigés ensuite (type, pays de la position).
   const rejected = csvRejectedTickers(targetAcc, usable, SECURITIES_DB);
-  const refused = new Set(rejected.map(x => x.ticker));
-  const rows = usable.filter(r => !refused.has(r.ticker));
+  const rows = usable;
   const summary = rejected.map(x => `${x.ticker} (${x.reason})`).join(', ');
-  if (!rows.length) { toast(rejected.length ? 'Import refusé : ' + summary : 'Aucun mouvement à importer'); return; }
+  if (!rows.length) { toast('Aucun mouvement à importer'); return; }
 
   const run = () => {
     if (pending) {   // création du compte préparé, maintenant que l'import est validé
-      const limit = accTypeLimitError(S.accounts, pending.type, null, pending.observer); if (limit) { toast(limit); return; }
+      const limit = accTypeLimitError(S.accounts, pending.type, null, pending.observer); if (limit) { toast(limit); _csvShow(true); return; }
       S.accounts.push(pending);
     }
     let added = 0;
     rows.forEach(r => {
       let h = targetAcc.holdings.find(h => h.ticker === r.ticker);
       if (!h) {
-        const sec = SECURITIES_DB[r.ticker] || {};
+        const sec = SECURITIES_DB[r.ticker] || csvGuessSecurity(r.ticker, r.name);   // titre inconnu : type et pays déduits du nom et de la place
         h = {
           id: r.ticker + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
           ticker: r.ticker,
@@ -303,7 +304,8 @@ function confirmImport() {
     closeCsvModal();
     toast(`${added} mouvement${added>1?'s':''} importé${added>1?'s':''} ✓`);
   };
-  if (rejected.length) openConfirm(`${rejected.length} titre${rejected.length>1?'s':''} refusé${rejected.length>1?'s':''} par les règles du compte : ${summary}. Importer le reste ?`, run);
+  // La confirmation passe sous la fenêtre d'import (z-index) : on masque l'import pendant la question, on le rouvre si on annule
+  if (rejected.length) { _csvShow(false); openConfirm(`${rejected.length} titre${rejected.length>1?'s':''} à vérifier (règles du compte) : ${summary}. Ils sont importés quand même et signalés dans « À surveiller » : corrige ensuite leur type ou leur pays.`, run, 'Importer', () => _csvShow(true)); }
   else run();
 }
 
