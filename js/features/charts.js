@@ -221,37 +221,79 @@ function genSecurityHistory(h, period) {
   return { pts, startDate, days, real: false };
 }
 
+// Achats et ventes de CETTE position (h.transactions : le titre sur ce compte seulement, jamais les autres comptes)
+// tombant dans la fenêtre affichée → [{ tx, idx }] (idx = jour dans la fenêtre). Ceux d'avant la période ne sont pas dessinés
+// (avant, ils étaient collés au bord gauche, comme s'ils dataient du premier jour affiché).
+function stockChartTrades(h, startDate, days) {
+  return (h.transactions || []).filter(t => t.type === 'BUY' || t.type === 'SELL').map(tx => ({
+    tx, idx: Math.round((new Date(tx.date + 'T00:00:00') - startDate) / 86400000),
+  })).filter(m => m.idx >= 0 && m.idx <= days - 1);
+}
+// Échelle verticale : cours de la période ET prix d'achat / de vente affichés (un point au prix payé reste dans le cadre)
+function _stockChartRange(pts, trades) {
+  const vals = [...pts, ...trades.map(m => +m.tx.price).filter(Number.isFinite)];
+  const mn = Math.min(...vals), mx = Math.max(...vals);
+  return { mn, mx, rng: mx - mn || 1 };
+}
+const _scNum = v => v.toLocaleString('fr-FR', { minimumFractionDigits: v >= 1000 ? 0 : 2, maximumFractionDigits: v >= 1000 ? 0 : v < 1 ? 4 : 2 });
+
 function stockChartSvg(h, w, ch, period) {
   const {pts, startDate, days} = genSecurityHistory(h, period);
-  const mn = Math.min(...pts), mx = Math.max(...pts), rng = mx - mn || 1;
+  const trades = stockChartTrades(h, startDate, days);
+  const { mn, mx, rng } = _stockChartRange(pts, trades);
   const padT=8, padB=8;
   const xs = pts.map((_,i) => (i/(pts.length-1))*w);
-  const ys = pts.map(v => padT + (1-(v-mn)/rng)*(ch-padT-padB));
+  const yOf = v => padT + (1-(v-mn)/rng)*(ch-padT-padB);
+  const ys = pts.map(yOf);
   const isUp = pts[pts.length-1] >= pts[0];
   const color = isUp ? 'var(--gain)' : 'var(--loss)';
   const line = 'M'+xs.map((x,i)=>`${x.toFixed(1)},${ys[i].toFixed(1)}`).join('L');
   const area = line+`L${xs[xs.length-1].toFixed(1)},${ch}L0,${ch}Z`;
   const gid = 'sc'+Math.random().toString(36).slice(2,7);
+  // Boîtes déjà occupées par une étiquette (les étiquettes d'achat / vente les évitent)
+  // (coin bas droit : le bouton plein écran est posé dessus)
+  const boxes = [{ x: w - 42, y: ch - 42, w: 42, h: 42 }];
+  const lblW = t => t.length * 5.6 + 8, LBL_H = 13;
   // Ligne du PRU, étiquette à GAUCHE : le cours actuel est annoté à droite, les deux ne se chevauchent plus
   const pruClamp = Math.max(mn, Math.min(mx, h.avgBuyPrice));
-  const pruY = (padT+(1-(pruClamp-mn)/rng)*(ch-padT-padB)).toFixed(1);
+  const pruY = yOf(pruClamp).toFixed(1);
   const pruLabel = `PRU ${h.avgBuyPrice.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+  const pruTxtY = Math.max(padT + 9, parseFloat(pruY) - 3);
+  boxes.push({ x: 2, y: pruTxtY - 10, w: lblW(pruLabel), h: LBL_H });
   const pruLine = `<line x1="0" x2="${w}" y1="${pruY}" y2="${pruY}" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="5,3" opacity="0.8"/>
-    <text x="4" y="${Math.max(padT + 9, parseFloat(pruY) - 3).toFixed(1)}" text-anchor="start" font-size="9" fill="#2563eb" font-weight="700" opacity="0.9">${pruLabel}</text>`;
-  // Current price annotation at the right edge
+    <text x="4" y="${pruTxtY.toFixed(1)}" text-anchor="start" font-size="9" fill="#2563eb" font-weight="700" opacity="0.9">${pruLabel}</text>`;
+  // Achats / ventes : point AU PRIX PAYÉ (ou reçu) à sa date ; étiquette « A 141,54 » / « V 120,00 » sur fond, placée au-dessus
+  // ou au-dessous du point sans recouvrir une autre étiquette ; faute de place, le point reste seul (le détail s'affiche au toucher).
+  const hit = (b) => boxes.some(o => b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h);
+  const marks = trades.map(({ tx, idx }) => {
+    const x = Math.max(4, Math.min(w - 4, xs[idx]));
+    const y = yOf(+tx.price);
+    const buy = tx.type === 'BUY', mc = buy ? 'var(--gain)' : 'var(--loss)';
+    let label = '';
+    if (!S.privacy) {
+      const t = `${buy ? 'A' : 'V'} ${_scNum(+tx.price)}`, bw = lblW(t);
+      const bx = Math.max(1, Math.min(w - 1 - bw, x - bw / 2));
+      // Places essayées, de la plus proche à la plus lointaine : au-dessus, au-dessous, à gauche, à droite du point, puis plus haut / plus bas
+      const xsC = [bx, x - 7 - bw, x + 7], dyC = [-7 - LBL_H, 7, -LBL_H / 2, -9 - 2 * LBL_H, 9 + LBL_H, -11 - 3 * LBL_H];
+      const spot = dyC.flatMap(dy => xsC.map(cx => ({ x: cx, y: y + dy })))
+        .map(b => ({ ...b, w: bw, h: LBL_H }))
+        .find(b => b.x >= 0 && b.x + b.w <= w && b.y >= 0 && b.y + b.h <= ch && !hit(b));
+      if (spot) {
+        boxes.push(spot);
+        label = `<g class="sc-trade-lbl"><rect x="${spot.x.toFixed(1)}" y="${spot.y.toFixed(1)}" width="${bw.toFixed(1)}" height="${LBL_H}" rx="4" fill="var(--surface)" stroke="${mc}" stroke-width="1" opacity="0.95"/>
+        <text x="${(spot.x + bw / 2).toFixed(1)}" y="${(spot.y + 9.5).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="${mc}">${t}</text></g>`;
+      }
+    }
+    return { dot: `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${padT}" y2="${ch-padB}" stroke="${mc}" stroke-width="1" opacity="0.35"/>
+      <circle class="sc-trade" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${mc}" stroke="var(--surface)" stroke-width="1.5"/>`, label };
+  });
+  // Cours actuel au bord droit, placé APRÈS les achats / ventes : il se décale (dessus, dessous) pour leur laisser la place,
+  // et s'efface s'il n'en reste pas (il est déjà affiché en grand au-dessus du graphique)
   const lastY = ys[ys.length - 1];
-  const txtY = Math.max(padT + 10, Math.min(ch - padB - 2, lastY - 4));
-  const curLabel = fmtNative(pts[pts.length - 1], h.currency || 'EUR');
-  const curPriceAnnot = `<text x="${w - 4}" y="${txtY.toFixed(1)}" text-anchor="end" font-size="9" fill="${color}" font-weight="700">${curLabel}</text>`;
-  // BUY / SELL markers mapped to extended history window
-  const markers = h.transactions.filter(t=>t.type!=='DIV').map(tx=>{
-    const idx = Math.max(0, Math.min(days-1, Math.round((new Date(tx.date+'T00:00:00') - startDate) / 86400000)));
-    const x = Math.max(4, Math.min(w - 4, xs[idx])).toFixed(1);   // marqueur entier, même au bord du graphique
-    const yy = ys[idx].toFixed(1);
-    const mc = tx.type==='BUY'?'var(--gain)':'var(--loss)';
-    return `<line x1="${x}" x2="${x}" y1="${padT}" y2="${ch-padB}" stroke="${mc}" stroke-width="1.5" opacity="0.55"/>
-      <circle cx="${x}" cy="${yy}" r="3.5" fill="${mc}" stroke="var(--surface)" stroke-width="1.5"/>`;
-  }).join('');
+  const curLabel = fmtNative(pts[pts.length - 1], h.currency || 'EUR'), cw = lblW(curLabel);
+  const curY = [lastY - 4, lastY + 14, lastY - 16].map(t => Math.max(padT + 10, Math.min(ch - padB - 2, t)))
+    .find(t => !hit({ x: w - 4 - cw, y: t - 10, w: cw, h: LBL_H }));
+  const curPriceAnnot = curY == null ? '' : `<text x="${w - 4}" y="${curY.toFixed(1)}" text-anchor="end" font-size="9" fill="${color}" font-weight="700">${curLabel}</text>`;
   // Period label
   const periodLabel = days>=365 ? Math.round(days/365)+'a' : days>=30 ? Math.round(days/30)+'m' : days+'j';
   return `<svg id="stock-svg" width="${w}" height="${ch}" viewBox="0 0 ${w} ${ch}" style="display:block;overflow:hidden;cursor:crosshair" data-startdate="${startDate.toISOString().slice(0,10)}" data-days="${days}">
@@ -262,8 +304,9 @@ function stockChartSvg(h, w, ch, period) {
     <path d="${area}" fill="url(#${gid})"/>
     ${pruLine}
     ${curPriceAnnot}
-    ${markers}
+    ${marks.map(m => m.dot).join('')}
     <path d="${line}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    ${marks.map(m => m.label).join('')}
     <line id="stock-xhair" x1="0" y1="${padT}" x2="0" y2="${ch-padB}" stroke="var(--text3)" stroke-width="1" stroke-dasharray="3,3" opacity="0"/>
     <circle id="stock-dot" cx="0" cy="0" r="4" fill="${color}" stroke="var(--bg)" stroke-width="2" opacity="0"/>
     <text id="stock-period-lbl" x="${w/2}" y="${ch-2}" text-anchor="middle" font-size="9" fill="var(--text3)" font-weight="600">${periodLabel}</text>
@@ -271,11 +314,12 @@ function stockChartSvg(h, w, ch, period) {
 }
 
 function initStockChart(container, h) {
-  const {pts, startDate} = genSecurityHistory(h, S.stockPeriod||'MAX');
+  const {pts, startDate, days} = genSecurityHistory(h, S.stockPeriod||'MAX');
+  const trades = stockChartTrades(h, startDate, days);
   const svg = container.querySelector('#stock-svg');
   const tip = container.querySelector('.stock-chart-tip');
   if(!svg||!pts||pts.length<2) return;
-  const mn=Math.min(...pts), mx=Math.max(...pts), rng=mx-mn||1;
+  const { mn, rng } = _stockChartRange(pts, trades);   // même échelle que le dessin (prix d'achat / vente compris)
   const padT=8, padB=8;
   const xhair=svg.querySelector('#stock-xhair');
   const dot=svg.querySelector('#stock-dot');
@@ -291,14 +335,19 @@ function initStockChart(container, h) {
     xhair.setAttribute('opacity','1');
     dot.setAttribute('cx',x.toFixed(1)); dot.setAttribute('cy',y.toFixed(1));
     dot.setAttribute('opacity','1');
-    let tipX=relX+8;
-    if(tipX+130>rect.width) tipX=relX-138;
-    tip.style.left=Math.max(0,tipX)+'px';
-    tip.style.top=Math.max(0,y-22)+'px';
-    tip.style.opacity='1';
     const d=new Date(startDate.getTime()+i*86400000);
     if(S.privacy){tip.style.opacity='0';return;}
-    tip.textContent=fmtNative(pts[i], h.currency||'EUR')+'  '+d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short'});
+    // Achat / vente ce jour-là (cette position) : quantité et prix sous le cours
+    const cur=h.currency||'EUR';
+    const day=trades.filter(m=>m.idx===i).map(m=>`${m.tx.type==='BUY'?'Achat':'Vente'} ${+m.tx.qty} × ${fmtNative(+m.tx.price,cur)}`);
+    tip.textContent=fmtNative(pts[i],cur)+'  '+d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})+(day.length?'\n'+day.join('\n'):'');
+    tip.style.whiteSpace=day.length?'pre':'nowrap';
+    const tw=tip.offsetWidth||130;
+    let tipX=relX+8;
+    if(tipX+tw>rect.width) tipX=relX-tw-8;
+    tip.style.left=Math.max(0,tipX)+'px';
+    tip.style.top=Math.max(0,y-22-(day.length?14*day.length:0))+'px';
+    tip.style.opacity='1';
   }
   function hide(){if(locked) return; xhair.setAttribute('opacity','0');dot.setAttribute('opacity','0');tip.style.opacity='0';}
   // Touch: drag to scrub, tap to lock/unlock tooltip
