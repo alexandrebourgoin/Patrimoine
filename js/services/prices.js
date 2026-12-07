@@ -84,8 +84,17 @@ let _fetching = false;
 let _tdRateLimited = 0;
 let _fxUpdatedAt = null;
 
-// Helper partagé : fetch un cours unique via Twelve Data ou Yahoo
-async function _fetchSinglePrice(yhSym, cgId) {
+// Cours CoinGecko dans la devise voulue (réponse de simple/price pour une crypto : { usd, eur, chf, … }).
+// Devise absente de la réponse : cours USD converti avec les taux de l'app. → nombre ou null
+function cgPriceIn(q, ccy) {
+  const c = String(ccy || 'USD').toLowerCase();
+  if (q && typeof q[c] === 'number' && q[c] > 0) return q[c];
+  return q && q.usd > 0 ? PU.toRefCcy(q.usd, 'USD', FX_RATES, c.toUpperCase()) : null;
+}
+function cgChangeIn(q, ccy) { const c = String(ccy || 'USD').toLowerCase(); return q?.[c + '_24h_change'] ?? q?.usd_24h_change ?? null; }
+
+// Helper partagé : fetch un cours unique via Twelve Data ou Yahoo. ccy : devise de la position (crypto : cours dans cette devise)
+async function _fetchSinglePrice(yhSym, cgId, ccy) {
   let price = null, change1d = null, quoteAt = null;
   const sym = yhSym || cgId;
   dbgLog('[INF]', `─── Refresh individuel: ${sym} ───`);
@@ -94,15 +103,15 @@ async function _fetchSinglePrice(yhSym, cgId) {
     try {
       dbgLog('[INF]', `CoinGecko → ${cgId}`);
       const r  = await fetch(
-        `https://api.coingecko.com/api/v3/simple/price?ids=${cgId}&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true`,
+        `https://api.coingecko.com/api/v3/simple/price?ids=${cgId}&vs_currencies=${CG_VS}&include_24hr_change=true&include_last_updated_at=true`,
         { signal: AbortSignal.timeout(8000) }
       );
       dbgLog(r.ok?'[OK]':'[WRN]', `CoinGecko status=${r.status}`);
       if (r.ok) {
         const d = await r.json();
-        price    = d[cgId]?.usd             || null;
+        price    = cgPriceIn(d[cgId], ccy);
         quoteAt  = quoteTime(d[cgId]?.last_updated_at);
-        change1d = d[cgId]?.usd_24h_change  ?? null;
+        change1d = cgChangeIn(d[cgId], ccy);
         dbgLog(price?'[OK]':'[WRN]', `CoinGecko prix=${price} change=${change1d}`);
       }
     } catch(e) { dbgLog('[ERR]', `CoinGecko: ${e?.message||e}`); }
@@ -167,7 +176,7 @@ async function fetchTickerPrice(ticker, accId, holdingId) {
   const btn = document.querySelector('#js-ticker-refresh svg');
   if (btn) btn.classList.add('spin');
 
-  const { price, quoteAt } = await _fetchSinglePrice(yhSym, cgId);
+  const { price, quoteAt } = await _fetchSinglePrice(yhSym, cgId, h?.currency || 'USD');
 
   if (btn) btn.classList.remove('spin');
   _tickerFetching = false;
@@ -181,7 +190,7 @@ async function fetchTickerPrice(ticker, accId, holdingId) {
     recalcHolding(h);
     acc.value = accTotal(acc);
     const cached = loadPrices() || { prices: {} };
-    cached.prices[ticker] = price;
+    cached.prices[cgId ? `${ticker}@${h.currency || 'USD'}` : ticker] = price;   // crypto : un cours par devise
     savePrices(cached.prices);
     S.lastPriceUpdate = Date.now();
     renderScreen('stock');
@@ -226,12 +235,13 @@ async function _fetchYahooHistory(yhSym, range) {
   return _histSeriesFromByDay(byDay);
 }
 
-async function _fetchCryptoHistory(cgId, days) {
+// ccy : devise de la série (celle de la position)
+async function _fetchCryptoHistory(cgId, days, ccy) {
   // CoinGecko free tier : daily limité à ~365 jours
   days = Math.min(days || 365, 365);
   dbgLog('[INF]', `CoinGecko chart → ${cgId} days=${days}`);
   const r = await fetch(
-    `https://api.coingecko.com/api/v3/coins/${cgId}/market_chart?vs_currency=usd&days=${days}&interval=daily`,
+    `https://api.coingecko.com/api/v3/coins/${cgId}/market_chart?vs_currency=${String(ccy || 'USD').toLowerCase()}&days=${days}&interval=daily`,
     { signal: AbortSignal.timeout(12000) });
   dbgLog(r.ok?'[OK]':'[WRN]', `CoinGecko chart status=${r.status}`);
   if (!r.ok) return null;
@@ -266,14 +276,14 @@ async function fetchTickerHistory(ticker, accId, holdingId) {
 
   let series = null;
   try {
-    series = cgId ? await _fetchCryptoHistory(cgId, cryptoDays) : await _fetchYahooHistory(yhSym, _histRange(h));
+    series = cgId ? await _fetchCryptoHistory(cgId, cryptoDays, h.currency || 'USD') : await _fetchYahooHistory(yhSym, _histRange(h));
   } catch(e) { dbgLog('[ERR]', `Historique ${ticker}: ${e?.message||e}`); }
 
   if (btn) btn.classList.remove('spin');
   _histFetching = false;
 
   if (!series || series.length < 2) { toast('Historique introuvable'); return; }
-  saveHistory(ticker, series, h.currency || 'EUR');
+  saveHistory(ticker, series, h.currency || 'EUR', cgId ? { cgCcy: h.currency || 'USD' } : null);   // crypto : devise réelle de la série
   renderScreen('stock');
   toast(`Historique ${ticker} repris · ${series.length} points ✓`);
 }
@@ -295,14 +305,14 @@ async function fetchWatchHistory(ticker) {
 
   let series = null;
   try {
-    series = cgId ? await _fetchCryptoHistory(cgId, 365) : await _fetchYahooHistory(yhSym, '2y');
+    series = cgId ? await _fetchCryptoHistory(cgId, 365, w.currency || 'USD') : await _fetchYahooHistory(yhSym, '2y');
   } catch(e) { dbgLog('[ERR]', `Historique ${ticker}: ${e?.message||e}`); }
 
   if (btn) btn.classList.remove('spin');
   _watchHistFetching = false;
 
   if (!series || series.length < 2) { toast('Historique introuvable'); return; }
-  saveHistory(ticker, series, w.currency || SECURITIES_DB[ticker]?.currency || 'EUR');
+  saveHistory(ticker, series, cgId ? (w.currency || 'USD') : (w.currency || SECURITIES_DB[ticker]?.currency || 'EUR'), cgId ? { cgCcy: w.currency || 'USD' } : null);
   renderScreen('watchstock');
   toast(`Historique ${ticker} repris · ${series.length} points ✓`);
 }
@@ -319,7 +329,8 @@ async function fetchWatchPrice(ticker) {
   const btn = document.querySelector('#js-watch-ticker-refresh svg');
   if (btn) btn.classList.add('spin');
 
-  const { price, change1d } = await _fetchSinglePrice(yhSym, cgId);
+  const wCcy = S.watchlist.find(x => x.ticker === ticker)?.currency || 'USD';
+  const { price, change1d } = await _fetchSinglePrice(yhSym, cgId, wCcy);
 
   if (btn) btn.classList.remove('spin');
   _watchFetching = false;
@@ -514,22 +525,27 @@ async function fetchLivePrices() {
   if (cgIds.length) {
     try {
       const url = 'https://api.coingecko.com/api/v3/simple/price?ids='
-        + cgIds.join(',') + '&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true';
+        + cgIds.join(',') + '&vs_currencies=' + CG_VS + '&include_24hr_change=true&include_last_updated_at=true';
       const res = await fetch(url, { signal: AbortSignal.timeout(9000) });
       if (!res.ok) throw new Error('HTTP '+res.status);
       const data = await res.json();
       cgIds.forEach(id => {
-        const ticker = cgRev[id];
-        const price  = data[id]?.usd;  // toujours en USD (devise native des cryptos)
-        if (!ticker || !price) return;
-        allH.filter(h=>h.ticker===ticker).forEach(h=>{ h.currentPrice=price; h.priceAt=Date.now(); h.quoteAt=quoteTime(data[id]?.last_updated_at); recalcHolding(h); updated++; });
+        const ticker = cgRev[id], q = data[id];
+        if (!ticker || !(q?.usd > 0)) return;
+        // Chaque position reçoit le cours DANS SA DEVISE (BTC en EUR sur un compte en euros : avant, le cours USD était pris tel quel)
+        allH.filter(h=>h.ticker===ticker).forEach(h=>{
+          const ccy = h.currency || 'USD', price = cgPriceIn(q, ccy);
+          if (!price) return;
+          h.currentPrice=price; h.priceAt=Date.now(); h.quoteAt=quoteTime(q.last_updated_at); recalcHolding(h); updated++;
+          prices[`${ticker}@${ccy}`] = price;
+        });
         // Mettre à jour la watchlist si présente
         const wItem = S.watchlist.find(w => w.ticker === ticker);
         if (wItem) {
-          wItem.price    = price;
-          wItem.change1d = data[id]?.usd_24h_change ?? wItem.change1d;
+          wItem.price    = cgPriceIn(q, wItem.currency || 'USD');
+          wItem.change1d = cgChangeIn(q, wItem.currency || 'USD') ?? wItem.change1d;
         }
-        prices[ticker] = price;
+        prices[ticker] = q.usd;
       });
     } catch(e) {
       errors.push('CoinGecko');
@@ -577,7 +593,9 @@ function applyPrices(priceData) {
   if(!priceData?.prices) return;
   S.accounts.flatMap(a=>a.holdings).forEach(h=>{
     if(priceLocked(h)) return;   // le cours saisi à la main ou synchronisé fait foi
-    const p=priceData.prices[h.ticker];
+    // crypto : cours enregistré par devise (« BTC@EUR ») ; l'ancien cours sans devise (USD) ne vaut que pour une position en USD
+    const byCcy=priceData.prices[`${h.ticker}@${h.currency||'USD'}`];
+    const p=byCcy ?? (h.type==='Crypto' && (h.currency||'USD')!=='USD' ? null : priceData.prices[h.ticker]);
     if(p!=null){ h.currentPrice=p; recalcHolding(h); }
   });
   S.accounts.forEach(a=>{ a.value=accTotal(a); });

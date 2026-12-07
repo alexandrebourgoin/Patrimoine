@@ -80,6 +80,15 @@ describe('analyse des réponses', () => {
   });
 });
 
+describe('crypto dans la devise de la position', () => {
+  it('BTC cherché pour une position en EUR : proposé en EUR (pas d\'avertissement de devise) ; devise absente → USD', () => {
+    const search = { coins: [{ id: 'bitcoin', name: 'Bitcoin', symbol: 'btc', market_cap_rank: 1 }, { id: 'x', name: 'X', symbol: 'x', market_cap_rank: 9 }] };
+    const c = SY.cgCandidates(search, { bitcoin: { usd: 47569, eur: 44100 }, x: { usd: 2 } }, 'BTC', 'EUR');
+    expect(c[0]).toMatchObject({ id: 'bitcoin', currency: 'EUR', price: 44100 });
+    expect(c[1]).toMatchObject({ id: 'x', currency: 'USD', price: 2 });
+  });
+});
+
 describe('le choix vaut pour toute l\'app', () => {
   const st = fakeStorage();
   const S = loadClassic('js/features/symbols.js', { globals: { localStorage: st }, exports: ['symbolSet', 'symbolUser'] });

@@ -193,6 +193,16 @@ function _ptsFromRealSeries(hist, startDate, days, anchorPrice) {
   return pts;
 }
 
+// Série d'historique ramenée à la devise de la position. Série crypto ancienne (sans cgCcy) : elle était en USD.
+// Ex. BTC en EUR avec une série en USD → convertie avec les taux de l'app (la courbe et le PRU restent comparables).
+function _histInCcy(hist, h) {
+  if (!hist) return hist;
+  const want = h.currency || 'EUR';
+  const have = hist.cgCcy || (h.type === 'Crypto' ? 'USD' : (hist.currency || want));
+  if (have === want || typeof PU === 'undefined' || typeof FX_RATES === 'undefined') return hist;
+  return { ...hist, series: hist.series.map(p => ({ d: p.d, c: PU.toRefCcy(p.c, have, FX_RATES, want) })) };
+}
+
 // ── SECURITY CHART (90-day price history) ──
 function genSecurityHistory(h, period) {
   period = period || 'MAX';
@@ -205,7 +215,7 @@ function genSecurityHistory(h, period) {
   const startDate = new Date(today.getTime() - (days - 1) * 86400000);
 
   // ── Série réelle si récupérée → forward-fill jour par jour (weekends/fériés = dernière clôture) ──
-  const hist = getHistorySeries(h.ticker);
+  const hist = _histInCcy(getHistorySeries(h.ticker), h);
   if (hist) {
     return { pts: _ptsFromRealSeries(hist, startDate, days, h.currentPrice), startDate, days, real: true };
   }

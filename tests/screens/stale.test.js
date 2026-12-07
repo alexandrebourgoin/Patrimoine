@@ -132,7 +132,7 @@ describe('cours saisi à la main (h.manualPrice)', () => {
   const recalc = vi.fn();
   const p2 = loadClassic('js/services/prices.js', {
     globals: { S: S2, FX_RATES: { EUR: 1 }, dbgLog() {}, toast() {}, refreshMain() {}, recalcHolding: recalc, accTotal: () => 0 },
-    exports: ['applyPrices', 'isManualPrice', 'priceStale'],
+    exports: ['applyPrices', 'isManualPrice', 'priceStale', 'cgPriceIn', 'cgChangeIn'],
   });
   it('n\'est jamais signalé « Non synchro », même sans date de cotation', () => {
     expect(p2.isManualPrice(h({ manualPrice: true }))).toBe(true);
@@ -148,10 +148,29 @@ describe('cours saisi à la main (h.manualPrice)', () => {
     expect(live.currentPrice).toBe(150);
     expect(recalc).toHaveBeenCalledTimes(1);
   });
+  it('crypto : cours dans la devise de la position (BTC en EUR), sinon USD converti ; cache par devise', () => {
+    globalThis.PU = globalThis.PU || { toRefCcy: (v, f, fx, t) => v * (fx[t] || 1) / (fx[f] || 1) };
+    const q = { usd: 47569, eur: 44100, usd_24h_change: 1.5, eur_24h_change: 1.2 };
+    expect(p2.cgPriceIn(q, 'EUR')).toBe(44100);
+    expect(p2.cgPriceIn(q, 'USD')).toBe(47569);
+    expect(p2.cgPriceIn({ usd: 100 }, 'EUR')).toBeCloseTo(100);   // taux EUR seul connu ici : conversion 1:1
+    expect(p2.cgPriceIn(null, 'EUR')).toBe(null);
+    expect(p2.cgChangeIn(q, 'EUR')).toBe(1.2);
+    const btcEur = h({ id: 'b1', ticker: 'BTC', type: 'Crypto', currency: 'EUR', currentPrice: 1 });
+    const btcUsd = h({ id: 'b2', ticker: 'BTC', type: 'Crypto', currency: 'USD', currentPrice: 1 });
+    S2.accounts = [{ id: 'a', holdings: [btcEur, btcUsd] }];
+    p2.applyPrices({ prices: { BTC: 47569, 'BTC@EUR': 44100 }, updatedAt: NOW });
+    expect(btcEur.currentPrice).toBe(44100);
+    expect(btcUsd.currentPrice).toBe(47569);
+    // ancien cache (USD seulement) : n'est plus appliqué tel quel à une position en EUR
+    btcEur.currentPrice = 1;
+    p2.applyPrices({ prices: { BTC: 47569 }, updatedAt: NOW });
+    expect(btcEur.currentPrice).toBe(1);
+  });
   it('l\'actualisation en ligne ignore les cours saisis à la main (globale et titre seul)', () => {
     const src = readFileSync('js/services/prices.js', 'utf8');
     expect(src).toContain('const allH = S.accounts.flatMap(a => a.holdings).filter(h => !priceLocked(h));');
-    const single = src.slice(src.indexOf('async function fetchTickerPrice'), src.indexOf('await _fetchSinglePrice(yhSym, cgId)'));
+    const single = src.slice(src.indexOf('async function fetchTickerPrice'), src.indexOf('await _fetchSinglePrice(yhSym, cgId,'));
     expect(single).toContain('if (isManualPrice(h))');
   });
   it('se règle dans la fiche « Modifier » d\'une position, et se retire', () => {
