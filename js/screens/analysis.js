@@ -80,6 +80,7 @@ function renderAnalysis() {
   const sec=t=>`<div class="t-section px" style="padding-bottom:10px">${t}</div>`;
   return `<div class="analysis-top anim">${renderTopBar('', navLabel('analysis'))}</div>
   ${wealthCardHTML(d)}
+  ${netCardHTML(netNow(), { range: true })}
   ${sec('Grandes classes')}
   ${donutBlock('',buildSegs(d.byPocket,POCKET_C))}
   ${pocketNotesHTML(d, 'px pocket-note-an')}
@@ -100,6 +101,7 @@ function renderAnalysis() {
 SCREEN_BIND.analysis = function (el, id) {
     el.querySelector('#js-settings-btn')?.addEventListener('click', ()=>go('settings'));
     el.querySelector('#js-assistant-btn')?.addEventListener('click', ()=>go('assistant'));
+    bindNetCard(el, { range: true });   // évolution du patrimoine net (js/screens/net-chart.js)
     bindDcaProjection(el);   // projection du patrimoine (js/features/dca.js)
     // Délégation : un seul écouteur par élément écran (l'élément persiste entre les rendus)
     if (el._tgtBound) return;

@@ -460,6 +460,30 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .hperiod{padding:3px 10px;border-radius:14px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid var(--border);color:var(--text2);transition:all .15s}
 .hperiod.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .hist-wrap{position:relative;user-select:none}
+/* Accueil / Analyse : évolution du patrimoine net (js/screens/net-chart.js) */
+.nc-var{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.nc-var-txt{font-size:13px;color:rgba(255,255,255,.8)}
+.nc-var-txt b{color:#fff}
+.nc-title{font-size:11px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--text2)}
+.nc-chip{font-size:10px;font-weight:600;white-space:nowrap;color:var(--text3)}
+.nc-chip.real{color:var(--gain)}
+.nc-periods{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;background:var(--bg);border-radius:10px;padding:3px;margin-bottom:12px}
+.nc-period{height:30px;border:0;border-radius:8px;background:transparent;color:var(--text2);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.nc-period.on{background:var(--card2);color:var(--text);font-weight:800}
+.nc-axis{display:flex;justify-content:space-between;font-size:10px;color:var(--text3);margin-top:4px}
+.nc-legend{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);margin-top:8px}
+.nc-dot{width:7px;height:7px;border-radius:50%;border:2px solid #F59E0B}
+.nc-bar{display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden;margin:2px 0 8px}
+.nc-row{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:14px}
+.nc-key{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.home-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 20px 0}
+.home-tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;color:var(--text);font:inherit;cursor:pointer;min-height:44px}
+.home-tile:nth-child(3){grid-column:1/-1}
+.home-tile-k{font-size:12px;color:var(--text2)}
+.home-tile-v{font-size:17px;font-weight:800}
+.home-tile-s{font-size:11px;color:var(--text3)}
+.home-more{display:block;width:calc(100% - 40px);margin:14px 20px 0;min-height:46px;border-radius:14px;border:1px solid var(--border);background:transparent;color:var(--accent);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.nc-an{margin-bottom:18px}
 .hist-tip{position:absolute;top:4px;left:0;background:var(--card2);border:1px solid var(--border2);border-radius:8px;padding:4px 9px;font-size:11px;font-weight:700;pointer-events:none;opacity:0;transition:opacity .1s;white-space:nowrap;z-index:10}
 .hist-range{display:flex;justify-content:space-between;margin-top:3px}
 .hist-range span{font-size:10px;color:var(--text3)}
