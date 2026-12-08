@@ -159,7 +159,7 @@ function closePosModal(){
       k.startsWith(q)||v.name.toUpperCase().includes(q)
     ).slice(0,6);
     if(!matches.length){
-      const safe=q.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+      const safe=q.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
       acList.innerHTML=`<div class="ac-item ac-empty" data-search="${safe}">
         <span class="ac-tick">🔍</span>
         <span class="ac-name">Chercher « ${safe} » en ligne</span>
