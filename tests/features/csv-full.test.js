@@ -35,6 +35,12 @@ describe('lecture des cellules', () => {
     expect(F.csvfNum('')).toBe(null);
     expect(F.csvfNum('abc')).toBeNaN();
   });
+  it('notation scientifique (fichier écrit par un autre outil) : acceptée', () => {
+    expect(F.csvfNum('1e-7')).toBe(1e-7);
+    expect(F.csvfNum('1,2e-7')).toBe(1.2e-7);
+    expect(F.csvfNum('2E3')).toBe(2000);
+    expect(F.csvfNum('1e')).toBeNaN();
+  });
   it('dates AAAA-MM-JJ ou JJ/MM/AAAA ; une date impossible est refusée', () => {
     expect(F.csvfDate('2026-03-01')).toBe('2026-03-01');
     expect(F.csvfDate('01/03/2026')).toBe('2026-03-01');
@@ -185,6 +191,33 @@ describe('export puis réimport', () => {
     const again = plan([line, line], st({ accounts: p.accounts }));
     expect(again.dups).toHaveLength(1);
     expect(again.stats.tx).toBe(1);
+  });
+  it('intérêts d\'un livret : exportés « Intérêts », réimportés en INT (ni apport ni retrait)', () => {
+    const livret = { id: 'a1', name: 'Livret A', type: 'Livret A', currency: 'EUR', holdings: [],
+      cashflows: [{ id: 'c1', date: '2025-01-01', type: 'DEP', amount: 1000, ccy: 'EUR' }, { id: 'c2', date: '2025-12-31', type: 'INT', amount: 12.5, ccy: 'EUR' }] };
+    const out = F.csvfExport({ accounts: [livret], properties: [], credits: [] });
+    expect(out.text).toContain('Intérêts;2025-12-31;Livret A');
+    expect(out.text).not.toContain('Apport;2025-12-31');
+    const again = F.csvfPlan(F.csvfParse(F.csvfTable(out.text)), st());
+    expect(again.errors).toEqual([]);
+    expect(again.accounts[0].cashflows.map(c => [c.type, c.amount])).toEqual([['DEP', 1000], ['INT', 12.5]]);
+    expect(perf.accFlows(again.accounts[0], v => v)).toHaveLength(1);   // seul l'apport est un flux de performance
+    // réimporté par-dessus : doublon, pas un second mouvement
+    const twice = F.csvfPlan(F.csvfParse(F.csvfTable(out.text)), st({ accounts: again.accounts }));
+    expect(twice.stats.flows).toBe(0);
+    expect(twice.dups).toHaveLength(3);
+  });
+  it('petites quantités (crypto) : jamais de notation scientifique, les entiers gardent leurs zéros', () => {
+    const cto = { id: 'a1', name: 'Crypto', type: 'Compte-Titres Ordinaire', currency: 'EUR', cashflows: [],
+      holdings: [{ ticker: 'BTC', name: 'Bitcoin', type: 'Crypto', country: 'Inconnu', sector: 'Crypto', currency: 'EUR',
+        transactions: [{ date: '2026-01-02', type: 'BUY', qty: 0.0000001, price: 100000 }, { date: '2026-01-03', type: 'BUY', qty: 1234.5, price: 0.00000012 }] }] };
+    const out = F.csvfExport({ accounts: [cto], properties: [], credits: [] });
+    expect(out.text).not.toMatch(/\de-\d/);
+    expect(out.text).toContain(';0,0000001;100000');
+    expect(out.text).toContain(';1234,5;0,00000012');
+    const again = F.csvfPlan(F.csvfParse(F.csvfTable(out.text)), st());
+    expect(again.errors).toEqual([]);
+    expect(again.accounts[0].holdings[0].transactions.map(t => [t.qty, t.price])).toEqual([[1e-7, 100000], [1234.5, 1.2e-7]]);
   });
   it('comptes liés à un service ou suivis par une adresse : exclus de l\'export, refusés à l\'import', () => {
     const linked = { id: 'l', name: 'eToro', type: 'Compte-Titres Ordinaire', sync: { provider: 'etoro' }, holdings: [], cashflows: [] };

@@ -172,7 +172,7 @@ function openFullImport(table) {
   if (readErr.length && parsed.items.some(it => ['property', 'ploan', 'credit'].includes(it.nature)))
     return toast(`Import impossible : ${readErr.join(' et ')} sur cet appareil. Restaure une sauvegarde d'abord.`);
   const plan = csvfPlan(parsed, st);
-  _csvFull = { plan };
+  _csvFull = { plan, table };   // table : pour recalculer le plan sur l'état du moment de l'import (voir _csvApplyFull)
   const S_ = plan.stats, total = Object.values(S_).reduce((a, b) => a + b, 0);
   const chip = (n, label, color) => n ? `<span class="csvf-chip" style="color:${color}">${n} ${label}</span>` : '';
   const list = (rows, cls, max = 30) => rows.length ? `<div class="csvf-list ${cls}">${rows.slice(0, max).map(r => `<div><b>Ligne ${r.line}</b> · ${esc(r.msg)}</div>`).join('')}${rows.length > max ? `<div>… et ${rows.length - max} autre${rows.length - max > 1 ? 's' : ''}</div>` : ''}</div>` : '';
@@ -197,16 +197,25 @@ function openFullImport(table) {
   _csvShow(true);
 }
 function _csvApplyFull() {
-  const plan = _csvFull && _csvFull.plan;
-  if (!plan) return;
-  const S_ = plan.stats;
+  const shown = _csvFull && _csvFull.plan;
+  if (!shown) return;
+  const S_ = shown.stats, plan = shown;
   if (!Object.values(S_).some(Boolean)) { toast('Rien à importer'); return; }
   const run = () => {
     if ((S_.properties || S_.loans || S_.credits) && _csvFullReadErrors().length) { toast('Import impossible : biens ou crédits illisibles'); return; }
-    if ((S_.properties || S_.loans) && !imSave(plan.properties)) return;
-    if (S_.credits && !crSave(plan.credits)) return;
-    plan.accounts.forEach(a => { (a.holdings || []).forEach(h => recalcHolding(h)); a.value = accTotal(a); });
-    S.accounts = plan.accounts;
+    // Le plan montré a été calculé à l'ouverture de l'aperçu : on le recalcule sur l'état d'aujourd'hui (cours, synchros, adresses
+    // crypto ont pu changer entre-temps ; remplacer S.accounts par l'ancien plan écraserait ces changements). Si ce que l'import
+    // ajouterait n'est plus ce qui a été montré, on ne l'applique pas : on remontre l'aperçu à jour.
+    if (!_csvFull) return;   // aperçu fermé entre-temps
+    const table = _csvFull.table, fresh = csvfPlan(csvfParse(table), _csvFullState());
+    const sig = p => JSON.stringify([p.stats, p.errors.length, p.warnings.length, p.dups.length]);
+    if (sig(fresh) !== sig(shown)) { toast("Les données ont changé pendant l'aperçu : vérifie à nouveau"); openFullImport(table); return; }
+    const oldProps = imRead();
+    if ((S_.properties || S_.loans) && !imSave(fresh.properties)) return;
+    // Écriture en deux temps (biens puis crédits) : si la seconde échoue, on remet les biens comme avant, pas d'import à moitié fait
+    if (S_.credits && !crSave(fresh.credits)) { if (S_.properties || S_.loans) imSave(oldProps); return; }
+    fresh.accounts.forEach(a => { (a.holdings || []).forEach(h => recalcHolding(h)); a.value = accTotal(a); });
+    S.accounts = fresh.accounts;
     saveData();
     _csvFull = null;
     closeCsvModal();

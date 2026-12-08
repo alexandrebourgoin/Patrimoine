@@ -1,6 +1,6 @@
 // Import / export CSV « Mon Patrimoine » : un seul fichier pour tout ce que l'application gère.
 // Une ligne = un élément, désigné par la colonne « Nature » :
-//   Compte · Achat · Vente · Dividende · Apport · Retrait · Régularisation · Bien · Crédit immobilier · Crédit
+//   Compte · Achat · Vente · Dividende · Apport · Retrait · Intérêts · Régularisation · Bien · Crédit immobilier · Crédit
 // Les colonnes inutiles pour une nature restent vides. Spécification : claude/spec-csv-complet.md (projet).
 //
 // Fonctions PURES : l'état (comptes, biens, crédits) est passé en paramètre, rien n'est écrit ici.
@@ -25,6 +25,7 @@ const CSVF_NATURES = {
   div: ['Dividende', ['dividende', 'div', 'dividend']],
   dep: ['Apport', ['apport', 'versement', 'depot', 'deposit']],
   wit: ['Retrait', ['retrait', 'withdrawal']],
+  int: ['Intérêts', ['interets', 'interet', 'interest']],   // intérêts d'un livret : un mouvement à part, ni apport ni retrait
   adj: ['Régularisation', ['regularisation', 'solde', 'adjustment']],
   property: ['Bien', ['bien', 'immobilier', 'property']],
   ploan: ['Crédit immobilier', ['creditimmobilier', 'creditimmo', 'pretimmobilier', 'mortgage']],
@@ -72,7 +73,7 @@ function csvfNum(s) {
   const lc = t.lastIndexOf(','), ld = t.lastIndexOf('.');
   if (lc > ld) t = t.replace(/\./g, '').replace(',', '.');
   else if (lc !== -1) t = t.replace(/,/g, '');
-  return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : NaN;
+  return /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t) ? Number(t) : NaN;   // « 1e-7 » accepté (fichier écrit par un autre outil)
 }
 // Date : AAAA-MM-JJ, JJ/MM/AAAA, JJ-MM-AAAA, JJ.MM.AAAA → AAAA-MM-JJ ; vide → '' ; illisible ou impossible → null
 function csvfDate(s) {
@@ -145,7 +146,7 @@ function csvfParse(table) {
         items.push({ ...base, account: need('compte', 'Compte'), accType: r.typecompte || '', date: date('date', 'Date', true), ticker: code,
           name: r.nom || (isin && isin.name) || '', assetType: type || '', country: r.pays || '', sector: r.secteur || '', ccy: ccy(),
           qty: num('quantite', 'Quantité', { req: true, pos: true }), price: num('prix', nature === 'div' ? 'Dividende par titre (Prix)' : 'Prix', { req: true, pos: true }) });
-      } else if (nature === 'dep' || nature === 'wit') {
+      } else if (nature === 'dep' || nature === 'wit' || nature === 'int') {
         items.push({ ...base, account: need('compte', 'Compte'), accType: r.typecompte || '', date: date('date', 'Date', true),
           amount: num('montant', 'Montant', { req: true, pos: true }), ccy: ccy(), note: r.note || '' });
       } else if (nature === 'adj') {
@@ -231,9 +232,9 @@ function csvfPlan(parsed, st) {
   const r8 = v => _cfRound(v, 8);
 
   // 2. Apports et retraits (avant les achats : un PEA vérifie son plafond d'apports dans l'ordre du fichier)
-  items.filter(it => it.nature === 'dep' || it.nature === 'wit').forEach(it => {
+  items.filter(it => it.nature === 'dep' || it.nature === 'wit' || it.nature === 'int').forEach(it => {
     const a = accOf(it); if (!a) return;
-    const type = it.nature === 'dep' ? 'DEP' : 'WIT', ccy = it.ccy || a.currency || st.appCcy || 'EUR';
+    const type = { dep: 'DEP', wit: 'WIT', int: 'INT' }[it.nature], ccy = it.ccy || a.currency || st.appCcy || 'EUR';
     const key = ['f', a.id, it.date, type, r8(it.amount), ccy].join('|');
     if (takeDup(key, () => (a.cashflows || []).filter(c => c.date === it.date && c.type === type && r8(c.amount) === r8(it.amount) && (c.ccy || a.currency) === ccy).length))
       return dups.push({ line: it.line, msg: `${CSVF_NATURES[it.nature][0]} déjà présent` });
@@ -357,13 +358,18 @@ function csvfPlan(parsed, st) {
 function csvfExport(st) {
   const rows = [];
   const add = o => rows.push(CSVF_COLS.map(([k]) => o[k] ?? ''));
-  const n = v => (v === null || v === undefined || v === '') ? '' : String(_cfRound(+v, 8)).replace('.', ',');
+  // Jamais de notation scientifique (String(1e-7) = « 1e-7 », illisible au réimport) : 8 décimales, zéros de fin retirés
+  const n = v => {
+    if (v === null || v === undefined || v === '') return '';
+    const s = _cfRound(+v, 8).toFixed(8).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+    return (s === '-0' ? '0' : s).replace('.', ',');
+  };
   const skipped = [];
   (st.accounts || []).forEach(a => {
     if (a.sync || (a.wallets || []).length) { skipped.push(a.name); return; }
     add({ nature: 'Compte', compte: a.name, typecompte: a.type, etab: a.bank || '', devise: a.currency || '', date: a.startDate || '',
       part: a.share && a.share < 100 ? n(a.share) : '', taux: a.rate != null ? n(a.rate) : '', observateur: a.observer ? 'oui' : '' });
-    (a.cashflows || []).forEach(c => add({ nature: c.type === 'WIT' ? 'Retrait' : 'Apport', compte: a.name, date: c.date, montant: n(c.amount),
+    (a.cashflows || []).forEach(c => add({ nature: c.type === 'WIT' ? 'Retrait' : c.type === 'INT' ? 'Intérêts' : 'Apport', compte: a.name, date: c.date, montant: n(c.amount),
       devise: c.ccy || a.currency || '', note: c.note || '' }));
     (a.cashAdjust || []).forEach(x => Object.entries(x.balances || {}).forEach(([ccy, v]) =>
       add({ nature: 'Régularisation', compte: a.name, date: x.date, montant: n(v), devise: ccy })));

@@ -61,6 +61,14 @@ describe('saisie en cours', () => {
     t.api.dgMark(t.other);
     expect(t.api.dgDirtySheet()).toBeNull();
   });
+  it('simulateur de remboursement anticipé : des champs mais rien à enregistrer, jamais de confirmation', () => {
+    const t = setup(); const proceed = vi.fn();
+    t.other.id = 'er-sheet';   // même fenêtre ouverte que « other », sous l'identifiant du simulateur
+    t.api.dgMark(t.other);
+    expect(t.api.dgDirtySheet()).toBeNull();
+    expect(t.api.dirtyGuard(proceed)).toBe(false);
+    expect(t.calls.confirm).toBeNull();
+  });
   it('retour / Échap pendant la confirmation : ferme seulement la confirmation', () => {
     const t = setup({ confirmOpen: true }); const proceed = vi.fn();
     t.api.dgMark(t.sheet);
