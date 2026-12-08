@@ -61,22 +61,26 @@ function yahooCandidates(search, quotes) {
         quoteAt: typeof r.regularMarketTime === 'number' ? r.regularMarketTime * 1000 : null };
     });
 }
-// Recherche CoinGecko + cours → candidats { kind:'cg', id, ticker, type:'Crypto', name, place:'Crypto · rang N', currency:'USD', price, quoteAt }
-// Le symbole exact (AAVE) passe en tête, puis par capitalisation.
-function cgCandidates(search, prices, symbol) {
-  const want = String(symbol || '').toLowerCase();
+// Devises demandées à CoinGecko : une crypto se cote dans toutes, sans conversion (BTC en EUR, en CHF…)
+const CG_VS = 'usd,eur,chf,gbp,jpy';
+// Recherche CoinGecko + cours → candidats { kind:'cg', id, ticker, type:'Crypto', name, place:'Crypto · rang N', currency, price, quoteAt }
+// currency = la devise demandée (celle de la position) quand CoinGecko la donne, sinon USD. Le symbole exact (AAVE) passe en tête, puis par capitalisation.
+function cgCandidates(search, prices, symbol, ccy) {
+  const want = String(symbol || '').toLowerCase(), c0 = String(ccy || 'USD').toLowerCase();
   return ((search?.coins) || []).slice()
     .sort((a, b) => ((b.symbol || '').toLowerCase() === want) - ((a.symbol || '').toLowerCase() === want)
       || (a.market_cap_rank ?? 1e9) - (b.market_cap_rank ?? 1e9))
     .slice(0, 6)
     .map(c => ({ kind: 'cg', id: c.id, ticker: String(c.symbol || '').toUpperCase(), type: 'Crypto', name: `${c.name} (${String(c.symbol || '').toUpperCase()})`,
-      place: c.market_cap_rank ? `Crypto · rang ${c.market_cap_rank}` : 'Crypto', currency: 'USD',
-      price: typeof prices?.[c.id]?.usd === 'number' ? prices[c.id].usd : null,
+      place: c.market_cap_rank ? `Crypto · rang ${c.market_cap_rank}` : 'Crypto',
+      ...(typeof prices?.[c.id]?.[c0] === 'number' ? { currency: c0.toUpperCase(), price: prices[c.id][c0] }
+        : { currency: 'USD', price: typeof prices?.[c.id]?.usd === 'number' ? prices[c.id].usd : null }),
       quoteAt: typeof prices?.[c.id]?.last_updated_at === 'number' ? prices[c.id].last_updated_at * 1000 : null }));
 }
 
 // ── Recherches réseau (dépend, À L'APPEL, de PROXY_URL) ──
-async function symbolSearch(query, crypto) {
+// ccy : devise de la position (une crypto est alors proposée directement dans cette devise)
+async function symbolSearch(query, crypto, ccy) {
   query = String(query || '').trim();
   if (!query) return [];
   if (crypto) {
@@ -87,11 +91,11 @@ async function symbolSearch(query, crypto) {
     let p = {};
     if (ids.length) {
       try {
-        const r2 = await fetch('https://api.coingecko.com/api/v3/simple/price?vs_currencies=usd&include_last_updated_at=true&ids=' + ids.map(encodeURIComponent).join(','), { signal: AbortSignal.timeout(10000) });
+        const r2 = await fetch('https://api.coingecko.com/api/v3/simple/price?vs_currencies=' + CG_VS + '&include_last_updated_at=true&ids=' + ids.map(encodeURIComponent).join(','), { signal: AbortSignal.timeout(10000) });
         if (r2.ok) p = await r2.json();
       } catch (e) {}
     }
-    return cgCandidates(s, p, query);
+    return cgCandidates(s, p, query, ccy);
   }
   const r = await fetch(PROXY_URL + '?search=' + encodeURIComponent(query), { signal: AbortSignal.timeout(12000) });
   if (!r.ok) throw new Error('Recherche indisponible (' + r.status + ')');
@@ -107,8 +111,8 @@ async function symbolSearch(query, crypto) {
   return yahooCandidates(s, qs);
 }
 // Ajout d'une position : bourse et cryptos interrogées ensemble (une source en panne n'empêche pas l'autre)
-async function symbolSearchAll(query) {
-  const [y, c] = await Promise.allSettled([symbolSearch(query, false), symbolSearch(query, true)]);
+async function symbolSearchAll(query, ccy) {
+  const [y, c] = await Promise.allSettled([symbolSearch(query, false), symbolSearch(query, true, ccy)]);
   const ok = [y, c].filter(r => r.status === 'fulfilled').flatMap(r => r.value);
   if (!ok.length && y.status === 'rejected' && c.status === 'rejected') throw y.reason;
   return ok;

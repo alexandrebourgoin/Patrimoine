@@ -190,9 +190,10 @@ function loadHistory() {
   } catch(e) { _historyCache = {}; }
   return _historyCache;
 }
-function saveHistory(ticker, series, currency) {
+// extra (facultatif) : { cgCcy } = devise réelle d'une série CoinGecko (les anciennes séries crypto étaient toujours en USD)
+function saveHistory(ticker, series, currency, extra) {
   const all = loadHistory();
-  all[ticker] = { series, currency: currency || 'EUR', fetchedAt: Date.now() };
+  all[ticker] = { series, currency: currency || 'EUR', fetchedAt: Date.now(), ...(extra || {}) };
   _historyCache = all;
   try { localStorage.setItem(STORE_HISTORY, JSON.stringify(all)); } catch(e) {}
 }

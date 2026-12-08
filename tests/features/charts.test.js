@@ -206,3 +206,17 @@ describe('chartWidth — largeur d\'un graphique', () => {
     expect(widthFor(100, 72)).toBe(160);
   });
 });
+
+describe('historique crypto dans la devise de la position', () => {
+  const FX = { EUR: 1, USD: 1.1 };
+  const C = loadClassic('js/features/charts.js', { globals: { S, PU: { toRefCcy: (v, f, fx, t) => v * fx[t] / fx[f] }, FX_RATES: FX }, exports: ['_histInCcy'] });
+  const hist = (extra) => ({ series: [{ d: '2026-12-01', c: 110 }], currency: 'EUR', ...extra });
+  it('ancienne série crypto (en USD, sans cgCcy) d\'une position en EUR : convertie', () => {
+    expect(C._histInCcy(hist(), { type: 'Crypto', currency: 'EUR' }).series[0].c).toBeCloseTo(100);
+  });
+  it('série déjà dans la bonne devise, ou action : inchangée', () => {
+    expect(C._histInCcy(hist({ cgCcy: 'EUR' }), { type: 'Crypto', currency: 'EUR' }).series[0].c).toBe(110);
+    expect(C._histInCcy(hist(), { type: 'Action', currency: 'EUR' }).series[0].c).toBe(110);
+    expect(C._histInCcy(null, { currency: 'EUR' })).toBe(null);
+  });
+});

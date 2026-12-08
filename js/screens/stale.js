@@ -133,7 +133,7 @@ async function symbolSheetSearch() {
   if (!q) { list.innerHTML = ''; return; }
   list.innerHTML = '<div class="t-sm" style="padding:14px 0">Recherche…</div>';
   try {
-    const res = ref.retitle ? await symbolSearchAll(q) : await symbolSearch(q, ref.crypto);
+    const res = ref.retitle ? await symbolSearchAll(q, ref.currency) : await symbolSearch(q, ref.crypto, ref.currency);
     if (_sym !== ref) return;   // fenêtre fermée ou rouverte entre-temps
     ref.results = res;
     list.innerHTML = symbolResultsHTML(res, ref.currency);
