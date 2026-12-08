@@ -45,7 +45,7 @@ describe('Comptes : affichage', () => {
     expect(dom.querySelector('.accg-total').textContent).toBe(num(10000));
     expect(dom.querySelectorAll('.accg-bar span')).toHaveLength(2);
     expect(dom.querySelector('.accg-leg').textContent).toContain('Bourse et crypto 60 %');
-    expect(dom.querySelector('.accg-leg').textContent).toContain('Livrets et comptes courants 40 %');
+    expect(dom.querySelector('.accg-leg').textContent).toContain('Comptes courants 40 %');
   });
   it('un seul groupe : ni barre ni légende ; groupe sans valeur : absent de la barre', () => {
     expect(parseHTML(make({ accounts: [acc()] }).renderComptes()).querySelector('.accg-bar')).toBeNull();
@@ -55,7 +55,7 @@ describe('Comptes : affichage', () => {
   it('groupes dans l\'ordre, avec nombre de comptes (pluriel), part du financier (virgule) et total', () => {
     const t = make(); const dom = parseHTML(t.renderComptes());
     const heads = dom.querySelectorAll('.accg-head');
-    expect(heads.map(h => h.dataset.agroup)).toEqual(['bourse', 'livret']);
+    expect(heads.map(h => h.dataset.agroup)).toEqual(['bourse', 'courant']);
     expect(heads[0].textContent).toContain('2 comptes');
     expect(heads[0].textContent).toContain('80 % du financier');
     expect(heads[1].textContent).toContain('1 compte');
@@ -70,10 +70,10 @@ describe('Comptes : affichage', () => {
   it('groupe replié : liste des comptes absente, aria-expanded faux, chevron « vers la droite »', () => {
     const t = make({ S: { accGroupsClosed: ['bourse'] } }); const dom = parseHTML(t.renderComptes());
     expect(dom.querySelector('[data-glist="bourse"]')).toBeNull();
-    expect(dom.querySelector('[data-glist="livret"]')).toBeTruthy();
+    expect(dom.querySelector('[data-glist="courant"]')).toBeTruthy();
     expect(dom.querySelector('[data-agroup="bourse"]').getAttribute('aria-expanded')).toBe('false');
     expect(dom.querySelector('[data-agroup="bourse"] path').getAttribute('d')).toBe('M9 6l6 6-6 6');
-    expect(dom.querySelector('[data-agroup="livret"] path').getAttribute('d')).toBe('M6 9l6 6 6-6');
+    expect(dom.querySelector('[data-agroup="courant"] path').getAttribute('d')).toBe('M6 9l6 6 6-6');
   });
   it('carte en liste : nom échappé, sous-titre, valeur, pastille du type, bouton d\'actions', () => {
     const dom = parseHTML(make().renderComptes());
@@ -160,7 +160,7 @@ describe('Comptes : interactions', () => {
   });
   it('vue liste : glisser-déposer branché sur chaque groupe ; vue grille : jamais', () => {
     const l = make().mount();
-    expect(l.calls.filter(c => c[0] === 'bindAccDrag').map(c => c[1].dataset.glist)).toEqual(['bourse', 'livret']);
+    expect(l.calls.filter(c => c[0] === 'bindAccDrag').map(c => c[1].dataset.glist)).toEqual(['bourse', 'courant']);
     const g = make({ S: { accountsView: 'grid' } }).mount();
     expect(g.calls.filter(c => c[0] === 'bindAccDrag')).toHaveLength(0);
   });
@@ -170,14 +170,14 @@ describe('Comptes : interactions', () => {
     expect(t.S.accGroupsClosed).toEqual(['bourse']);
     expect(t.calls).toEqual([['saveSettings'], ['renderScreen', 'comptes']]);
     expect(t.getSkip()).toBe(true);
-    t.S.accGroupsClosed = ['bourse', 'livret']; t.calls.length = 0;
+    t.S.accGroupsClosed = ['bourse', 'courant']; t.calls.length = 0;
     t.el.querySelector('[data-agroup="bourse"]').click();
-    expect(t.S.accGroupsClosed).toEqual(['livret']);
+    expect(t.S.accGroupsClosed).toEqual(['courant']);
   });
   it('groupes jamais repliés auparavant (réglage absent) : le premier repli fonctionne', () => {
     const t = make({ S: { accGroupsClosed: undefined } }).mount();
-    t.el.querySelector('[data-agroup="livret"]').click();
-    expect(t.S.accGroupsClosed).toEqual(['livret']);
+    t.el.querySelector('[data-agroup="courant"]').click();
+    expect(t.S.accGroupsClosed).toEqual(['courant']);
   });
   it('+ : ouvre la création d\'un compte ; bouton de vue : bascule liste ↔ grille, sauvegarde et redessine', () => {
     const t = make().mount(); t.calls.length = 0;

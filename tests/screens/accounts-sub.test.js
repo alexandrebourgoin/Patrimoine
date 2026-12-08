@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
 const A = loadClassic('js/screens/accounts.js', {
-  globals: { SCREEN_BIND: {}, ACCOUNT_TYPE_INFO: { 'PEA-PME': {}, 'Livret A': {} }, isSavingsAccount: a => a.type === 'Livret A' },
+  globals: { SCREEN_BIND: {}, ACCOUNT_TYPE_INFO: { 'PEA-PME': {}, 'Livret A': {}, 'Compte courant': {} }, isSavingsAccount: a => a.type === 'Livret A' || a.type === 'Compte courant' },
   exports: ['accListSub'],
 });
 
@@ -14,6 +14,10 @@ describe('liste des comptes : sous-titre', () => {
   });
   it('livret sans titres : taux', () => {
     expect(A.accListSub({ type: 'Livret A', holdings: [], rate: 1.7, bank: 'BNP' })).toBe('1,7 % · BNP');
+  });
+  it('livret sans taux : « Livret » ; compte courant : jamais « Livret »', () => {
+    expect(A.accListSub({ type: 'Livret A', holdings: [], bank: 'BNP' })).toBe('Livret · BNP');
+    expect(A.accListSub({ type: 'Compte courant', holdings: [], bank: 'BNP' })).toBe('Compte courant · BNP');
   });
   it('type hors liste (données anciennes) : écrit en clair', () => {
     expect(A.accListSub({ type: 'SCPI', holdings: [], bank: 'X' })).toBe('SCPI · 0 valeur · X');

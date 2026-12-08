@@ -78,7 +78,7 @@ describe('modale de compte : devise et type', () => {
   it('création : types regroupés par catégorie, sans « Autre… » ni SCPI / métaux / compte à terme, avec « Compte courant »', () => {
     setup(); api.openAccModal();
     const html = dom.els['acc-type'].innerHTML;
-    expect([...html.matchAll(/<optgroup label="([^"]+)">/g)].map(m => m[1])).toEqual(['Bourse et crypto', 'Assurance-vie et retraite', 'Livrets et comptes courants']);
+    expect([...html.matchAll(/<optgroup label="([^"]+)">/g)].map(m => m[1])).toEqual(['Bourse et crypto', 'Assurance-vie et retraite', 'Comptes courants', 'Livrets']);
     for (const gone of ['Autre…', 'SCPI', 'Métaux', 'Compte à terme']) expect(html.includes(gone)).toBe(false);
     expect(html.includes('Compte courant')).toBe(true);
     expect(html.indexOf('LDDS')).toBeGreaterThan(html.indexOf('Épargne disponible'));

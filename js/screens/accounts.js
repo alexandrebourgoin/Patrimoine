@@ -6,15 +6,15 @@
 function accListSub(a) {
   const known = typeof ACCOUNT_TYPE_INFO !== 'undefined' && ACCOUNT_TYPE_INFO[a.type];
   const savings = typeof isSavingsAccount === 'function' && isSavingsAccount(a) && !(a.holdings || []).length;
-  const what = savings ? (a.rate != null ? `${String(a.rate).replace('.', ',')} %` : 'Livret')
+  const what = savings ? (a.rate != null ? `${String(a.rate).replace('.', ',')} %` : a.type === 'Compte courant' ? 'Compte courant' : 'Livret')   // un compte courant n'est pas un « livret »
     : (n => `${n} valeur${n > 1 ? 's' : ''}`)((typeof openHoldings === 'function' ? openHoldings(a.holdings) : a.holdings).length);   // positions soldées non comptées
   return [known ? '' : (a.type || ''), what, a.bank || ''].filter(Boolean).join(' · ');
 }
 
-// ── GROUPES ── les 3 catégories du choix du type à la création (ACCOUNT_TYPE_GROUPS, js/features/account-rules.js) :
-// Bourse et crypto, Assurance-vie et retraite, Livrets et comptes courants. Couleur = celle de la catégorie (--tp-<tone>).
+// ── GROUPES ── les 4 catégories du choix du type à la création (ACCOUNT_TYPE_GROUPS, js/features/account-rules.js) :
+// Bourse et crypto, Assurance-vie et retraite, Comptes courants, Livrets. Couleur = celle de la catégorie (--tp-<tone>).
 // Un type hors liste (données anciennes : SCPI, saisie libre…) est rangé d'après son nom. L'ordre des comptes est conservé dans chaque groupe.
-const _ACC_GROUPS_FALLBACK = [{ label: 'Bourse et crypto', tone: 'bourse' }, { label: 'Assurance-vie et retraite', tone: 'retraite' }, { label: 'Livrets et comptes courants', tone: 'livret' }];
+const _ACC_GROUPS_FALLBACK = [{ label: 'Bourse et crypto', tone: 'bourse' }, { label: 'Assurance-vie et retraite', tone: 'retraite' }, { label: 'Comptes courants', tone: 'courant' }, { label: 'Livrets', tone: 'livret' }];
 function accGroupList() {
   const src = typeof ACCOUNT_TYPE_GROUPS !== 'undefined' ? ACCOUNT_TYPE_GROUPS : _ACC_GROUPS_FALLBACK;
   return src.map(g => ({ k: g.tone, label: g.label, color: `var(--tp-${g.tone})` }));
@@ -23,7 +23,8 @@ function accGroup(a) {
   const tone = typeof accTypeTone === 'function' ? accTypeTone(a.type) : '';
   if (tone) return tone;
   const t = (a.type || '').toLowerCase();
-  if (/courant|\b(livret|ldds|lep|pel|cel)\b|à terme|épargne suisse/.test(t)) return 'livret';
+  if (/courant/.test(t)) return 'courant';
+  if (/\b(livret|ldds|lep|pel|cel)\b|à terme|épargne suisse/.test(t)) return 'livret';
   if (/assurance|pilier|retraite|\bper\b|épargne salariale/.test(t)) return 'retraite';
   return 'bourse';
 }

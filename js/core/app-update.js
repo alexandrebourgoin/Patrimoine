@@ -16,6 +16,10 @@
 //     autre. → recharge dès qu une fenêtre ouverte se ferme (plus seulement au prochain passage en arrière-plan), et
 //     contrôle au démarrage, au retour sur l app et au retour depuis le cache de navigation (pageshow) : si le cache de
 //     la version de la page n existe plus alors qu un autre existe, la page est périmée → rechargement (une fois).
+//  4. Message « Mise à jour en cours… » (puis « Mise à jour effectuée ») : un redémarrage qui arrive tout seul au lancement
+//     déroutait. L écran de message apparaît dès que la nouvelle version commence à s installer (sauf fenêtre de saisie
+//     ouverte), reste jusqu au rechargement, et le rechargement affiche brièvement « effectuée » (repère dans
+//     window.name, comme la garde anti-boucle : propre à l onglet, rien dans les données ni dans le stockage).
 // localStorage (comptes, réglages, DCA, immobilier…) n est jamais touché.
 
 let _updating = false;
@@ -23,6 +27,51 @@ let _swReg = null;
 let _reloadPending = false;
 // Au premier lancement il n y a pas encore de SW : sa prise de contrôle ne doit pas recharger la page.
 const _swHadController = typeof navigator !== 'undefined' && !!navigator.serviceWorker?.controller;
+
+// ── Message de mise à jour (#update-overlay, styles dans mon-patrimoine.css) ──
+// Jetons « préfixe:valeur » séparés par | dans window.name (conservé au rechargement de l onglet) : garde anti-boucle et
+// repère de mise à jour y cohabitent. v absent = lecture ; v vide = suppression du jeton.
+function _nameTok(p, v) {
+  try {
+    const all = String(window.name || '').split('|').filter(Boolean);
+    if (v === undefined) { const t = all.find(x => x.startsWith(p + ':')); return t ? t.slice(p.length + 1) : null; }
+    const rest = all.filter(x => !x.startsWith(p + ':'));
+    if (v) rest.push(p + ':' + v);
+    window.name = rest.join('|');
+  } catch (e) { return null; }
+}
+const _UPD_KEY = 'updated-from';
+let _updTimer = null;
+function _updHide() {
+  clearTimeout(_updTimer); _updTimer = null;
+  try {
+    const el = document.getElementById('update-overlay');
+    if (!el) return;
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 250);
+  } catch (e) {}
+}
+// done = false : « en cours » (roue) ; true : « effectuée » (coche). Sans effet si le DOM n est pas disponible.
+function _updShow(done, sub) {
+  try {
+    let el = document.getElementById('update-overlay');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'update-overlay';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      (document.body || document.documentElement).appendChild(el);
+    }
+    el.classList.remove('out');
+    el.innerHTML = '<div class="upd-box"><div class="upd-ico' + (done ? ' ok' : '') + '">' + (done ? '✓' : '<span class="upd-spin"></span>') + '</div>'
+      + '<div class="upd-title">' + (done ? 'Mise à jour effectuée' : 'Mise à jour en cours…') + '</div>'
+      + '<div class="upd-sub">' + (sub || '') + '</div></div>';
+    clearTimeout(_updTimer);
+    _updTimer = setTimeout(_updHide, done ? 1600 : 20000);   // garde-fou : jamais d écran bloqué si l installation traîne
+  } catch (e) {}
+}
+// Repère laissé juste avant un rechargement dû à une mise à jour : la page suivante annonce « effectuée »
+function _updMark() { _nameTok(_UPD_KEY, typeof APP_VERSION === 'string' ? APP_VERSION : '?'); }
 
 // Une fenêtre de saisie ouverte (modale, tiroir) : on ne recharge pas sous les doigts de l utilisateur.
 function _appBusy() {
@@ -38,20 +87,19 @@ function _reloadForNewVersion() {
   }
   if (_reloadWait) { clearInterval(_reloadWait); _reloadWait = null; }
   _reloadPending = 'done';
+  _updMark();
+  _updShow(false, 'L’application va redémarrer');
   location.reload();
 }
 
 // Page périmée : le service worker a déjà remplacé le cache de la version de la page (patrimoine-vNN ↔ 1.11.NN, voir sw.js).
 // Garde anti-boucle si le cache reste introuvable après le rechargement (ex. version et cache non alignés) : notée dans
-// window.name, conservé par l onglet au rechargement (l état de l historique est réécrit par back-handler.js au
-// démarrage) — aucun stockage, rien à sauvegarder.
+// window.name (jeton stale-reload), conservé par l onglet au rechargement (l état de l historique est réécrit par
+// back-handler.js au démarrage) — aucun stockage, rien à sauvegarder.
 // APP_VERSION est défini par mon-patrimoine.js, chargé APRÈS ce fichier : lu à l appel.
 function _appCache() { return typeof APP_VERSION === 'string' ? 'patrimoine-v' + APP_VERSION.split('.')[2] : null; }
 function _staleGuard(v) {
-  try {
-    if (v === undefined) return (/^stale-reload:(.+)$/.exec(window.name || '') || [])[1] || null;
-    window.name = v ? 'stale-reload:' + v : '';
-  } catch (e) { return null; }
+  return _nameTok('stale-reload', v);
 }
 async function _checkStalePage() {
   const _APP_CACHE = _appCache();
@@ -110,7 +158,16 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js')
-      .then(reg => { _swReg = reg; console.log('[SW] Registered, scope:', reg.scope); })
+      .then(reg => {
+        _swReg = reg; console.log('[SW] Registered, scope:', reg.scope);
+        // Nouvelle version qui s installe alors qu une ancienne est en service : on prévient avant le redémarrage
+        reg.addEventListener?.('updatefound', () => {
+          const w = reg.installing;
+          if (!w || !navigator.serviceWorker.controller || _appBusy()) return;
+          _updShow(false, 'L’application va redémarrer');
+          w.addEventListener('statechange', () => { if (w.state === 'redundant') _updHide(); });   // installation échouée : on reste sur l ancienne
+        });
+      })
       .catch(err => console.warn('[SW] Registration failed:', err));
     _checkStalePage();
   });
@@ -124,3 +181,19 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     }
   });
 }
+
+// Après un rechargement dû à une mise à jour : « Mise à jour effectuée » un instant (affiché tout de suite, avant le
+// premier rendu ; APP_VERSION, défini par mon-patrimoine.js chargé après ce fichier, est lu au tour suivant).
+try {
+  const _from = _nameTok(_UPD_KEY);
+  if (_from != null) {
+    _nameTok(_UPD_KEY, '');
+    _updShow(true, '');
+    setTimeout(() => {
+      if (typeof APP_VERSION === 'string' && _from !== APP_VERSION) {
+        const sub = document.querySelector('#update-overlay .upd-sub');
+        if (sub) sub.textContent = _from && _from !== '?' ? 'Version ' + _from + ' → ' + APP_VERSION : 'Version ' + APP_VERSION;
+      } else _updHide();   // même version : rien à annoncer
+    }, 0);
+  }
+} catch (e) {}
