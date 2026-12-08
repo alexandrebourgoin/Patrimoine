@@ -26,6 +26,7 @@ const SHELL = [
   './js/data/changelog.js',
   './js/core/screens.js',
   './js/core/modals.js',
+  './js/core/dirty-guard.js',
   './js/core/storage.js',
   './js/core/themes.js',
   './js/core/ui.js',
