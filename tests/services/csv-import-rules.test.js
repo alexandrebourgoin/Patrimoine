@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Import CSV : les règles du compte de destination s'appliquent (js/features/account-rules.js).
+// Import CSV : les règles du compte de destination sont vérifiées mais ne bloquent plus (05/12) : on prévient, on importe, on signale.
 const { SECURITIES_DB } = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB'] });
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'allowedAssetTypes', 'csvRejectedTickers', 'accTypeLimitError'] });
+const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'allowedAssetTypes', 'csvRejectedTickers', 'accTypeLimitError', 'csvGuessSecurity', 'accRuleProblems'] });
 const PEA = "Plan d'Épargne en Actions (PEA)";
 const row = (ticker, over = {}) => ({ ticker, name: ticker, date: '2024-01-10', type: 'BUY', qty: 1, price: 10, ...over });
 
@@ -18,8 +18,25 @@ describe('csvRejectedTickers', () => {
     const r = rules.csvRejectedTickers(pea, [row(US), row(US, { date: '2024-02-01' }), row(FR)], SECURITIES_DB);
     expect(r).toEqual([{ ticker: US, reason: 'PEA : actions européennes uniquement' }]);
   });
-  it('un titre inconnu de la base (pays « Inconnu ») est refusé sur un PEA : on demande de préciser le pays', () => {
+  it('un titre inconnu de la base sans place de cotation (pays « Inconnu ») est signalé sur un PEA : on demande de préciser le pays', () => {
     expect(rules.csvRejectedTickers(pea, [row('ZZZUNKNOWN')], SECURITIES_DB)).toEqual([{ ticker: 'ZZZUNKNOWN', reason: 'PEA : indique le pays (France ou UE)' }]);
+  });
+  it('titre inconnu : ETF reconnu à son nom, pays de l\'action déduit de la place (.PA = France)', () => {
+    expect(rules.csvGuessSecurity('PSP5.PA', 'Amundi PEA S&P 500 UCITS ETF Acc')).toEqual({ type: 'ETF', country: 'France' });
+    expect(rules.csvGuessSecurity('ALKLH.PA', 'Klea Holding')).toEqual({ type: 'Action', country: 'France' });
+    expect(rules.csvGuessSecurity('SAP.DE', 'SAP')).toEqual({ type: 'Action', country: 'Allemagne' });
+    expect(rules.csvGuessSecurity('XYZ', 'Truc')).toEqual({ type: 'Action', country: 'Inconnu' });
+  });
+  it('le PEA Trade Republic de Julien (titres absents de la base, suffixe .PA) : plus rien de signalé', () => {
+    const rows = [['PSP5.PA', 'Amundi PEA S&P 500 UCITS ETF Acc'], ['MC', 'LVMH'], ['AI', 'Air Liquide'], ['ALKLH.PA', 'Klea Holding (ex-Visiomed)'],
+      ['GPEA.PA', 'Amundi PEA Global (MSCI ACWI) UCITS ETF Acc'], ['LQQ.PA', 'Amundi Nasdaq-100 Daily (2x) Leveraged UCITS ETF Acc'], ['SAN', 'Sanofi']]
+      .map(([t, name]) => row(t, { name }));
+    expect(rules.csvRejectedTickers(pea, rows, SECURITIES_DB)).toEqual([]);
+  });
+  it('positions non conformes d\'un compte (pour « À surveiller ») : ouvertes seulement, avec la raison', () => {
+    const a = { name: 'PEA', type: PEA, holdings: [{ ticker: US, type: 'Action', country: 'USA', quantity: 2 }, { ticker: 'OLD', type: 'Action', country: 'USA', quantity: 0 }, { ticker: FR, type: 'Action', country: 'France', quantity: 1 }] };
+    expect(rules.accRuleProblems([a, { type: PEA, sync: {}, holdings: a.holdings }]).map(x => x.holdings.map(y => [y.h.ticker, y.reason])))
+      .toEqual([[[US, 'PEA : actions européennes uniquement']]]);
   });
   if (CRYPTO) it('refuse une crypto sur un compte-titres', () => {
     expect(rules.csvRejectedTickers({ type: 'Compte-Titres Ordinaire', holdings: [] }, [row(CRYPTO)], SECURITIES_DB)[0].reason).toBe('Crypto interdite sur ce type de compte');
@@ -47,7 +64,7 @@ describe('confirmImport', () => {
       globals: {
         ...rules, S, SECURITIES_DB, ISIN_MAP: {}, document: { ...dom, querySelectorAll: () => [] }, toast: m => toasts.push(m), esc: s => String(s), registerModal() {},
         recalcHolding(h) { h.quantity = h.transactions.reduce((q, t) => (t.type === 'BUY' ? q + t.qty : t.type === 'SELL' ? q - t.qty : q), 0); },
-        accTotal: () => 7, saveData() { calls.saved++; }, refreshMain() { calls.main++; }, haptic() {}, openConfirm: (m, cb) => { calls.confirm = { m, cb }; },
+        accTotal: () => 7, saveData() { calls.saved++; }, refreshMain() { calls.main++; }, haptic() {}, openConfirm: (m, cb, ok, onCancel) => { calls.confirm = { m, cb, ok, onCancel, sheetShown: dom.els['csv-modal-sheet']?.classList.on.has('show') }; },
         // Fenêtre de création de compte (js/modals/account.js) : simulée, elle crée le compte puis rend la main à l'import
         openAccModal(onDone, opts) { calls.accModal++; calls.accDone = onDone; calls.accOpts = opts; },
       },
@@ -57,16 +74,26 @@ describe('confirmImport', () => {
   // Charge les lignes en attente par le chemin réel : openImportPreview(rows, …) les mémorise
   const load = rows => { api.openImportPreview(rows, 'Générique', new Set()); };
 
-  it('compte existant : les titres autorisés sont importés après confirmation de ceux qui sont refusés', () => {
+  it('compte existant : un titre non conforme est importé quand même, après avoir prévenu (jamais bloquant)', () => {
     const a = acc(); S.accounts = [a]; selected = 'a1';
     load([row(FR), row(US)]);
     api.confirmImport();
     expect(a.holdings).toEqual([]);                           // rien avant confirmation
-    expect(calls.confirm.m).toBe(`1 titre refusé par les règles du compte : ${US} (PEA : actions européennes uniquement). Importer le reste ?`);
+    expect(calls.confirm.m).toBe(`1 titre à vérifier (règles du compte) : ${US} (PEA : actions européennes uniquement). Ils sont importés quand même et signalés dans « À surveiller » : corrige ensuite leur type ou leur pays.`);
     calls.confirm.cb();
-    expect(a.holdings.map(h => h.ticker)).toEqual([FR]);
+    expect(a.holdings.map(h => h.ticker)).toEqual([FR, US]);
     expect(a.value).toBe(7);
-    expect(toasts.at(-1)).toBe('1 mouvement importé ✓');
+    expect(toasts.at(-1)).toBe('2 mouvements importés ✓');
+  });
+  it('la question passe devant : la fenêtre d\'import est masquée pendant la confirmation, et revient si on annule', () => {
+    const a = acc(); S.accounts = [a]; selected = 'a1';
+    load([row(US)]);
+    api.confirmImport();
+    expect(calls.confirm.sheetShown).toBe(false);
+    expect(calls.confirm.ok).toBe('Importer');
+    calls.confirm.onCancel();
+    expect(dom.els['csv-modal-sheet'].classList.on.has('show')).toBe(true);
+    expect(a.holdings).toEqual([]);
   });
   it('rien de refusé : import direct, sans confirmation', () => {
     const a = acc(); S.accounts = [a]; selected = 'a1';
@@ -75,13 +102,13 @@ describe('confirmImport', () => {
     expect(calls.confirm).toBeNull();
     expect(a.holdings).toHaveLength(1);
   });
-  it('tout est refusé : aucun import, message explicite', () => {
+  it('tout est non conforme : importé quand même après avoir prévenu', () => {
     const a = acc(); S.accounts = [a]; selected = 'a1';
     load([row(US)]);
     api.confirmImport();
-    expect(a.holdings).toEqual([]);
-    expect(toasts.at(-1)).toBe(`Import refusé : ${US} (PEA : actions européennes uniquement)`);
-    expect(calls.saved).toBe(0);
+    calls.confirm.cb();
+    expect(a.holdings.map(h => h.ticker)).toEqual([US]);
+    expect(calls.saved).toBe(1);
   });
   it('« Créer un nouveau compte » : l\'import se masque et la fenêtre de création habituelle s\'ouvre', () => {
     load([row(FR)]);
@@ -103,11 +130,11 @@ describe('confirmImport', () => {
     expect(dom.els['csv-acc-select'].value).toBe('n1');
     expect(dom.els['csv-acc-select'].innerHTML).toContain('Nouveau PEA');
     api.confirmImport();
-    expect(calls.confirm.m).toContain(US);   // règles du PEA préparé : action américaine refusée
+    expect(calls.confirm.m).toContain(US);   // règles du PEA préparé : action américaine signalée
     expect(S.accounts).toEqual([]);
     calls.confirm.cb();
     expect(S.accounts).toEqual([created]);
-    expect(created.holdings.map(h => h.ticker)).toEqual([FR]);
+    expect(created.holdings.map(h => h.ticker)).toEqual([US, FR]);
   });
   it('import annulé (fermeture ou refus de la confirmation) : le compte préparé n\'est jamais créé', () => {
     load([row(US), row(FR)]);
@@ -121,13 +148,14 @@ describe('confirmImport', () => {
     expect(toasts.at(-1)).toBe('Compte introuvable');
     expect(S.accounts).toEqual([]);
   });
-  it('compte préparé mais tout est refusé : aucun compte créé', () => {
+  it('compte préparé, tout non conforme : prévenu, puis compte créé avec les titres', () => {
     load([row(US)]);
     selected = '__new__'; api.confirmImport();
     selected = undefined; calls.accDone(acc({ id: 'n1', name: 'Nouveau PEA' }));
     api.confirmImport();
-    expect(toasts.at(-1)).toContain('Import refusé');
     expect(S.accounts).toEqual([]);
+    calls.confirm.cb();
+    expect(S.accounts.map(a => a.holdings.length)).toEqual([1]);
   });
   it('compte préparé devenu interdit entre-temps (un seul PEA) : ni compte ni import', () => {
     load([row(FR)]);
@@ -161,7 +189,7 @@ describe('confirmImport', () => {
     const a = acc(); S.accounts = [a]; selected = 'a1';
     load([row(FR), row('ZZZ1'), row(US)]);
     api.confirmImport();
-    expect(calls.confirm.m).toMatch(/^2 titres refusés par les règles du compte : ZZZ1 \(.*\), /);
+    expect(calls.confirm.m).toMatch(/^2 titres à vérifier \(règles du compte\) : ZZZ1 \(.*\), /);
   });
 });
 
