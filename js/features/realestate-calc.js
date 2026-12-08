@@ -22,7 +22,8 @@ const _imPct = v => v === undefined || (_imFinite(v) && v > 0 && v <= 100);
 function _imLoanValid(L) {
   return !!L && typeof L === 'object' && _imPct(L.debtShare) && _imFinite(L.amount) && L.amount > 0 && _imFinite(L.years) && L.years > 0
     && _imNonNeg(L.rate ?? 0) && _imNonNeg(L.payment ?? 0) && _imNonNeg(L.insurance ?? 0)
-    && (!L.first || IMMO_DATE_RE.test(L.first)) && (L.label === undefined || typeof L.label === 'string');
+    && (!L.first || IMMO_DATE_RE.test(L.first)) && (L.label === undefined || typeof L.label === 'string')
+    && (L.type === undefined || L.type === 'amort' || L.type === 'infine');
 }
 // Crédits d'un bien, quel que soit le format enregistré (liste « loans » ou ancien « loan » unique)
 function immoLoans(p) {
