@@ -23,3 +23,15 @@ describe('liste des comptes : sous-titre', () => {
     expect(A.accListSub({ type: 'SCPI', holdings: [], bank: 'X' })).toBe('SCPI · 0 valeur · X');
   });
 });
+
+describe('Livret A et LDDS : mêmes informations, taux saisi ou non', () => {
+  const SV = loadClassic('js/features/savings.js', { globals: { TAX_ENVELOPES: {}, accFlows: () => [] }, exports: ['savingsRate'] });
+  const B = loadClassic('js/screens/accounts.js', {
+    globals: { SCREEN_BIND: {}, ACCOUNT_TYPE_INFO: { 'Livret A': {}, LDDS: {} }, isSavingsAccount: a => ['Livret A', 'LDDS'].includes(a.type), ...SV },
+    exports: ['accListSub'],
+  });
+  it('sans taux saisi : taux réglementé, comme le LDDS qui a le sien', () => {
+    expect(B.accListSub({ type: 'Livret A', holdings: [] })).toBe('1,7 %');
+    expect(B.accListSub({ type: 'LDDS', holdings: [], rate: 1.7 })).toBe('1,7 %');
+  });
+});

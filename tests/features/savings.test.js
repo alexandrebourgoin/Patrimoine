@@ -7,7 +7,7 @@ const accPerf = loadClassic('js/features/account-perf.js', { globals: { PU: glob
 const R = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'accTypeViolations', 'assetTypeOptions'] });
 const SV = loadClassic('js/features/savings.js', {
   globals: { ...taxEnv, ...accPerf },
-  exports: ['SAVINGS_TYPES', 'SAVINGS_RATES', 'isSavingsAccount', 'savingsView', 'savingsSummary', 'savingsCeiling', 'savingsDepositError', 'savingsRoomAt', 'savingsOpeningFlows', 'savingsRateInput'],
+  exports: ['SAVINGS_TYPES', 'SAVINGS_RATES', 'isSavingsAccount', 'savingsView', 'savingsSummary', 'savingsCeiling', 'savingsDepositError', 'savingsRoomAt', 'savingsOpeningFlows', 'savingsRateInput', 'savingsRate'],
 });
 const cf = (type, amount, date = '2026-01-01') => ({ id: type + amount, type, amount, date, ccy: 'EUR' });
 const livret = (type, cashflows = [], o = {}) => ({ id: 'l', type, currency: 'EUR', value: 0, holdings: [], cashflows, ...o });
@@ -86,7 +86,10 @@ describe('livrets : synthèse', () => {
     const s = SV.savingsSummary(livret('Livret A', [cf('DEP', 10000), cf('WIT', 1000), cf('INT', 150)], { value: 9150, rate: 1.7 }));
     expect(s).toMatchObject({ balance: 9150, dep: 10000, wit: 1000, net: 9000, interest: 150, rate: 1.7 });
     expect(s.yearly).toBeCloseTo(155.55, 6);
-    expect(SV.savingsSummary(livret('Livret A')).yearly).toBeNull();
+    // sans taux saisi : taux réglementé (Livret A et LDDS affichent la même chose), solde nul → 0 € par an
+    expect(SV.savingsSummary(livret('Livret A'))).toMatchObject({ rate: 1.7, rateRegulated: true, yearly: 0 });
+    expect(SV.savingsSummary(livret('PEL / CEL')).yearly).toBeNull();   // pas de taux réglementé : rien d'estimé
+    expect(SV.savingsRate({ type: 'LDDS', rate: 2 })).toEqual({ rate: 2, regulated: false });
   });
   it('les intérêts entrent dans le solde (liquidités) mais pas dans les apports de la performance', () => {
     const a = livret('LDDS', [cf('DEP', 1000), cf('INT', 17)]);
