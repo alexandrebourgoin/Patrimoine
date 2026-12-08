@@ -187,9 +187,20 @@ function accTypeBlockReason(acc, type, accounts, short = false) {
   return lim && short ? 'Nombre maximal atteint' : lim;
 }
 
-// Import CSV : titres que les règles du compte refusent → [{ ticker, reason }] (dans l'ordre du fichier, un par titre).
+// Titre absent de la base : type et pays déduits du nom et du suffixe de place (« .PA » = Euronext Paris…), sinon « Action », « Inconnu ».
+// Un ETF se reconnaît à son nom (ETF, UCITS, tracker) ; le pays d'une action est celui de sa place de cotation.
+const _SEC_SUFFIX_COUNTRY = { PA: 'France', AS: 'Pays-Bas', BR: 'Belgique', LS: 'Portugal', MI: 'Italie', MC: 'Espagne', DE: 'Allemagne',
+  F: 'Allemagne', VI: 'Autriche', HE: 'Finlande', IR: 'Irlande', ST: 'Suède', CO: 'Danemark', OL: 'Norvège', L: 'Royaume-Uni', SW: 'Suisse' };
+function csvGuessSecurity(ticker, name) {
+  const m = String(ticker || '').toUpperCase().match(/\.([A-Z]{1,2})$/);
+  const country = (m && _SEC_SUFFIX_COUNTRY[m[1]]) || 'Inconnu';
+  const type = /\b(ETF|UCITS|TRACKER|ETC)\b/i.test(name || '') ? 'ETF' : 'Action';
+  return { type, country };
+}
+// Import CSV : titres que les règles du compte n'acceptent pas → [{ ticker, reason }] (dans l'ordre du fichier, un par titre).
+// Ce n'est plus un refus (05/12) : ces titres sont importés quand même et signalés (« À surveiller », accRuleProblems) pour être corrigés.
 // Seuls les NOUVEAUX titres du compte sont contrôlés (un titre déjà présent peut recevoir des mouvements, même s'il n'est plus conforme).
-// Type et pays viennent de la base de titres ; un titre inconnu est traité comme « Action », pays « Inconnu » (comme à l'import).
+// Type et pays viennent de la base de titres, sinon de csvGuessSecurity (nom et place de cotation).
 function csvRejectedTickers(acc, rows, securities) {
   const held = new Set((acc.holdings || []).map(h => h.ticker));
   const seen = new Set(), out = [];
@@ -197,11 +208,19 @@ function csvRejectedTickers(acc, rows, securities) {
     if (!r.ticker || seen.has(r.ticker)) continue;
     seen.add(r.ticker);
     if (held.has(r.ticker)) continue;
-    const sec = securities[r.ticker] || {};
+    const sec = securities[r.ticker] || csvGuessSecurity(r.ticker, r.name);
     const reason = assetTypeError(acc, sec.type || 'Action', sec.country || 'Inconnu');
     if (reason) out.push({ ticker: r.ticker, reason });
   }
   return out;
+}
+
+// Positions ouvertes qui ne respectent pas les règles de leur compte (titre importé tel quel, type de compte changé…) :
+// [{ acc, holdings: [{ h, reason }] }]. Signalées dans « À surveiller » ; on les corrige dans la position (type, pays) ou en la déplaçant.
+function accRuleProblems(accounts) {
+  return (accounts || []).filter(a => !a.sync).map(a => ({ acc: a, holdings: (a.holdings || [])
+    .filter(h => (+h.quantity || 0) > 1e-9)
+    .map(h => ({ h, reason: assetTypeError(a, h.type, h.country) })).filter(x => x.reason) })).filter(x => x.holdings.length);
 }
 
 // Devise à afficher dans le formulaire pour un type de compte → { value, locked, reason }.

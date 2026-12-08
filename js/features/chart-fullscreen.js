@@ -9,9 +9,9 @@
 function _chartFsConfig(type) {
   if (type === 'hist') {
     return {
-      title: 'Évolution du patrimoine',
-      render: (w, h) => histSvg(genHistData(S.histPeriod), w, h) + '<div class="hist-tip"></div>',
-      init: (c) => initHistChart(c, genHistData(S.histPeriod)),
+      title: 'Évolution du patrimoine net',
+      render: (w, h) => netSvg(netNow(), w, h) + '<div class="hist-tip"></div>',
+      init: (c) => initNetChart(c, netNow()),
     };
   }
   if (type === 'stock') {

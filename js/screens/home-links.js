@@ -1,19 +1,17 @@
-// Accueil cliquable : lignes de la carte « Patrimoine net » qui ouvrent leur module, et bloc « À surveiller ».
+// Accueil cliquable : tuiles (comptes, immobilier, crédits) qui ouvrent leur module, et bloc « À surveiller ».
 // Sources du bloc : HOME_WATCH (js/features/home-watch.js), enregistrées par chaque module. Chargé avant js/screens/dashboard.js.
 // Dépend, À L'APPEL seulement, de S, masked, esc, go, runShortcut.
 
-// Lignes de répartition : comptes financiers, immobilier (ma part), crédits immobiliers, autres crédits. wl = wealthNow()
-// « Patrimoine brut » (non cliquable) dès qu'une dette est déduite ; « Autres crédits » seulement s'il y en a (comme les crédits immobiliers).
-function homeWealthRowsHTML(wl) {
-  const row = (label, v, target, neg) => `<div class="wl-row dark wl-link tap" data-wgo="${target}" role="button"><span>${label}</span><span class="t-num">${neg && v > 0.005 ? '−' : ''}${masked(v)} <span class="wl-chev">›</span></span></div>`;
-  const hasDebt = wl.count || wl.credits;
-  return `<div style="margin-top:10px">
-    ${hasDebt ? `<div class="wl-row dark"><span>Patrimoine brut</span><span class="t-num">${masked(wl.gross)}</span></div>` : ''}
-    ${row('Comptes financiers', wl.financial, 'comptes')}
-    ${row(wl.count ? 'Immobilier (ma part)' : 'Immobilier', wl.property, 'immo')}
-    ${wl.count ? row('Crédits immobiliers', wl.debt, 'immo', true) : ''}
-    ${wl.credits ? row('Autres crédits', wl.otherDebt || 0, 'credits', true) : ''}
-  </div>${homeReadWarningsHTML()}`;
+// Tuiles sous la courbe : comptes financiers, immobilier net (valeur − crédits immobiliers), autres crédits s'il y en a.
+// Chacune ouvre son module. wl = wealthNow()
+function homeTilesHTML(wl) {
+  const tile = (label, v, sub, target, neg) => `<button class="home-tile tap" data-wgo="${target}"><span class="home-tile-k">${label}</span><span class="home-tile-v t-num">${neg && v > 0.005 ? '−' : ''}${masked(v)}</span>${sub ? `<span class="home-tile-s">${sub}</span>` : ''}</button>`;
+  const nAcc = S.accounts.filter(a => !a.observer).length;
+  const tiles = [tile('Comptes financiers', wl.financial, `${nAcc} compte${nAcc > 1 ? 's' : ''}`, 'comptes')];
+  if (wl.count) tiles.push(tile('Immobilier net', wl.property - wl.debt, S.privacy ? '' : `${fmtCur(wl.property)} − ${fmtCur(wl.debt)} de crédits`, 'immo'));
+  else tiles.push(tile('Immobilier', wl.property, 'Aucun bien', 'immo'));
+  if (wl.credits) tiles.push(tile('Autres crédits', wl.otherDebt || 0, `${wl.credits} crédit${wl.credits > 1 ? 's' : ''}`, 'credits', true));
+  return `<div class="home-tiles anim">${tiles.join('')}</div>`;
 }
 // Données de crédits ou de biens illisibles : lues comme une liste vide, donc le net serait faux sans le dire.
 // Appelée APRÈS wealthNow() / analysisNow(), qui viennent de relire ces données.
