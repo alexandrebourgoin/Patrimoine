@@ -10,7 +10,8 @@
 const ACCOUNT_TYPE_GROUPS = [
   { label: 'Bourse et crypto', tone: 'bourse', types: ["Compte-Titres Ordinaire", "Plan d'Épargne en Actions (PEA)", "PEA-PME", "Crypto / Exchange"] },
   { label: 'Assurance-vie et retraite', tone: 'retraite', types: ["Assurance-Vie", "Plan d'Épargne Retraite (PER)", "Épargne salariale (PEE / PERCO)", "Pilier 3a"] },
-  { label: 'Livrets et comptes courants', tone: 'livret', types: ["Compte courant", "Compte épargne Suisse", "Livret A", "LDDS", "LEP", "Livret Jeune", "PEL / CEL"] },
+  { label: 'Comptes courants', tone: 'courant', types: ["Compte courant"] },
+  { label: 'Livrets', tone: 'livret', types: ["Compte épargne Suisse", "Livret A", "LDDS", "LEP", "Livret Jeune", "PEL / CEL"] },
 ];
 // Affichage du choix du type : nom court, abréviation de la pastille, précision sous le nom
 // (pour les livrets réglementés, la précision est le taux en vigueur : SAVINGS_RATES, js/features/savings.js).

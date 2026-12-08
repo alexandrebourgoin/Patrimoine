@@ -11,15 +11,16 @@ const T = loadClassic('js/modals/type-picker.js', {
 describe('choix du type de compte', () => {
   it('chaque type a nom court et pastille ; une couleur par catégorie', () => {
     expect(R.accountRulesProblems()).toEqual([]);
-    expect(R.ACCOUNT_TYPE_GROUPS.map(g => g.tone)).toEqual(['bourse', 'retraite', 'livret']);
+    expect(R.ACCOUNT_TYPE_GROUPS.map(g => g.tone)).toEqual(['bourse', 'retraite', 'courant', 'livret']);
     expect(R.accTypeTone('PEA-PME')).toBe('bourse');
     expect(R.accTypeTone('LEP')).toBe('livret');
+    expect(R.accTypeTone('Compte courant')).toBe('courant');
     expect(R.accTypeTone('SCPI')).toBe('');
   });
   it('sections colorées, nom court et précision, coche sur le type choisi', () => {
     const html = T.typePickerHTML("Plan d'Épargne en Actions (PEA)");
     expect([...html.matchAll(/class="tp-head tp-(\w+)"><span class="tp-dot"><\/span>([^<]+)/g)].map(m => [m[1], m[2]]))
-      .toEqual([['bourse', 'Bourse et crypto'], ['retraite', 'Assurance-vie et retraite'], ['livret', 'Livrets et comptes courants']]);
+      .toEqual([['bourse', 'Bourse et crypto'], ['retraite', 'Assurance-vie et retraite'], ['courant', 'Comptes courants'], ['livret', 'Livrets']]);
     expect((html.match(/data-type=/g) || []).length).toBe(R.ACCOUNT_TYPES.length);
     expect(html).toMatch(/class="tp-row tp-bourse on" data-type="Plan d&#39;|class="tp-row tp-bourse on" data-type="Plan d'/);
     expect((html.match(/tp-check/g) || []).length).toBe(1);

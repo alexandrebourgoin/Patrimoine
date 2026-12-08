@@ -1,6 +1,6 @@
 :root {
   /* Couleurs des catégories de comptes (choix du type : js/modals/type-picker.js) ; thèmes clairs : plus foncées */
-  --tp-bourse: #60A5FA; --tp-retraite: #A78BFA; --tp-livret: #34D399; --tp-autre: var(--text2);
+  --tp-bourse: #60A5FA; --tp-retraite: #A78BFA; --tp-courant: #22D3EE; --tp-livret: #34D399; --tp-autre: var(--text2);
   --bg: #070D1A;
   --surface: #0E1524;
   --card: #131C2E;
@@ -22,7 +22,7 @@
   --r2: 11px;
 }
 [data-theme="light"] {
-  --tp-bourse: #1D4ED8; --tp-retraite: #6D28D9; --tp-livret: #047857;
+  --tp-bourse: #1D4ED8; --tp-retraite: #6D28D9; --tp-courant: #0E7490; --tp-livret: #047857;
   --bg: #F0F5FF;
   --surface: #FFFFFF;
   --card: #FFFFFF;
@@ -41,7 +41,7 @@
   --loss-dim: rgba(220,38,38,0.08);
 }
 /* Thèmes supplémentaires (liste et couleurs des graphiques : js/core/themes.js) */
-[data-theme="sable"]{--tp-bourse:#1D4ED8;--tp-retraite:#6D28D9;--tp-livret:#047857;--bg:#F6F1E8;--surface:#FFFDF8;--card:#FFFDF8;--card2:#F1EADD;--border:#E6DCCB;--border2:#D6C8B1;
+[data-theme="sable"]{--tp-bourse:#1D4ED8;--tp-retraite:#6D28D9;--tp-courant:#0E7490;--tp-livret:#047857;--bg:#F6F1E8;--surface:#FFFDF8;--card:#FFFDF8;--card2:#F1EADD;--border:#E6DCCB;--border2:#D6C8B1;
  --accent:#2F5D50;--accent2:#C0703F;--accent-dim:rgba(47,93,80,.10);--text:#2A2420;--text2:#6E6255;--text3:#A89A88;
  --gain:#2E7D4F;--gain-dim:rgba(46,125,79,.10);--loss:#B5452F;--loss-dim:rgba(181,69,47,.10)}
 [data-theme="sable"] .wealth-card{background:linear-gradient(135deg,#2F5D50 0%,#3F7564 55%,#C0703F 130%);box-shadow:0 10px 30px rgba(47,93,80,.25)}
@@ -716,7 +716,7 @@ html.bgshield #bg-shield{opacity:1;pointer-events:auto}
 .tp-native{display:none}
 .tp-btn{display:flex;align-items:center;gap:8px;text-align:left;cursor:pointer;font:inherit;color:var(--text)}
 .tp-btn-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.tp-bourse{--tp:var(--tp-bourse)}.tp-retraite{--tp:var(--tp-retraite)}.tp-livret{--tp:var(--tp-livret)}.tp-autre{--tp:var(--tp-autre)}
+.tp-bourse{--tp:var(--tp-bourse)}.tp-retraite{--tp:var(--tp-retraite)}.tp-courant{--tp:var(--tp-courant)}.tp-livret{--tp:var(--tp-livret)}.tp-autre{--tp:var(--tp-autre)}
 .tp-badge{flex-shrink:0;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--tp);background:color-mix(in srgb,var(--tp) 14%,transparent)}
 .tp-head{display:flex;align-items:center;gap:8px;padding:16px 0 6px;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--tp)}
 .tp-dot{width:8px;height:8px;border-radius:4px;background:var(--tp)}
@@ -740,3 +740,15 @@ html.bgshield #bg-shield{opacity:1;pointer-events:auto}
 .tp-row.off{opacity:.5;cursor:default}
 .tp-row.off .tp-badge{filter:grayscale(1)}
 .tp-why{color:var(--loss)}
+
+/* MESSAGE DE MISE À JOUR (js/core/app-update.js) : « en cours » pendant l'installation / le redémarrage, « effectuée » après. Au-dessus du verrou (99999). */
+#update-overlay{position:fixed;inset:0;z-index:100000;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--text);opacity:1;transition:opacity .25s;user-select:none;touch-action:none}
+#update-overlay.out{opacity:0;pointer-events:none}
+.upd-box{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:280px}
+.upd-ico{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--accent-dim);color:var(--accent);font-size:28px;font-weight:800}
+.upd-ico.ok{background:var(--gain-dim);color:var(--gain)}
+.upd-spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--border2);border-top-color:var(--accent);animation:upd-rot .8s linear infinite}
+@keyframes upd-rot{to{transform:rotate(360deg)}}
+.upd-title{font-size:16px;font-weight:700}
+.upd-sub{font-size:13px;color:var(--text2);min-height:1.2em}
+@media (prefers-reduced-motion:reduce){.upd-spin{animation-duration:2.4s}}

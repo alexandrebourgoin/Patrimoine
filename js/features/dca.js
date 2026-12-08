@@ -110,7 +110,7 @@ function _dcaLineQuote(l) {
 // synchronisés, et règles du compte (crypto, PEA…). Un pays encore inconnu n'écarte pas le PEA : il sera demandé au besoin.
 // (lu à l'appel : js/features/account-rules.js est chargé APRÈS ce fichier)
 function dcaLineAccounts(line) {
-  const types = ACCOUNT_TYPE_GROUPS.filter(g => g.tone !== 'livret').flatMap(g => g.types);
+  const types = ACCOUNT_TYPE_GROUPS.filter(g => g.tone !== 'livret' && g.tone !== 'courant').flatMap(g => g.types);
   // exclus : observés, synchronisés par un service (a.sync) ou par une adresse crypto (a.wallets : la blockchain corrigerait l'achat)
   return S.accounts.filter(a => types.includes(a.type) && !a.observer && !a.sync && !(a.wallets || []).length).filter(a => {
     if (!line || !line.type) return true;
