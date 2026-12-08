@@ -37,6 +37,7 @@ function make({ accounts = [], watchlist = [], fmpApiKey, route = () => ko(500),
   };
   const globals = {
     S, FX_RATES, fetch, ...DB, ...spies,
+    CG_VS: 'usd,eur,chf,gbp,jpy',   // js/features/symbols.js : devises demandées à CoinGecko
     dbgLog() {}, toast: m => toasts.push(m),
     toRefCcy: (a, c) => PU.toRefCcy(a, c, FX_RATES, S.currency),
     accTotal: a => PU.accTotal(a, FX_RATES, S.currency),
@@ -253,6 +254,42 @@ describe('fetchLivePrices : cryptos (CoinGecko)', () => {
     expect(w.change1d).toBe(2.5);
   });
 
+  it('crypto détenue en EUR : reçoit le cours EUR de CoinGecko (plus le cours USD), mémorisé par devise', async () => {
+    const h = hold('BTC', { type: 'Crypto', currency: 'EUR', transactions: [tx('2024-01-01', 'BUY', 0.5, 40000)] });
+    const t = make({ accounts: [account([h])], route: u => (u.includes('coingecko') ? cg('bitcoin', 60000, { eur: 55000 }) : ko(500)) });
+    await t.fetchLivePrices();
+    expect(h.currentPrice).toBe(55000);
+    expect(t.urls.find(u => u.includes('coingecko'))).toContain('vs_currencies=usd,eur,chf,gbp,jpy');
+    const saved = t.savePrices.mock.calls.at(-1)[0];
+    expect(saved['BTC@EUR']).toBe(55000);
+    expect(saved.BTC).toBe(60000);   // cours USD d'origine conservé pour les anciennes lectures
+  });
+
+  it("devise absente de la réponse CoinGecko : cours USD converti avec les taux de l'app", async () => {
+    const h = hold('BTC', { type: 'Crypto', currency: 'EUR', transactions: [tx('2024-01-01', 'BUY', 1, 40000)] });
+    const t = make({ accounts: [account([h])], route: u => (u.includes('coingecko') ? cg('bitcoin', 54000) : ko(500)) });
+    await t.fetchLivePrices();
+    expect(h.currentPrice).toBeCloseTo(54000 / 1.08, 6);
+  });
+
+  it('deux positions du même ticker en devises différentes : chacune son cours', async () => {
+    const eur = hold('BTC', { id: 'e', type: 'Crypto', currency: 'EUR' }), usd = hold('BTC', { id: 'u', type: 'Crypto', currency: 'USD' });
+    const t = make({ accounts: [account([eur, usd])], route: u => (u.includes('coingecko') ? cg('bitcoin', 60000, { eur: 55000 }) : ko(500)) });
+    await t.fetchLivePrices();
+    expect([eur.currentPrice, usd.currentPrice]).toEqual([55000, 60000]);
+  });
+
+  it('crypto suivie en EUR : cours et variation 24 h dans cette devise, variation USD en repli', async () => {
+    const w = { ticker: 'ETH', price: 1, change1d: 0, currency: 'EUR' };
+    const t = make({ watchlist: [w], route: u => (u.includes('coingecko') ? cg('ethereum', 3000, { eur: 2800, eur_24h_change: 1.5, usd_24h_change: 2.5 }) : quotes()) });
+    await t.fetchLivePrices();
+    expect([w.price, w.change1d]).toEqual([2800, 1.5]);
+    const w2 = { ticker: 'ETH', price: 1, change1d: 0, currency: 'EUR' };
+    const t2 = make({ watchlist: [w2], route: u => (u.includes('coingecko') ? cg('ethereum', 3000, { eur: 2800, usd_24h_change: 2.5 }) : quotes()) });
+    await t2.fetchLivePrices();
+    expect(w2.change1d).toBe(2.5);
+  });
+
   it('CoinGecko en erreur : l\'erreur est signalée mais les cours Yahoo restent appliqués', async () => {
     const stock = hold('MC');
     const btc = hold('BTC', { type: 'Crypto', currency: 'USD' });
@@ -331,6 +368,15 @@ describe('fetchTickerPrice (un titre)', () => {
     await t.fetchTickerPrice('BTC', 'a1', h.id);
     expect(h.currentPrice).toBe(61000);
     expect(t.urls.every(u => u.includes('coingecko'))).toBe(true);
+  });
+
+  it('crypto en EUR : cours EUR, mémorisé sous « BTC@EUR » (un cours par devise)', async () => {
+    const h = hold('BTC', { type: 'Crypto', currency: 'EUR' });
+    const t = make({ accounts: [account([h])], route: u => (u.includes('coingecko') ? ok({ bitcoin: { usd: 61000, eur: 56000 } }) : ko(500)),
+      extra: { loadPrices: () => ({ prices: {} }) } });
+    await t.fetchTickerPrice('BTC', 'a1', h.id);
+    expect(h.currentPrice).toBe(56000);
+    expect(t.savePrices).toHaveBeenCalledWith({ 'BTC@EUR': 56000 });
   });
 
   it('proxy muet + clé FMP : le cours FMP est utilisé, sans date de cotation', async () => {
@@ -445,6 +491,19 @@ describe('historiques (Yahoo / CoinGecko)', () => {
     expect(t.urls[0]).toContain('days=365');
     expect(t.urls[0]).toContain('coins/bitcoin/market_chart');
   });
+  it('_fetchCryptoHistory : série demandée dans la devise voulue (USD par défaut)', async () => {
+    const t = make({ route: () => ok({ prices: [] }) });
+    await t._fetchCryptoHistory('bitcoin', 30, 'EUR'); await t._fetchCryptoHistory('bitcoin', 30);
+    expect(t.urls[0]).toContain('vs_currency=eur'); expect(t.urls[1]).toContain('vs_currency=usd');
+  });
+  it("fetchTickerHistory d'une crypto : série dans la devise de la position, devise réelle (cgCcy) enregistrée", async () => {
+    const h = hold('BTC', { type: 'Crypto', currency: 'EUR' });
+    const t = make({ accounts: [account([h])], route: () => ok({ prices: [[new Date('2024-03-01T12:00:00').getTime(), 10], [new Date('2024-03-02T12:00:00').getTime(), 11]] }) });
+    await t.fetchTickerHistory('BTC', 'a1', h.id);
+    expect(t.urls[0]).toContain('vs_currency=eur');
+    expect(t.saveHistory).toHaveBeenCalledWith('BTC', [{ d: '2024-03-01', c: 10 }, { d: '2024-03-02', c: 11 }], 'EUR', { cgCcy: 'EUR' });
+  });
+
   it('_fetchCryptoHistory : null si la réponse n\'a pas de tableau « prices »', async () => {
     expect(await make({ route: () => ok({}) })._fetchCryptoHistory('bitcoin')).toBeNull();
   });
@@ -454,7 +513,7 @@ describe('historiques (Yahoo / CoinGecko)', () => {
     const good = { chart: { result: [{ timestamp: [ts('2024-03-01'), ts('2024-03-02')], indicators: { adjclose: [{ adjclose: [10, 11] }] } }] } };
     const t = make({ accounts: [account([h])], route: () => ok(good) });
     await t.fetchTickerHistory('MC', 'a1', h.id);
-    expect(t.saveHistory).toHaveBeenCalledWith('MC', [{ d: '2024-03-01', c: 10 }, { d: '2024-03-02', c: 11 }], 'EUR');
+    expect(t.saveHistory).toHaveBeenCalledWith('MC', [{ d: '2024-03-01', c: 10 }, { d: '2024-03-02', c: 11 }], 'EUR', null);
     expect(t.toasts.at(-1)).toContain('2 points');
 
     const bad = { chart: { result: [{ timestamp: [ts('2024-03-01')], indicators: { adjclose: [{ adjclose: [10] }] } }] } };
