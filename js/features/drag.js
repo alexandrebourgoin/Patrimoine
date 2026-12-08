@@ -30,7 +30,7 @@ function _dragReset(){
 
 function _dragActivate(){
   const st=_drag; if(!st) return;
-  st.cards=[...st.list.querySelectorAll('.acc-card')];
+  st.cards=[...st.list.querySelectorAll(':scope > .acc-card')];
   st.from=st.cards.indexOf(st.card);
   if(st.from<0||st.cards.length<2){ _drag=null; return; }
   st.rects=st.cards.map(c=>c.getBoundingClientRect());
@@ -49,7 +49,7 @@ function _dragActivate(){
 function _dragMove(y){
   const st=_drag; if(!st?.active) return;
   const dy=y-st.y0;
-  const h=st.rects[st.from].height, span=h+DRAG_GAP;
+  const gap=parseFloat(getComputedStyle(st.list).rowGap); const h=st.rects[st.from].height, span=h+(Number.isFinite(gap)?gap:DRAG_GAP);
   const cy=st.rects[st.from].top+dy+h/2;
   let to=st.from;
   for(let i=0;i<st.from;i++){ if(cy<st.rects[i].top+st.rects[i].height/2){ to=i; break; } }
@@ -67,8 +67,12 @@ function _dragDrop(){
   const {active,from,to}=st;
   _dragReset();
   if(!active||to===from) return;
-  const [acc]=S.accounts.splice(from,1);
-  S.accounts.splice(to,0,acc);
+  // Les cartes de la liste (un groupe) gardent les places qu'elles occupent dans S.accounts ; seul leur ordre change
+  const ids=st.cards.map(c=>c.dataset.acc);
+  const [moved]=ids.splice(from,1); ids.splice(to,0,moved);
+  const slots=ids.map(id=>S.accounts.findIndex(a=>a.id===id)).sort((x,y)=>x-y);
+  const accs=ids.map(id=>S.accounts.find(a=>a.id===id));
+  slots.forEach((pos,i)=>{ S.accounts[pos]=accs[i]; });
   saveAccounts();
   _skipAccAnim=true;          // pas de cascade d'apparition après un déplacement
   renderScreen('comptes');

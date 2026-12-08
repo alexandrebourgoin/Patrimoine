@@ -74,8 +74,14 @@ function renderSettings() {
       <div class="s-ico" style="background:rgba(0,214,143,.12)">
         <svg viewBox="0 0 24 24" fill="#00D68F"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
       </div>
-      <div class="flex1 col gap4"><div class="s-name">Importer CSV</div><div class="s-sub">Colonnes : account, ticker, name, date, type, quantity, price</div></div>
+      <div class="flex1 col gap4"><div class="s-name">Importer CSV</div><div class="s-sub">Comptes, achats et ventes, apports, retraits, régularisations, biens et crédits (format de l'export) ; ou relevé Degiro</div></div>
       <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
+    </div>
+    <div class="s-item tap" id="js-csv-export-btn">
+      <div class="s-ico" style="background:rgba(79,142,247,.12)">
+        <svg viewBox="0 0 24 24" fill="#4F8EF7"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+      </div>
+      <div class="flex1 col gap4"><div class="s-name">Exporter CSV</div><div class="s-sub">Tout au format de l'import : à retoucher dans un tableur, puis réimporter</div></div>
     </div>
   </div>
   <div class="s-section">Stockage</div>
@@ -417,6 +423,7 @@ SCREEN_BIND.settings = function (el, id) {
       });
     });
     el.querySelector('#js-csv-btn')?.addEventListener('click',()=>document.getElementById('csv-file').click());
+    el.querySelector('#js-csv-export-btn')?.addEventListener('click',()=>exportCsvFull());
     el.querySelectorAll('[data-cur]').forEach(b=>b.addEventListener('click',()=>{
       S.currency=b.dataset.cur;
       el.querySelectorAll('[data-cur]').forEach(x=>x.classList.toggle('on',x.dataset.cur===S.currency));

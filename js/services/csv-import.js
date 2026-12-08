@@ -1,4 +1,4 @@
-// Import CSV (Degiro et formats génériques) : parsing + modale d aperçu.
+// Import CSV (format complet « Mon Patrimoine », Degiro et formats génériques) : parsing + modale d aperçu ; export complet.
 // Dépend, À L APPEL seulement, de S, ISIN_MAP, SECURITIES_DB, recalcHolding, refreshMain… (mon-patrimoine.js).
 
 // ═══════════════════════════════════════════════
@@ -46,6 +46,9 @@ function _csvParseDate(s) {
 
 // Entrée de l'import : le texte du fichier → erreur affichée, ou aperçu des mouvements détectés.
 function parseCSV(text) {
+  _csvFull = null;
+  const table = csvfTable(text);
+  if (table.length && csvfIsFormat(table[0])) return openFullImport(table);   // format Mon Patrimoine (js/features/csv-full.js)
   const r = parseCsvText(text);
   if (r.error) { toast(r.error); return; }
   openImportPreview(r.rows, r.format, r.unknownTickers);
@@ -149,6 +152,96 @@ function parseCsvText(text) {
   return { rows: parsedRows, format, unknownTickers };
 }
 
+// ── FORMAT « MON PATRIMOINE » : comptes, mouvements, régularisations, biens, crédits (js/features/csv-full.js) ──
+// Aperçu de ce qui sera ajouté (rien n'est écrit avant « Importer ») : lignes refusées avec leur raison, doublons ignorés.
+let _csvFull = null;
+// Biens ou crédits illisibles sur l'appareil : on ne réécrit pas par-dessus (l'import les remplacerait par la seule liste du fichier)
+function _csvFullReadErrors() {
+  const out = [];
+  if (typeof _imError !== 'undefined' && _imError) out.push('biens immobiliers illisibles');
+  if (typeof crReadError === 'function' && crReadError()) out.push('crédits illisibles');
+  return out;
+}
+function _csvFullState() {
+  return { accounts: S.accounts, properties: imRead(), credits: crRead(), today: _dayKey(Date.now()), appCcy: S.currency, conv: (v, c) => toRefCcy(v, c) };
+}
+function openFullImport(table) {
+  const parsed = csvfParse(table);
+  const st = _csvFullState();
+  const readErr = _csvFullReadErrors();
+  if (readErr.length && parsed.items.some(it => ['property', 'ploan', 'credit'].includes(it.nature)))
+    return toast(`Import impossible : ${readErr.join(' et ')} sur cet appareil. Restaure une sauvegarde d'abord.`);
+  const plan = csvfPlan(parsed, st);
+  _csvFull = { plan, table };   // table : pour recalculer le plan sur l'état du moment de l'import (voir _csvApplyFull)
+  const S_ = plan.stats, total = Object.values(S_).reduce((a, b) => a + b, 0);
+  const chip = (n, label, color) => n ? `<span class="csvf-chip" style="color:${color}">${n} ${label}</span>` : '';
+  const list = (rows, cls, max = 30) => rows.length ? `<div class="csvf-list ${cls}">${rows.slice(0, max).map(r => `<div><b>Ligne ${r.line}</b> · ${esc(r.msg)}</div>`).join('')}${rows.length > max ? `<div>… et ${rows.length - max} autre${rows.length - max > 1 ? 's' : ''}</div>` : ''}</div>` : '';
+  document.getElementById('csv-modal-title').textContent = total ? `${total} élément${total > 1 ? 's' : ''} à importer` : 'Rien à importer';
+  document.getElementById('csv-modal-body').innerHTML = `
+    <div class="csvf-chips">
+      <span class="csvf-chip" style="color:var(--accent)">Format Mon Patrimoine</span>
+      ${chip(S_.accounts, S_.accounts > 1 ? 'comptes' : 'compte', 'var(--accent)')}
+      ${chip(S_.tx, S_.tx > 1 ? 'achats, ventes, dividendes' : 'achat, vente ou dividende', 'var(--gain)')}
+      ${chip(S_.flows, S_.flows > 1 ? 'apports et retraits' : 'apport ou retrait', '#F59E0B')}
+      ${chip(S_.adj, S_.adj > 1 ? 'régularisations' : 'régularisation', 'var(--text2)')}
+      ${chip(S_.properties, S_.properties > 1 ? 'biens' : 'bien', '#10B981')}
+      ${chip(S_.loans, S_.loans > 1 ? 'crédits immobiliers' : 'crédit immobilier', 'var(--loss)')}
+      ${chip(S_.credits, S_.credits > 1 ? 'autres crédits' : 'autre crédit', 'var(--loss)')}
+    </div>
+    ${plan.newAccounts.length ? `<div class="form-label" style="margin-top:4px">Comptes créés à l'import</div>
+      <div class="csvf-list">${plan.newAccounts.map(a => `<div><b>${esc(a.name)}</b> · ${esc(a.type)} · ${esc(a.currency)}</div>`).join('')}</div>` : ''}
+    ${plan.errors.length ? `<div class="form-label" style="margin-top:4px;color:var(--loss)">${plan.errors.length} ligne${plan.errors.length > 1 ? 's' : ''} non importée${plan.errors.length > 1 ? 's' : ''} (illisible${plan.errors.length > 1 ? 's' : ''} ou incohérente${plan.errors.length > 1 ? 's' : ''})</div>${list(plan.errors, 'err')}` : ''}
+    ${plan.warnings.length ? `<div class="form-label" style="margin-top:4px;color:#F59E0B">${plan.warnings.length} ligne${plan.warnings.length > 1 ? 's' : ''} à vérifier (importée${plan.warnings.length > 1 ? 's' : ''} quand même)</div>${list(plan.warnings, 'warn')}` : ''}
+    ${plan.dups.length ? `<div class="form-label" style="margin-top:4px">${plan.dups.length} ligne${plan.dups.length > 1 ? 's' : ''} déjà présente${plan.dups.length > 1 ? 's' : ''} (ignorée${plan.dups.length > 1 ? 's' : ''})</div>${list(plan.dups, '', 8)}` : ''}
+    <div class="t-sm" style="margin:8px 0 14px">Rien n'est modifié avant « Importer ». Les éléments déjà présents ne sont ni dupliqués ni modifiés.${plan.warnings.length && typeof accRuleProblems === 'function' ? ' Les positions à vérifier sont signalées ensuite dans « À surveiller ».' : ''}</div>`;
+  _csvShow(true);
+}
+function _csvApplyFull() {
+  const shown = _csvFull && _csvFull.plan;
+  if (!shown) return;
+  const S_ = shown.stats, plan = shown;
+  if (!Object.values(S_).some(Boolean)) { toast('Rien à importer'); return; }
+  const run = () => {
+    if ((S_.properties || S_.loans || S_.credits) && _csvFullReadErrors().length) { toast('Import impossible : biens ou crédits illisibles'); return; }
+    // Le plan montré a été calculé à l'ouverture de l'aperçu : on le recalcule sur l'état d'aujourd'hui (cours, synchros, adresses
+    // crypto ont pu changer entre-temps ; remplacer S.accounts par l'ancien plan écraserait ces changements). Si ce que l'import
+    // ajouterait n'est plus ce qui a été montré, on ne l'applique pas : on remontre l'aperçu à jour.
+    if (!_csvFull) return;   // aperçu fermé entre-temps
+    const table = _csvFull.table, fresh = csvfPlan(csvfParse(table), _csvFullState());
+    const sig = p => JSON.stringify([p.stats, p.errors.length, p.warnings.length, p.dups.length]);
+    if (sig(fresh) !== sig(shown)) { toast("Les données ont changé pendant l'aperçu : vérifie à nouveau"); openFullImport(table); return; }
+    const oldProps = imRead();
+    if ((S_.properties || S_.loans) && !imSave(fresh.properties)) return;
+    // Écriture en deux temps (biens puis crédits) : si la seconde échoue, on remet les biens comme avant, pas d'import à moitié fait
+    if (S_.credits && !crSave(fresh.credits)) { if (S_.properties || S_.loans) imSave(oldProps); return; }
+    fresh.accounts.forEach(a => { (a.holdings || []).forEach(h => recalcHolding(h)); a.value = accTotal(a); });
+    S.accounts = fresh.accounts;
+    saveData();
+    _csvFull = null;
+    closeCsvModal();
+    refreshMain();
+    if (typeof renderScreen === 'function') ['immo', 'credits'].forEach(id => { if (document.getElementById('s-' + id) && S.screen === id) renderScreen(id); });
+    const total = Object.values(S_).reduce((a, b) => a + b, 0);
+    toast(`${total} élément${total > 1 ? 's' : ''} importé${total > 1 ? 's' : ''} ✓`);
+  };
+  // La confirmation passe sous la fenêtre d'import (z-index) : on masque l'import pendant la question, on le rouvre si on annule
+  if (plan.errors.length) { _csvShow(false); openConfirm(`${plan.errors.length} ligne${plan.errors.length > 1 ? 's' : ''} illisible${plan.errors.length > 1 ? 's' : ''} ou incohérente${plan.errors.length > 1 ? 's' : ''} ne ser${plan.errors.length > 1 ? 'ont' : 'a'} pas importée${plan.errors.length > 1 ? 's' : ''}. Importer le reste ?`, run, 'Importer', () => _csvShow(true)); }
+  else run();
+}
+
+// Export de tout au même format (fichier rechargeable par « Importer CSV »)
+function exportCsvFull() {
+  const readErr = _csvFullReadErrors();
+  if (readErr.length) { toast(`Export impossible : ${readErr.join(' et ')}`); return; }
+  const out = csvfExport({ accounts: S.accounts, properties: imRead(), credits: crRead() });
+  const blob = new Blob(['\uFEFF' + out.text], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = `mon-patrimoine-${_dayKey(Date.now())}${S.isDemo ? '-demo' : ''}.csv`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast(`${out.count} ligne${out.count > 1 ? 's' : ''} exportée${out.count > 1 ? 's' : ''}${out.skipped.length ? ` · non exportés (comptes liés ou adresse crypto) : ${out.skipped.join(', ')}` : ''}`);
+}
+
 // ── CSV IMPORT MODAL ──
 let _csvPendingRows = [];
 
@@ -241,15 +334,17 @@ function csvCreateAccount() {
 
 function closeCsvModal() {
   _csvNewAcc = null;   // import annulé : le compte préparé n'est jamais créé
+  _csvFull = null;
   document.getElementById('csv-modal-bg').classList.remove('show');
   document.getElementById('csv-modal-sheet').classList.remove('show');
 }
 
 // ── Confirmation d import + écouteurs de la modale CSV (déplacés depuis mon-patrimoine.js) ──
-// Les règles du compte de destination (types d'actifs autorisés, PEA européen… : js/features/account-rules.js) s'appliquent aussi
-// à l'import : un NOUVEAU titre interdit est refusé (tous ses mouvements), l'utilisateur est prévenu et confirme l'import du reste.
+// Les règles du compte de destination (types d'actifs autorisés, PEA européen… : js/features/account-rules.js) ne bloquent pas l'import :
+// un NOUVEAU titre non conforme est importé, l'utilisateur est prévenu avant, puis il est signalé dans « À surveiller ».
 // Un nouveau compte se prépare d'abord avec la fenêtre de création (csvCreateAccount) et n'est ajouté qu'ici, si l'import a lieu.
 function confirmImport() {
+  if (_csvFull) return _csvApplyFull();
   const accIdVal = document.getElementById('csv-acc-select')?.value;
   if (accIdVal === '__new__') { csvCreateAccount(); return; }   // pas encore de compte choisi : on le prépare d'abord
   const pending = _csvNewAcc && _csvNewAcc.id === accIdVal ? _csvNewAcc : null;
@@ -259,22 +354,23 @@ function confirmImport() {
   const usable = _csvPendingRows.filter(r => !r._skip && r.ticker && r.qty && r.price);
   // Compte lié à un service (lecture seule, js/services/linked.js) : ses positions viennent de la source, pas d'un fichier
   if (targetAcc.sync) { toast('Compte synchronisé (lecture seule) : ses positions viennent de la source, pas d\'un import'); return; }
+  // Règles du compte (types d'actifs, PEA européen…) : jamais bloquantes à l'import (05/12). Les titres concernés sont importés
+  // et signalés dans « À surveiller » (accRuleProblems) pour être corrigés ensuite (type, pays de la position).
   const rejected = csvRejectedTickers(targetAcc, usable, SECURITIES_DB);
-  const refused = new Set(rejected.map(x => x.ticker));
-  const rows = usable.filter(r => !refused.has(r.ticker));
+  const rows = usable;
   const summary = rejected.map(x => `${x.ticker} (${x.reason})`).join(', ');
-  if (!rows.length) { toast(rejected.length ? 'Import refusé : ' + summary : 'Aucun mouvement à importer'); return; }
+  if (!rows.length) { toast('Aucun mouvement à importer'); return; }
 
   const run = () => {
     if (pending) {   // création du compte préparé, maintenant que l'import est validé
-      const limit = accTypeLimitError(S.accounts, pending.type, null, pending.observer); if (limit) { toast(limit); return; }
+      const limit = accTypeLimitError(S.accounts, pending.type, null, pending.observer); if (limit) { toast(limit); _csvShow(true); return; }
       S.accounts.push(pending);
     }
     let added = 0;
     rows.forEach(r => {
       let h = targetAcc.holdings.find(h => h.ticker === r.ticker);
       if (!h) {
-        const sec = SECURITIES_DB[r.ticker] || {};
+        const sec = SECURITIES_DB[r.ticker] || csvGuessSecurity(r.ticker, r.name);   // titre inconnu : type et pays déduits du nom et de la place
         h = {
           id: r.ticker + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
           ticker: r.ticker,
@@ -303,7 +399,8 @@ function confirmImport() {
     closeCsvModal();
     toast(`${added} mouvement${added>1?'s':''} importé${added>1?'s':''} ✓`);
   };
-  if (rejected.length) openConfirm(`${rejected.length} titre${rejected.length>1?'s':''} refusé${rejected.length>1?'s':''} par les règles du compte : ${summary}. Importer le reste ?`, run);
+  // La confirmation passe sous la fenêtre d'import (z-index) : on masque l'import pendant la question, on le rouvre si on annule
+  if (rejected.length) { _csvShow(false); openConfirm(`${rejected.length} titre${rejected.length>1?'s':''} à vérifier (règles du compte) : ${summary}. Ils sont importés quand même et signalés dans « À surveiller » : corrige ensuite leur type ou leur pays.`, run, 'Importer', () => _csvShow(true)); }
   else run();
 }
 

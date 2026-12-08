@@ -39,7 +39,7 @@ describe('barre « Retour » des écrans secondaires', () => {
   });
   it.each([
     ['orders', 'js/screens/orders.js'], ['immo', 'js/screens/immo.js'], ['dca', 'js/features/dca.js'],
-    ['assistant', 'js/screens/assistant.js'], ['settings', 'js/screens/settings.js'], ['stale', 'js/screens/stale.js'], ['credits', 'js/screens/credits.js'],
+    ['assistant', 'js/screens/assistant.js'], ['settings', 'js/screens/settings.js'], ['stale', 'js/screens/stale.js'],
   ])('écran de module %s : nom du module + burger, sans « Retour » (moduleBarHTML)', (key, f) => {
     const src = readFileSync(f, 'utf8');
     expect(src).toContain(`moduleBarHTML('${key}'`);
@@ -48,7 +48,7 @@ describe('barre « Retour » des écrans secondaires', () => {
   it('moduleBarHTML : titre du module et burger, aucun lien retour', () => {
     const sh = loadClassic('js/core/shell.js', { globals: { S, assistantAlertCount: () => 0 }, exports: ['moduleBarHTML'] });
     const html = sh.moduleBarHTML('immo', 'Sous-titre');
-    expect(html).toContain('<div class="top-bar-title">Immobilier</div>');
+    expect(html).toContain('<div class="top-bar-title">Immo & crédits</div>');
     expect(html).toContain('id="js-burger-btn"');
     expect(html).toContain('<div class="module-sub">Sous-titre</div>');
     expect(html).not.toContain('js-back');
@@ -72,7 +72,7 @@ describe('barre du bas sur les écrans de module', () => {
     expect(sh.navActiveFor('account')).toBe('comptes');
     expect(sh.navActiveFor('stock')).toBe('comptes');
     expect(sh.navActiveFor('immodetail')).toBe('immo');
-    expect(sh.navActiveFor('creditdetail')).toBe('credits');
+    expect(sh.navActiveFor('creditdetail')).toBe('immo');   // les crédits sont dans « Immo & crédits »
     expect(sh.navActiveFor('orders')).toBe('orders');
   });
 });

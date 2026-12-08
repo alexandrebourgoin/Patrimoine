@@ -80,7 +80,6 @@
   <div id="s-stale"      class="screen no-nav"></div>
   <div id="s-immo"       class="screen no-nav"></div>
   <div id="s-immodetail" class="screen no-nav"></div>
-  <div id="s-credits"     class="screen no-nav"></div>
   <div id="s-creditdetail" class="screen no-nav"></div>
 
   <!-- Barre par défaut : remplacée par renderNav() (raccourcis personnalisés) dès que le JS tourne.
@@ -117,7 +116,7 @@
   <div class="modal-body" id="dca-modal-body"></div>
 </div>
 <div id="toast"></div>
-<input type="file" id="csv-file" accept=".csv">
+<input type="file" id="csv-file" accept=".csv,text/csv,text/plain">
 <input type="file" id="backup-file" accept=".json,application/json,.txt,text/plain" style="display:none">
 
 <!-- ADD ORDER MODAL -->
@@ -271,9 +270,9 @@
       <div class="form-field"><div class="form-label">Ma part du bien (%)</div><input class="form-input" id="im-share" type="number" min="1" max="100" step="any" inputmode="decimal" placeholder="100"></div>
     </div>
     <div class="t-sm" style="margin:-4px 0 10px">Bien détenu à plusieurs (60 / 40…) : le patrimoine ne compte que votre part. La part de chaque crédit peut être différente (champ dans le crédit).</div>
-    <div class="t-label" style="margin:10px 0 6px">Crédits immobiliers <span class="t-sm">(facultatif : prêt principal, PTZ, prêt employeur…)</span></div>
+    <div class="t-label" style="margin:10px 0 6px">Crédit immobilier <span class="t-sm">(facultatif : laisse le montant vide si tu n'as pas de crédit)</span></div>
     <div id="im-loans"></div>
-    <button class="oa-add" id="im-loan-add" type="button" style="margin:2px 0 10px">+ Ajouter un crédit</button>
+    <button class="oa-add" id="im-loan-add" type="button" style="margin:2px 0 10px">+ Ajouter un autre crédit (PTZ, prêt employeur…)</button>
     <div id="im-prev" class="t-sm" style="margin:2px 0 12px"></div>
     <button class="form-submit" id="im-save">Enregistrer</button>
   </div>
@@ -832,6 +831,7 @@
       </div>
     </div>
     <button class="form-submit" id="cf-submit">Enregistrer</button>
+    <div class="tap hidden" id="cf-edit-cancel" style="text-align:center;margin-top:10px;font-size:13px;font-weight:600;color:var(--text2);cursor:pointer">Annuler la modification</div>
     <div id="cf-list" style="margin-top:6px"></div>
   </div>
 </div>
@@ -987,6 +987,7 @@
 <script src="js/data/changelog.js"></script>
 <script src="js/core/screens.js"></script>
 <script src="js/core/modals.js"></script>
+<script src="js/core/dirty-guard.js"></script>
 <script src="js/core/storage.js"></script>
 <script src="js/core/themes.js"></script>
 <script src="js/core/ui.js"></script>
@@ -998,6 +999,7 @@
 <script src="js/services/prices.js"></script>
 <script src="js/services/linked.js"></script>
 <script src="js/services/etoro.js"></script>
+<script src="js/features/csv-full.js"></script>
 <script src="js/services/csv-import.js"></script>
 <script src="js/features/home-watch.js"></script>
 <script src="js/features/lock.js"></script>
@@ -1014,6 +1016,7 @@
 <script src="js/features/realestate-calc.js"></script>
 <script src="js/features/realestate-storage.js"></script>
 <script src="js/features/wealth.js"></script>
+<script src="js/features/net-history.js"></script>
 <script src="js/features/account-perf.js"></script>
 <script src="js/features/tax-envelope.js"></script>
 <script src="js/features/savings.js"></script>
@@ -1036,6 +1039,7 @@
 <script src="js/modals/order.js"></script>
 <script src="js/modals/cashflow.js"></script>
 <script src="js/modals/cash-adjust.js"></script>
+<script src="js/screens/net-chart.js"></script>
 <script src="js/screens/home-links.js"></script>
 <script src="js/screens/dashboard.js"></script>
 <script src="js/screens/accounts.js"></script>

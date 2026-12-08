@@ -135,6 +135,27 @@ const _dcaBanner = () => _dcaLoadError
 const _dcaSec = (t, extra = '') => `<div class="t-section px" style="padding:20px 20px 8px;display:flex;align-items:center;justify-content:space-between">${t}${extra}</div>`;
 const _dcaPct = n => (Math.round(n * 10) / 10).toString().replace('.', ',');
 
+// Échéances à valider, la plus ancienne d'abord → [{ p, d }] (d : dates en attente). Aussi affichées dans Ordres (js/screens/orders.js).
+function dcaDueList(progs, today) {
+  return (progs || []).filter(x => dcaStatus(x, today) !== 'ended').map(x => ({ p: x, d: dcaPending(x, today) })).filter(x => x.d.length)
+    .sort((a, b) => a.d[0] < b.d[0] ? -1 : 1);
+}
+// Nombre de DCA ayant au moins une échéance à valider (pastille d'Ordres)
+function dcaDueCount() { return S.dca ? dcaDueList(S.dca.programs, _dcaToday()).length : 0; }
+// Carte d'une échéance à valider ; « C'est fait » (data-done) ouvre la validation (openDcaDone)
+function dcaDueCardHTML({ p: x, d }, today) {
+  return `<div class="dca-due">
+    <div class="flex1"><div class="dca-due-t">${d[0] === today ? 'Échéance du jour' : 'Échéance du ' + _fmtDay(d[0])} : ${esc(x.name)}</div>
+      <div class="t-sm">${masked(dcaProgramAmount(x))} · ${x.lines.length} titre${x.lines.length > 1 ? 's' : ''}${d.length > 1 ? ` · ${d.length - 1} autre${d.length > 2 ? 's' : ''} ensuite` : ''}</div></div>
+    <button class="dca-done-btn" data-done="${esc(x.id)}">C'est fait</button></div>`;
+}
+// Après une validation : réaffiche l'écran d'où elle a été lancée (DCA ou Ordres) et la pastille
+function _dcaRerender() {
+  renderScreen('dca');
+  if (S.screen === 'orders') renderScreen('orders');
+  if (typeof renderNav === 'function') renderNav();
+}
+
 function renderDca() {
   const p = _dcaView && _dcaProg(_dcaView);
   if (p) return renderDcaDetail(p);
@@ -143,8 +164,7 @@ function renderDca() {
   const header = `${moduleBarHTML('dca', "Investissements programmés et objectifs")}${_dcaBanner()}`;
   const monthly = dcaMonthlyTotal(progs, today);
   const invested = progs.reduce((s, x) => s + dcaTotals(x).invested, 0);
-  const pending = progs.filter(x => dcaStatus(x, today) !== 'ended').map(x => ({ p: x, d: dcaPending(x, today) })).filter(x => x.d.length)
-    .sort((a, b) => a.d[0] < b.d[0] ? -1 : 1);
+  const pending = dcaDueList(progs, today);
   const card = x => {
     const st = dcaStatus(x, today), pend = dcaPending(x, today), next = st === 'active' ? dcaNext(x, today) : null;
     const accs = [...new Set(x.lines.map(l => l.accId))].map(_dcaAccName);
@@ -167,10 +187,7 @@ function renderDca() {
   ${progs.length ? `<div class="dca-sum">
     <div><div class="dca-sum-k">Par mois (équivalent)</div><div class="dca-sum-v">${masked(monthly)}</div></div>
     <div><div class="dca-sum-k">Investi via DCA</div><div class="dca-sum-v">${masked(invested)}</div></div></div>` : ''}
-  ${pending.map(({ p: x, d }) => `<div class="dca-due">
-    <div class="flex1"><div class="dca-due-t">${d[0] === today ? 'Échéance du jour' : 'Échéance du ' + _fmtDay(d[0])} : ${esc(x.name)}</div>
-      <div class="t-sm">${masked(dcaProgramAmount(x))} · ${x.lines.length} titre${x.lines.length > 1 ? 's' : ''}${d.length > 1 ? ` · ${d.length - 1} autre${d.length > 2 ? 's' : ''} ensuite` : ''}</div></div>
-    <button class="dca-done-btn" data-done="${esc(x.id)}">C'est fait</button></div>`).join('')}
+  ${pending.map(x => dcaDueCardHTML(x, today)).join('')}
   ${empty}
   ${group('En cours', active)}${group('En pause', paused)}${group('Terminés', ended)}
   ${renderDcaGoals(monthly, today)}
@@ -467,27 +484,38 @@ function openDcaDone(id) {
   if (!p) return;
   const pend = dcaPending(p, today);
   if (!pend.length) return toast('Aucune échéance à valider');
-  if (p.lines.some(l => !S.accounts.some(a => a.id === l.accId))) { _dcaView = p.id; renderScreen('dca'); return toast('Choisis d\'abord le compte de chaque titre (Modifier)'); }
+  if (p.lines.some(l => !S.accounts.some(a => a.id === l.accId))) { _dcaView = p.id; if (S.screen === 'dca') renderScreen('dca'); else go('dca'); return toast('Choisis d\'abord le compte de chaque titre (Modifier)'); }
   _dcaDoneDraft = { id, date: pend[0], left: pend.length - 1, openedAt: Date.now(), rows: p.lines.map(l => {
     const q = _dcaLineQuote(l), crypto = l.type === 'Crypto';
     const budget = q.price ? l.amount / toRefCcy(1, q.currency) : 0;   // montant prévu dans la devise de cotation
     return { ticker: l.ticker, name: l.name, accId: l.accId, currency: q.currency, crypto, planned: l.amount,
       price: q.price ? Math.round(q.price * 100) / 100 : NaN, qty: q.price ? dcaSuggestQty(budget, q.price, crypto) : NaN };
   }) };
-  _dcaDoneDraft.deposit = _dcaDepositDefault(_dcaDoneDraft);
+  // Un DCA = un virement puis un achat : la case « apport » est toujours proposée, cochée d'office SAUF si un compte concerné a déjà
+  // des achats sans aucun apport : son premier apport (cette échéance seule) lancerait le suivi des liquidités et ferait baisser son
+  // solde des achats précédents. Dans ce cas elle reste décochée, avec l'explication sous la case (l'utilisateur la coche s'il veut).
+  _dcaDoneDraft.deposit = !_dcaUncovered(_dcaDoneDraft).length;
   openDcaModal(_dcaDoneHTML());
   _dcaDoneTotals();
 }
 const _dcaTracksCash = a => !!((a.cashflows && a.cashflows.length) || (a.cashAdjust && a.cashAdjust.length));
-// Apport coché d'office seulement si un compte suivi en trésorerie passerait en négatif avec ces achats
-function _dcaDepositDefault(dd) {
-  const byAcc = {};
-  dd.rows.forEach(r => { if (r.qty > 0 && r.price > 0) byAcc[r.accId] = (byAcc[r.accId] || 0) + toRefCcy(r.qty * r.price, r.currency); });
-  return Object.entries(byAcc).some(([id, v]) => { const a = S.accounts.find(x => x.id === id); return a && _dcaTracksCash(a) && accCash(a) - v < -0.005; });
+// Achats nets déjà saisis (achats − ventes − dividendes, devise appli) d'un compte qui ne suit pas encore ses liquidités :
+// son premier apport les fera apparaître en liquidités négatives (on le signale sous la case « apport »).
+function _dcaUncoveredBuys(a) {
+  if (_dcaTracksCash(a)) return 0;
+  return (a.holdings || []).reduce((t, h) => t + (h.transactions || []).reduce((u, tx) => {
+    const v = toRefCcy((+tx.qty || 0) * (+tx.price || 0), h.currency || 'EUR');
+    return u + (tx.type === 'BUY' ? v : (tx.type === 'SELL' || tx.type === 'DIV') ? -v : 0);
+  }, 0), 0);
+}
+// Comptes de l'échéance sans apport saisi mais avec des achats : l'apport de cette échéance ne couvrira pas les achats précédents
+function _dcaUncovered(dd) {
+  return [...new Set(dd.rows.map(r => r.accId))].map(id => S.accounts.find(x => x.id === id)).filter(Boolean)
+    .map(a => ({ a, v: _dcaUncoveredBuys(a) })).filter(x => x.v > 0.005);
 }
 function _dcaDoneHTML() {
   const dd = _dcaDoneDraft, p = _dcaProg(dd.id), num = v => Number.isFinite(v) ? String(v).replace('.', ',') : '';
-  const tracked = [...new Set(dd.rows.map(r => r.accId))].some(id => { const a = S.accounts.find(x => x.id === id); return a && _dcaTracksCash(a); });
+  const uncovered = _dcaUncovered(dd);
   return _dcaHead(`C'est fait : ${esc(p.name)}`) + `
     <div class="t-sm" style="margin:-8px 0 12px">Échéance du ${_fmtDate(dd.date)}${dd.left ? ` · encore ${dd.left} ensuite` : ''} · vérifie ce que tu as réellement acheté</div>
     ${dd.rows.map((r, i) => `<div class="dca-line" data-r="${i}">
@@ -500,7 +528,8 @@ function _dcaDoneHTML() {
       ${r.qty === 0 ? `<div class="t-sm" style="margin-top:6px">Prévu ${masked(r.planned)} : moins d'une part au cours connu. Saisis la quantité réelle (0 = pas d'achat).</div>` : ''}
     </div>`).join('')}
     <div class="t-sm" style="margin:4px 0 10px">Quantité arrondie à l'entier (fractionnée pour les cryptos) d'après le cours connu ; corrige-la si ton courtier a acheté autrement. Chaque achat s'ajoute à la position du compte (PRU et historique mis à jour).</div>
-    ${tracked ? `<label class="dca-check"><input type="checkbox" id="dd-dep"${dd.deposit ? ' checked' : ''}> Ajouter aussi l'apport correspondant (virement vers le compte)</label>` : ''}
+    <label class="dca-check"><input type="checkbox" id="dd-dep"${dd.deposit ? ' checked' : ''}> Ajouter aussi l'apport correspondant (virement vers le compte)</label>
+    ${uncovered.map(({ a, v }) => `<div class="t-sm" style="margin:-4px 0 10px">« ${esc(a.name)} » n'a encore aucun apport : ses achats déjà saisis (${masked(v)}) apparaîtraient en liquidités négatives dès cet apport (le solde baisserait d'autant) : la case reste décochée. Pour la cocher sans cet effet, ajoute d'abord un apport de départ du même montant (Mouvements) si cet argent venait de l'extérieur.</div>`).join('')}
     <div style="display:flex;align-items:center;margin:6px 0 12px"><span class="flex1 t-sm" style="font-weight:600">Total acheté</span><b id="dd-total" style="font-size:16px">—</b></div>
     <button class="form-submit" id="dd-save" style="background:var(--gain)">Ajouter les achats aux comptes</button>
     <button class="form-submit" id="dd-skip" style="background:transparent;color:var(--text2);border:1px solid var(--border);margin-top:10px">Sauter cette échéance</button>`;
@@ -569,7 +598,7 @@ function saveDcaDone() {
       acc.holdings.push(h);
     }
     recalcHolding(h);
-    if (dd.deposit && _dcaTracksCash(acc)) { const k = acc.id + '|' + r.currency; deposits[k] = (deposits[k] || 0) + r.qty * r.price; }
+    if (dd.deposit) { const k = acc.id + '|' + r.currency; deposits[k] = (deposits[k] || 0) + r.qty * r.price; }
   }
   Object.entries(deposits).forEach(([k, v], n) => {
     const [accId, ccy] = k.split('|'), acc = S.accounts.find(a => a.id === accId);
@@ -593,7 +622,7 @@ function skipDcaDone() {
 // Échéance suivante encore à valider : la fenêtre enchaîne ; sinon retour à l'écran
 function _dcaAfterDone(p) {
   closeDcaModal();
-  renderScreen('dca');
+  _dcaRerender();
   if (dcaPending(p, _dcaToday()).length) openDcaDone(p.id);
 }
 

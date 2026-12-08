@@ -2,6 +2,18 @@
 // La clé doit correspondre à APP_VERSION (mon-patrimoine.js). Sans entrée pour la version courante, aucun popup.
 
 const CHANGELOG = {
+  '1.11.128': [
+    { type:'new', text:"Accueil : l'évolution du patrimoine net (comptes, immobilier, crédits) sur 1M, 3M, 6M, 1A, depuis le 1er janvier ou depuis le début, avec ce qui explique la variation (apports, performance, capital remboursé, immobilier). La même courbe est dans l'Analyse." },
+    { type:'new', text:"Comptes regroupés par catégorie (Bourse et crypto, Assurance-vie et retraite, Livrets et comptes courants), avec leur total ; chaque groupe se replie." },
+    { type:'new', text:"Immo & crédits : un seul module pour les biens, leurs crédits et les autres crédits. Prêt in fine possible pour chaque crédit." },
+    { type:'new', text:"Import / export CSV complet : comptes, achats, ventes, dividendes, apports, retraits, intérêts, régularisations, biens et crédits. Un fichier exporté se réimporte tel quel ; les lignes déjà présentes sont ignorées." },
+    { type:'new', text:"Comptes : un apport, un retrait, des intérêts ou une régularisation déjà saisis se modifient d'un toucher sur la ligne." },
+    { type:'new', text:"Ordres : les échéances DCA à valider s'y affichent et se valident sur place (la pastille les compte)." },
+    { type:'improve', text:"Fenêtres de saisie : fermer (fond, ✕, retour ou Échap) après avoir commencé à saisir demande confirmation avant de perdre la saisie." },
+    { type:'improve', text:"DCA : l'apport d'une échéance est toujours proposé ; il n'est pas coché d'office sur un compte qui a des achats mais aucun apport (son solde baisserait des achats précédents)." },
+    { type:'improve', text:"Import CSV : les règles du compte ne bloquent plus l'import ; un titre non conforme est importé, puis signalé dans « À surveiller »." },
+    { type:'fix', text:"Performance d'un compte : une régularisation des liquidités n'est plus comptée comme un apport (son écart fait partie du gain ou de la perte)." },
+  ],
   '1.11.127': [
     { type:'new', text:"Crypto : suivre une adresse publique (self-custody) en lecture seule : Bitcoin, Ethereum et réseaux EVM, Solana. Le solde vient de la blockchain ; un compte suivi par une adresse n'est jamais proposé comme destination d'un import CSV ni d'un DCA." },
   ],

@@ -42,8 +42,22 @@ const _imBanner = () => _imError
   ? `<div class="oa-banner err">Données illisibles : ${esc(_imError)}. Rien n'est modifié ni supprimé ; l'enregistrement est bloqué tant que ces données ne sont pas corrigées.</div>`
   : '';
 
+// Module « Immo & crédits » : en haut les biens, chacun avec ses crédits ; en bas les autres crédits (crSectionHTML, js/screens/credits.js)
+// Crédits d'un bien, en une ligne : % du capital remboursé (tous ses crédits cumulés) et capital restant dû (ma part).
+// Le détail de chaque crédit (taux, mensualité, fin) est dans la fiche du bien.
+function _imLoanSummary(c) {
+  const L = c.loan; if (!L) return '';
+  const n = L.parts.length, pct = Math.max(0, Math.min(100, L.pct));
+  return `<div class="acc-bar" style="margin-top:12px"><div class="acc-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+      <div class="im-loan-sum t-sm"><span>${n > 1 ? `${n} crédits · ` : ''}${pct.toFixed(1).replace('.', ',')} % remboursé</span><span class="t-num">reste ${masked(c.myDebt)}</span></div>`;
+}
+// Mensualités en cours (ma part, assurance comprise) des crédits d'un bien
+function _imMonthly(p, today) {
+  return immoLoanSchedules(p, today).reduce((t, { L, s }) => t + (s.next ? (s.pmt + s.ins) * immoDebtShare(p, L) : 0), 0);
+}
 function renderImmo() {
   const list = imRead(), today = _imToday(), tot = immoTotals(list, today);
+  const cr = crRead(), T = creditTotals(cr, today);
   const legacy = _imLegacy(list);
   const legacyCard = legacy
     ? `<div class="oa-banner"><div style="font-size:13px;font-weight:700">Anciens biens détectés</div>
@@ -56,21 +70,26 @@ function renderImmo() {
       <div class="row gap12">
         <div class="acc-icon" style="background:var(--card2)">⌂</div>
         <div class="flex1" style="min-width:0"><div class="im-name">${esc(p.name)}</div><div class="t-sm">${esc(IMMO_KINDS[p.kind])}${c.share < 1 ? ` · ma part ${p.share} %` : ''}</div></div>
-        <div class="col right gap4"><span class="t-num" style="font-weight:800">${masked(c.myEquity)}</span><span class="t-sm">Valeur nette${c.share < 1 || c.myDebt !== c.debt ? ' (ma part)' : ''}</span></div>
+        <div class="col right gap4"><span class="t-num" style="font-weight:800">${masked(c.myEquity)}</span><span class="t-sm">net · valeur ${masked(c.myValue)}</span></div>
       </div>
-      ${c.loan ? `<div class="acc-bar" style="margin-top:12px"><div class="acc-bar-fill" style="width:${Math.max(0, Math.min(100, c.loan.pct))}%"></div></div>
-      <div class="t-sm" style="margin-top:4px">Crédit remboursé : ${c.loan.pct.toFixed(1)} %</div>` : ''}
+      ${_imLoanSummary(c)}
     </button>`;
   }).join('');
-  return `${moduleBarHTML('immo', "Sélectionne un bien pour consulter sa fiche. Ni loyers, ni fiscalité.")}
-  <div style="padding:12px 20px">
+  const monthly = list.reduce((t, p) => t + _imMonthly(p, today), 0) + T.myMonthly;
+  const debts = tot.debt + T.myRemaining;
+  const fig = (k, v, cls = '') => `<div><div class="t-sm">${k}</div><div class="t-num im-fig${cls}">${v}</div></div>`;
+  return `${moduleBarHTML('immo', 'Biens immobiliers avec leurs crédits, et autres crédits (consommation, auto, travaux). Ni loyers, ni fiscalité.')}
+  <div style="padding:12px 20px 4px">
     ${_imBanner()}${legacyCard}
-    ${list.length ? `<div class="t-label">Patrimoine immobilier net</div>
+    ${list.length || cr.length ? `<div class="t-label">Immobilier net</div>
     <div class="t-num" style="font-size:28px;font-weight:800">${masked(tot.equity)}</div>
-    <div class="t-sm">Valeur brute ${masked(tot.value)} · Crédit restant ${masked(tot.debt)}</div>` : ''}
-    <button class="form-submit" data-imnew="1">+ Ajouter un bien</button>
+    <div class="im-figs">${fig('Valeur des biens', masked(tot.value))}${fig('Crédits restant dus', debts > 0.005 ? '−' + masked(debts) : masked(0), debts > 0.005 ? ' t-loss' : '')}${fig('Mensualités', masked(monthly) + '<span class="t-sm">/mois</span>')}</div>` : ''}
   </div>
-  <div class="col gap12 px" style="padding-bottom:100px">${tiles || '<div class="t-sm" style="text-align:center;padding:20px">Aucun bien. Ajoute ta résidence principale ou un bien locatif.</div>'}</div>`;
+  <div class="px" style="padding-bottom:110px">
+    <div class="oa-sec"><div class="oa-h">Biens <span class="oa-count">${list.length}</span></div><button class="oa-add" data-imnew="1">+ Bien</button></div>
+    <div class="col gap12">${tiles || '<div class="oa-empty">Aucun bien. Ajoute ta résidence principale ou un bien locatif, avec son crédit.</div>'}</div>
+    ${crSectionHTML(today)}
+  </div>`;
 }
 
 // Bien détenu en partie, ou crédit supporté en partie : on affiche aussi « ma part »
@@ -83,14 +102,15 @@ function _imOneLoanHTML(L, s, idx, many) {
     <div class="im-bar"><div style="width:${Math.min(100, s.pct).toFixed(1)}%"></div></div>
     ${_imRow('Capital remboursé', `${masked(s.repaid)} <span class="t-sm">/ ${masked(L.amount)}</span>`)}
     ${_imRow('Capital restant dû', masked(s.remaining))}
-    ${_imRow('Mensualité', `${masked(s.pmt + s.ins)}${hasIns ? ` <span class="t-sm">dont assurance ${masked(s.ins)}</span>` : ''}`)}
-    ${_imRow('Taux · durée', `${String(L.rate || 0).replace('.', ',')} % · ${L.years} an${L.years > 1 ? 's' : ''}`)}
+    ${_imRow(s.inFine ? 'Mensualité (intérêts seuls)' : 'Mensualité', `${masked(s.pmt + s.ins)}${hasIns ? ` <span class="t-sm">dont assurance ${masked(s.ins)}</span>` : ''}`)}
+    ${_imRow('Taux · durée', `${String(L.rate || 0).replace('.', ',')} % · ${L.years} an${L.years > 1 ? 's' : ''}${s.inFine ? ' · in fine' : ''}`)}
+    ${s.inFine && s.remaining > 0.005 ? _imRow(`Capital à rembourser le ${fmtDate(s.end)}`, masked(s.remaining)) : ''}
     ${L.debtShare !== undefined && L.debtShare < 100 ? _imRow(`Ma part de cette dette (${L.debtShare} %)`, masked(s.remaining * L.debtShare / 100)) : ''}
     ${_imRow('Intérêts payés' + (hasIns ? ' + assurance' : ''), masked(s.interestPaid + s.insPaid))}
     ${s.next ? _imRow('Prochaine échéance', fmtDate(s.next.date)) : ''}
     ${_imRow('Fin du prêt', fmtDate(s.end))}
     <div class="tap im-link" data-imamort="${idx}">Tableau d'amortissement →</div>
-    ${s.next ? `<div class="tap im-link" data-imer="${idx}">Simuler un remboursement anticipé →</div>` : ''}
+    ${s.next && !s.inFine ? `<div class="tap im-link" data-imer="${idx}">Simuler un remboursement anticipé →</div>` : ''}
     ${s.warn ? `<div class="t-sm" style="color:var(--loss);margin-top:4px">La mensualité saisie est inférieure à la mensualité calculée (${masked(s.pmt)}) : vérifie le taux ou la durée.</div>` : ''}
   </div>`;
 }
@@ -143,6 +163,9 @@ SCREEN_BIND.immo = function (el) {
   el.querySelector('#js-back')?.addEventListener('click', back);
   el.onclick = e => {
     if (e.target.closest('[data-imnew]')) return openImmoForm();
+    if (e.target.closest('[data-crnew]')) return openCreditForm();
+    const cr = e.target.closest('[data-cropen]');
+    if (cr) { S.creditId = cr.dataset.cropen; go('creditdetail'); return; }
     const tile = e.target.closest('[data-imopen]');
     if (tile) { S.immoId = tile.dataset.imopen; go('immodetail'); return; }
     if (e.target.closest('[data-imlegacy]')) {
@@ -205,8 +228,12 @@ function _imLoanFieldsHTML(L, i) {
   const f = ([k, label, type, ph]) => `<div class="form-field"><div class="form-label">${label}</div><input class="form-input" data-lf="${k}" type="${type}"${type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ''} placeholder="${ph}" value="${v(k)}"></div>`;
   const rows = [];
   for (let k = 0; k < _IM_LOAN_FIELDS.length; k += 2) rows.push(`<div class="form-row">${f(_IM_LOAN_FIELDS[k])}${_IM_LOAN_FIELDS[k + 1] ? f(_IM_LOAN_FIELDS[k + 1]) : ''}</div>`);
+  const inFine = !!(L && L.type === 'infine');
+  const type = `<div class="form-field"><div class="form-label">Type de crédit</div><select class="form-input" data-lf="type" style="cursor:pointer">
+    <option value="amort"${inFine ? '' : ' selected'}>Amortissable (mensualités constantes)</option>
+    <option value="infine"${inFine ? ' selected' : ''}>In fine (intérêts seuls, capital à la fin)</option></select></div>`;
   return `<div class="im-loan-form" data-loan="${i}" data-lid="${esc((L && L.id) || '')}">
-    <div class="im-loan-form-head"><b>Crédit ${i + 1}</b><span class="tap" data-loan-del="${i}">Retirer</span></div>${rows.join('')}</div>`;
+    <div class="im-loan-form-head"><b>Crédit ${i + 1}</b><span class="tap" data-loan-del="${i}">Retirer</span></div>${type}${rows.join('')}</div>`;
 }
 function _imRenderLoans(loans) {
   _imEl('im-loans').innerHTML = loans.map(_imLoanFieldsHTML).join('');
@@ -216,6 +243,7 @@ function _imReadLoans() {
     const g = k => b.querySelector(`[data-lf="${k}"]`).value;
     const n = k => parseFloat(String(g(k)).replace(',', '.')) || 0;
     const L = { id: b.dataset.lid || 'l' + Date.now().toString(36) + i, label: g('label').trim(), amount: n('amount'), rate: n('rate'), years: n('years'), insurance: n('insurance'), first: g('first') || '' };
+    if (g('type') === 'infine') L.type = 'infine';   // amortissable : rien d'enregistré (format inchangé)
     const ds = _imPctOf(g('debtShare'));
     if (ds !== undefined) L.debtShare = ds;   // vide : la part du bien s'applique
     return L;
@@ -230,7 +258,9 @@ function _imPreview() {
   const parts = immoLoanSchedules(p, _imToday());
   if (parts.length < p.loans.length) { el.innerHTML = 'Indique la durée de chaque crédit pour calculer les échéanciers.'; return; }
   const total = p.price + p.notary + p.works + p.otherFees, borrowed = p.loans.reduce((s, L) => s + L.amount, 0);
-  const lines = parts.map(({ L, s }, i) => `${esc(L.label || 'Crédit ' + (i + 1))} : <b>${masked(s.pmt)}</b>/mois sur ${s.n} mois${s.ins > 0.005 ? ` + assurance ${masked(s.ins)}` : ''}`);
+  const lines = parts.map(({ L, s }, i) => s.inFine
+    ? `${esc(L.label || 'Crédit ' + (i + 1))} (in fine) : <b>${masked(s.pmt)}</b>/mois d'intérêts sur ${s.n} mois${s.ins > 0.005 ? ` + assurance ${masked(s.ins)}` : ''}, puis <b>${masked(L.amount)}</b> de capital le ${fmtDate(s.end)}`
+    : `${esc(L.label || 'Crédit ' + (i + 1))} : <b>${masked(s.pmt)}</b>/mois sur ${s.n} mois${s.ins > 0.005 ? ` + assurance ${masked(s.ins)}` : ''}`);
   const monthly = parts.reduce((t, x) => t + x.s.pmt + x.s.ins, 0);
   el.innerHTML = lines.join('<br>') + (parts.length > 1 ? `<br>Total : <b>${masked(monthly)}</b>/mois assurance comprise` : '')
     + (total > 0 ? ` · ${(borrowed / total * 100).toFixed(0)} % du coût total financé` : '');
@@ -251,7 +281,7 @@ function openImmoForm(id) {
   _imEl('im-share').value = p && p.share !== undefined ? p.share : '';
   // Ancienne saisie « mensualité totale » : convertie en assurance mensuelle (mensualité − mensualité calculée)
   const loans = p ? immoLoanSchedules(p, _imToday()).map(({ L, s }) => ({ ...L, insurance: L.insurance > 0 ? L.insurance : +s.ins.toFixed(2) })) : [];
-  _imRenderLoans(loans);
+  _imRenderLoans(loans.length ? loans : [null]);   // sans crédit : un bloc vide visible d'emblée (ignoré s'il reste vide)
   _imPreview();
   _imEl('im-bg').classList.add('show');
   _imEl('im-sheet').classList.add('show');

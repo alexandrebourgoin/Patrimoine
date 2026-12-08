@@ -31,37 +31,15 @@ describe('accFlows : flux externes', () => {
   });
 });
 
-describe('accPerfFlows : apports, retraits et écarts de régularisation', () => {
-  const adj = (date, balances, id = date) => ({ id, date, balances });
+describe('accPerfFlows : seulement les apports et retraits (une régularisation n\'est pas un flux)', () => {
+  const adj = (date, balances) => ({ id: 'r' + date, date, balances });
   it('sans régularisation : les flux saisis', () => {
     expect(P.accPerfFlows(acc([dep('2024-01-01', 100)]), conv)).toEqual([{ date: '2024-01-01', amt: 100 }]);
   });
-  it('écart positif = apport, écart négatif = retrait, mesuré par rapport au solde calculé juste avant', () => {
-    const a = acc([dep('2024-01-01', 1000)], { cashAdjust: [adj('2024-03-01', { EUR: 1200 })] });
-    expect(P.accPerfFlows(a, conv)).toEqual([{ date: '2024-01-01', amt: 1000 }, { date: '2024-03-01', amt: 200 }]);
-    const b = acc([dep('2024-01-01', 1000)], { cashAdjust: [adj('2024-03-01', { EUR: 900 })] });
-    expect(P.accPerfFlows(b, conv).at(-1)).toEqual({ date: '2024-03-01', amt: -100 });
-  });
-  it('les achats déjà passés sont comptés dans le solde calculé : seule la différence avec le relevé est un flux', () => {
-    const a = acc([dep('2024-01-01', 1000)], { holdings: [{ currency: 'EUR', transactions: [{ date: '2024-02-01', type: 'BUY', qty: 1, price: 400 }] }], cashAdjust: [adj('2024-03-01', { EUR: 600 })] });
-    expect(P.accPerfFlows(a, conv)).toEqual([{ date: '2024-01-01', amt: 1000 }]);   // calculé 600 = relevé 600 : aucun écart
-  });
-  it('plusieurs devises : écart converti en devise appli (poche USD négative corrigée à 0)', () => {
-    const a = acc([dep('2024-01-01', 1000)], { holdings: [{ currency: 'USD', transactions: [{ date: '2024-02-01', type: 'BUY', qty: 1, price: 540 }] }], cashAdjust: [adj('2024-03-01', { EUR: 1000, USD: 0 })] });
-    const f = P.accPerfFlows(a, conv).at(-1);
-    expect(f.date).toBe('2024-03-01');
-    expect(f.amt).toBeCloseTo(540 / 1.08, 8);   // la poche USD passait de −540 $ à 0
-  });
-  it('plusieurs régularisations : chacune est mesurée par rapport à la précédente', () => {
-    const a = acc([], { cashAdjust: [adj('2024-01-01', { EUR: 100 }), adj('2024-06-01', { EUR: 150 })] });
-    expect(P.accPerfFlows(a, conv)).toEqual([{ date: '2024-01-01', amt: 100 }, { date: '2024-06-01', amt: 50 }]);
-  });
-  it('un écart nul ne produit aucun flux', () => {
-    expect(P.accPerfFlows(acc([dep('2024-01-01', 100)], { cashAdjust: [adj('2024-02-01', { EUR: 100 })] }), conv)).toHaveLength(1);
-  });
-  it('les mouvements du jour de la régularisation sont pris en compte dans le solde calculé', () => {
-    const a = acc([dep('2024-02-01', 300), dep('2024-02-15', 50)], { cashAdjust: [adj('2024-02-15', { EUR: 350 })] });
-    expect(P.accPerfFlows(a, conv).filter(f => f.date === '2024-02-15')).toHaveLength(1);   // seul l'apport du jour, pas d'écart
+  it('régularisations (à la hausse comme à la baisse, plusieurs devises) : jamais un flux', () => {
+    const a = acc([dep('2024-01-01', 1000), wit('2024-05-01', 100)], { cashAdjust: [adj('2024-03-01', { EUR: 1200 }), adj('2024-06-01', { EUR: 700, USD: 50 })] });
+    expect(P.accPerfFlows(a, conv)).toEqual([{ date: '2024-01-01', amt: 1000 }, { date: '2024-05-01', amt: -100 }]);
+    expect(P.accPerfFlows(acc([], { cashAdjust: [adj('2024-01-01', { EUR: 100 })] }), conv)).toEqual([]);
   });
 });
 
@@ -131,13 +109,22 @@ describe('accPerfPeriod : performance pondérée des flux (Dietz modifié)', () 
     expect(r.gain).toBeCloseTo(50, 8);
     expect(r.pct).toBeCloseTo(5, 8);
   });
-  it('une régularisation est un flux : elle ne crée ni gain ni perte (le gain reste celui d\'avant)', () => {
-    // 1 000 € apportés, solde réel saisi à 1 500 € le 01/06 (écart +500 traité comme un apport), valeur finale 1 600 = 1 100 + 500
+  it('une régularisation n\'est pas un flux : son écart (dividendes, frais…) est du gain ou de la perte', () => {
+    // 1 000 € apportés ; solde réel saisi à 1 500 € le 01/06 (+500 de dividendes / ventes non saisis) ; valeur finale 1 600
     const withAdj = acc([dep('2025-01-01', 1000)], { cashAdjust: [{ id: 'r', date: '2025-06-01', balances: { EUR: 1500 } }] });
     const r = P.accPerfPeriod(withAdj, '2025-01-01', 0, true, ctx('2026-01-01', 1600));
-    expect(r.gain).toBeCloseTo(100, 8);
-    expect(r.pct).toBeGreaterThan(0);
-    expect(r.pct).toBeLessThan(10 + 1e-9);   // plus de capital pondéré qu'avant : jamais un gain gonflé
+    expect(r.gain).toBeCloseTo(600, 8);                 // valeur − apports
+    expect(r.pct).toBeCloseTo(60, 8);                   // apport unique au début : gain / apport
+    // régularisation à la baisse (frais payés) : perte
+    const down = acc([dep('2025-01-01', 1000)], { cashAdjust: [{ id: 'r', date: '2025-06-01', balances: { EUR: 950 } }] });
+    expect(P.accPerfPeriod(down, '2025-01-01', 0, true, ctx('2026-01-01', 950)).gain).toBeCloseTo(-50, 8);
+  });
+  it('cas de Julien (CTO Degiro) : 15 000 € apportés, valeur 17 978,16 € → +2 978,16 € quelle que soit la régularisation', () => {
+    const a = acc([dep('2024-03-04', 15000)], { cashAdjust: [{ id: 'r', date: '2026-11-23', balances: { EUR: 72, USD: 3519 } }] });
+    const r = P.accPerfPeriod(a, '2024-03-04', 0, true, ctx('2026-12-05', 17978.16));
+    expect(r.gain).toBeCloseTo(2978.16, 6);
+    expect(r.pct).toBeCloseTo(2978.16 / 15000 * 100, 6);   // +19,85 %
+    expect(P.accPerfInfo(a, ctx('2026-12-05', 17978.16)).gain).toBeCloseTo(2978.16, 6);
   });
 });
 

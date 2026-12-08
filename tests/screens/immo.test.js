@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 import { LOAN } from '../helpers/loan.js';
 
-const CALC = ['IMMO_KINDS', 'immoValid', 'immoFormError', 'immoLoan', 'immoLoans', 'immoLoanSchedules', 'immoCalc', 'immoTotals', 'immoAge', 'immoNotaryEstimate'];
+const CALC = ['immoDebtShare', 'IMMO_KINDS', 'immoValid', 'immoFormError', 'immoLoan', 'immoLoans', 'immoLoanSchedules', 'immoCalc', 'immoTotals', 'immoAge', 'immoNotaryEstimate'];
 const calc = loadClassic('js/features/realestate-calc.js', { globals: LOAN, exports: CALC });
 const { createImmoStore } = loadClassic('js/features/realestate-storage.js', { globals: { immoValid: calc.immoValid }, exports: ['createImmoStore'] });
 
@@ -42,6 +42,9 @@ describe('Écrans Immobilier', () => {
         toast: m => toasts.push(m), esc: s => String(s), masked: v => v.toFixed(2), fmtDate: d => d, _dayKey: () => '2026-11-22',
         renderScreen: id => calls.render.push(id), go: id => calls.go.push(id), back() { calls.back++; },
         openConfirm: (m, cb) => { calls.confirm = { m, cb }; },
+        // Autres crédits (js/screens/credits.js, js/features/credits.js)
+        crRead: () => [], creditTotals: () => ({ myRemaining: 0, myMonthly: 0, remaining: 0 }), crSectionHTML: () => '<AUTRES-CREDITS/>',
+        openCreditForm: () => { calls.crnew = true; },
       },
       exports: ['renderImmo', 'renderImmoDetail', 'openImmoForm', 'openImmoAmort', 'SCREEN_BIND'],
     });
@@ -60,18 +63,37 @@ describe('Écrans Immobilier', () => {
   const save = () => dom.handlers['im-save'].click();
 
   describe('liste', () => {
-    it('affiche le patrimoine net, la valeur brute, le crédit restant et une tuile par bien', () => {
+    it('module « Immo & crédits » : immobilier net, valeur, crédits, mensualités ; chaque bien avec ses crédits ; puis les autres crédits', () => {
       store().save([prop({ growth: 0, loan: { amount: 50000, rate: 0, years: 10, payment: 0, first: '' } })]);
       const html = api.renderImmo();
-      expect(html).toContain('Patrimoine immobilier net');
-      expect(html).toContain('Valeur brute 100000.00 · Crédit restant');
+      expect(html).toContain('Immobilier net');
+      expect(html).toContain('Valeur des biens</div><div class="t-num im-fig">100000.00');
+      expect(html).toContain('Crédits restant dus');
+      expect(html).toContain('Mensualités');
       expect(html).toContain('data-imopen="im1"');
-      expect(html).toContain('Crédit remboursé :');
+      expect(html).toMatch(/data-imopen="im1"[\s\S]*[\d,]+ % remboursé<\/span><span class="t-num">reste /);   // synthèse du crédit dans la tuile du bien
+      expect(html.includes('crédits · ')).toBe(false);
+      expect(html.indexOf('data-imopen="im1"')).toBeLessThan(html.indexOf('<AUTRES-CREDITS/>'));
     });
-    it('liste vide : message d\'invitation, sans bloc de totaux à 0,00 €', () => {
+    it('plusieurs crédits sur un bien : une seule ligne, % remboursé cumulé et reste dû total (ma part)', () => {
+      store().save([prop({ growth: 0, loans: [{ id: 'l1', amount: 60000, rate: 0, years: 10 }, { id: 'l2', amount: 40000, rate: 0, years: 20 }] })]);
+      const html = api.renderImmo();
+      expect(html.match(/im-loan-sum/g)).toHaveLength(1);
+      expect(html).toMatch(/2 crédits · [\d,]+ % remboursé/);
+    });
+    it('liste vide : message d\'invitation, sans bloc de totaux à 0,00 €, section autres crédits présente', () => {
       const html = api.renderImmo();
       expect(html).toContain('Aucun bien');
-      expect(html).not.toContain('Patrimoine immobilier net');
+      expect(html).not.toContain('Immobilier net');
+      expect(html).toContain('<AUTRES-CREDITS/>');
+    });
+    it('« + Crédit » ouvre le formulaire de crédit ; toucher un crédit ouvre sa fiche', () => {
+      const el = bind('immo');
+      el.onclick(clickOn('data-crnew'));
+      expect(calls.crnew).toBe(true);
+      el.onclick(clickOn('data-cropen', 'c1'));
+      expect(S.creditId).toBe('c1');
+      expect(calls.go).toEqual(['creditdetail']);
     });
     it('mode courant uniquement', () => {
       store('demo').save([prop({ id: 'imD', name: 'Bien démo' })]);
@@ -196,6 +218,36 @@ describe('Écrans Immobilier', () => {
       expect(p.loans).toHaveLength(1);
       expect(p.loans[0]).toMatchObject({ label: 'Prêt principal', amount: 90000, rate: 3.5, years: 20, insurance: 25, first: '' });
       expect(p.loan).toBeFalsy();
+    });
+    it('nouveau bien : un bloc de crédit vide est affiché d\'emblée (taux, durée…), ignoré s\'il reste vide', () => {
+      api.openImmoForm();
+      expect(dom.els['im-loans'].innerHTML).toContain('data-lf="rate"');
+      expect(dom.els['im-loans'].innerHTML).toContain('Type de crédit');
+      expect((dom.els['im-loans'].innerHTML.match(/data-loan="/g) || []).length).toBe(1);
+      fillForm({ loans: [{ amount: '' }] }); save();
+      expect(store().read()[0].loans).toEqual([]);
+    });
+    it('prêt in fine : type enregistré ; amortissable : rien d\'ajouté (format inchangé)', () => {
+      fillForm({ loans: [{ label: 'In fine', amount: '250000', rate: '3,4', years: '15', type: 'infine' }, { label: 'PTZ', amount: '40000', rate: '0', years: '20', type: 'amort' }] }); save();
+      const [a, b] = store().read()[0].loans;
+      expect(a).toMatchObject({ label: 'In fine', amount: 250000, type: 'infine' });
+      expect(b.type).toBeUndefined();
+    });
+    it('fiche d\'un bien in fine : mensualité « intérêts seuls », capital à rembourser à la fin, pas de remboursement anticipé', () => {
+      store().save([prop({ loans: [{ id: 'l1', amount: 80000, rate: 3, years: 10, type: 'infine' }] })]);
+      S.immoId = 'im1';
+      const html = api.renderImmoDetail();
+      expect(html).toContain('Mensualité (intérêts seuls)');
+      expect(html).toContain('200.00');                                   // 80 000 × 3 % / 12
+      expect(html).toContain('3 % · 10 ans · in fine');
+      expect(html).toContain('Capital à rembourser le 2035-09-11');
+      expect(html).not.toContain('Simuler un remboursement anticipé');
+      expect(html).toContain("Tableau d'amortissement");
+    });
+    it('« Modifier » un bien in fine : le type est présélectionné', () => {
+      store().save([prop({ loans: [{ id: 'l1', amount: 80000, rate: 3, years: 10, type: 'infine' }] })]);
+      api.openImmoForm('im1');
+      expect(dom.els['im-loans'].innerHTML).toContain('<option value="infine" selected>');
     });
     it('quote-part : 60 % du bien, 50 % de la dette du crédit ; 100 % ou vide → rien d\'enregistré', () => {
       fillForm({ 'im-share': '60', loans: [{ amount: '100000', rate: '1', years: '20', debtShare: '50' }] }); save();

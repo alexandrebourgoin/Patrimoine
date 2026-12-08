@@ -50,3 +50,30 @@ describe('loanAddMonths', () => {
     expect(loanAddMonths('2025-11-15', 3)).toBe('2026-02-15');
   });
 });
+
+describe('prêt in fine', () => {
+  const L = { amount: 200000, rate: 3, years: 10, type: 'infine', insurance: 20 };
+  const s = LOAN.loanSchedule(L, '2025-01-05', '2026-01-05');
+  it('chaque mois les intérêts seuls, tout le capital à la dernière échéance', () => {
+    expect(s.inFine).toBe(true);
+    expect(s.pmt).toBeCloseTo(500, 6);                          // 200 000 × 3 % / 12
+    expect(s.rows).toHaveLength(120);
+    expect(s.rows[0]).toMatchObject({ princ: 0, interest: 500, bal: 200000, ins: 20 });
+    expect(s.rows[118].bal).toBe(200000);
+    expect(s.rows[119]).toMatchObject({ princ: 200000, interest: 500, bal: 0, date: '2034-12-05' });
+    expect(s.end).toBe('2034-12-05');
+  });
+  it('en cours : rien de remboursé, tout le capital restant dû ; intérêts payés = échéances passées × intérêts', () => {
+    expect(s.repaid).toBe(0); expect(s.remaining).toBe(200000); expect(s.pct).toBe(0);
+    expect(s.interestPaid).toBeCloseTo(13 * 500, 6);            // échéances du 05/01/2025 au 05/01/2026
+  });
+  it('terminé : tout est remboursé', () => {
+    const e = LOAN.loanSchedule(L, '2025-01-05', '2035-01-01');
+    expect(e.remaining).toBe(0); expect(e.pct).toBe(100);
+  });
+  it('taux 0 % en in fine : aucune mensualité, capital à la fin ; amortissable inchangé', () => {
+    expect(LOAN.loanSchedule({ ...L, rate: 0 }, '2025-01-05', '2025-01-01').pmt).toBe(0);
+    const a = LOAN.loanSchedule({ amount: 120000, rate: 0, years: 10 }, '2025-01-05', '2025-01-01');
+    expect(a.inFine).toBe(false); expect(a.pmt).toBe(1000);
+  });
+});

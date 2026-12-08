@@ -149,6 +149,8 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .dca-due{margin:12px 20px 0;padding:12px 14px;border-radius:14px;background:var(--gain-dim);border:1px solid var(--gain);display:flex;align-items:center;gap:12px}
 .dca-due-t{font-size:13px;font-weight:800}
 .dca-done-btn{flex-shrink:0;min-height:40px;padding:0 16px;border-radius:12px;border:0;background:var(--gain);color:#04241A;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer}
+/* Ordres : échéances DCA à valider (cartes de l'écran DCA, sans marge latérale) */
+.oa-dca .dca-due{margin:0 0 10px}
 .dca-cards{margin:0 20px;display:flex;flex-direction:column;gap:10px}
 .dca-card{padding:14px 16px;border-radius:var(--r);background:var(--card);border:1px solid var(--border);cursor:pointer}
 .dca-card-top{display:flex;align-items:center;gap:10px}
@@ -206,6 +208,11 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .im-loan{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
 .im-bar{height:8px;border-radius:4px;background:var(--card);overflow:hidden;margin-bottom:6px}
 .im-bar>div{height:100%;background:var(--gain)}
+/* Module « Immo & crédits » : chiffres clés, crédits sous chaque bien (js/screens/immo.js) */
+.im-figs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.im-fig{font-size:14px;font-weight:800;margin-top:2px}
+.im-loan-sum{display:flex;justify-content:space-between;gap:8px;margin-top:5px}
+.im-loan-sum span{white-space:nowrap}
 .im-actions{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 .im-btn{min-height:46px;padding:12px 16px;border-radius:12px;font-weight:700;cursor:pointer;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
 .ima-grid{display:grid;grid-template-columns:1.3fr 1fr 1fr 1.2fr;gap:6px;align-items:baseline;font-size:12px}
@@ -327,6 +334,23 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .acc-bar-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
 .acc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .acc-card-grid{padding:14px;min-width:0}
+/* Comptes regroupés (js/screens/accounts.js) : en-tête, groupes repliables, lignes compactes */
+.accg-sum{padding-bottom:12px}
+.accg-total{font-size:28px;font-weight:800;margin-top:2px}
+.accg-bar{display:flex;gap:3px;height:8px;border-radius:4px;overflow:hidden;margin-top:12px}
+.accg-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12px;color:var(--text2)}
+.accg-leg span{display:flex;align-items:center;gap:6px}
+.accg-leg i{width:8px;height:8px;border-radius:50%}
+.accg{background:var(--card);border:1px solid var(--border);border-top:3px solid var(--g);border-radius:var(--r);padding:4px 14px}
+.accg-grid{background:transparent;border:0;border-top:2px solid var(--g);border-radius:0;padding:4px 0 0}
+.accg-head{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:4px 0;border:0;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.accg-head b{font-size:15px}
+.accg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.accg-chev{color:var(--text2);flex-shrink:0}
+.accg-list{display:flex;flex-direction:column;gap:0}
+.acc-card.acc-row{background:transparent;border:0;border-top:1px solid var(--border);border-radius:0;padding:10px 0}
+.acc-card.acc-row.drag-lift{background:var(--card2);border-radius:12px}
+.accg-grid .acc-grid{margin:4px 0 6px}
 .flag-emoji-img{width:1em;height:1em;vertical-align:-0.15em;object-fit:cover;border-radius:2px}
 
 /* ─── ACCOUNT DETAIL ─── */
@@ -359,6 +383,15 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .tx-dot{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0;letter-spacing:.3px}
 .tx-dot.buy{background:var(--gain-dim);color:var(--gain)}
 .tx-dot.sell{background:var(--loss-dim);color:var(--loss)}
+/* Import CSV complet (js/services/csv-import.js) : résumé, comptes créés, lignes refusées ou ignorées */
+.csvf-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.csvf-chip{background:var(--card2);border-radius:6px;padding:3px 10px;font-size:12px;font-weight:700}
+.csvf-list{border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin:6px 0 12px;font-size:12px;line-height:1.5;color:var(--text2);max-height:180px;overflow-y:auto}
+.csvf-list b{color:var(--text)}
+.csvf-list.err{border-color:var(--loss)}
+.csvf-list.err b{color:var(--loss)}
+.csvf-list.warn{border-color:#F59E0B}
+.csvf-list.warn b{color:#F59E0B}
 
 /* ─── ANALYSIS ─── */
 .analysis-top{padding:0}
@@ -453,6 +486,30 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .hperiod{padding:3px 10px;border-radius:14px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid var(--border);color:var(--text2);transition:all .15s}
 .hperiod.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .hist-wrap{position:relative;user-select:none}
+/* Accueil / Analyse : évolution du patrimoine net (js/screens/net-chart.js) */
+.nc-var{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.nc-var-txt{font-size:13px;color:rgba(255,255,255,.8)}
+.nc-var-txt b{color:#fff}
+.nc-title{font-size:11px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--text2)}
+.nc-chip{font-size:10px;font-weight:600;white-space:nowrap;color:var(--text3)}
+.nc-chip.real{color:var(--gain)}
+.nc-periods{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;background:var(--bg);border-radius:10px;padding:3px;margin-bottom:12px}
+.nc-period{height:30px;border:0;border-radius:8px;background:transparent;color:var(--text2);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.nc-period.on{background:var(--card2);color:var(--text);font-weight:800}
+.nc-axis{display:flex;justify-content:space-between;font-size:10px;color:var(--text3);margin-top:4px}
+.nc-legend{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);margin-top:8px}
+.nc-dot{width:7px;height:7px;border-radius:50%;border:2px solid #F59E0B}
+.nc-bar{display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden;margin:2px 0 8px}
+.nc-row{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:14px}
+.nc-key{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.home-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 20px 0}
+.home-tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;color:var(--text);font:inherit;cursor:pointer;min-height:44px}
+.home-tile:nth-child(3){grid-column:1/-1}
+.home-tile-k{font-size:12px;color:var(--text2)}
+.home-tile-v{font-size:17px;font-weight:800}
+.home-tile-s{font-size:11px;color:var(--text3)}
+.home-more{display:block;width:calc(100% - 40px);margin:14px 20px 0;min-height:46px;border-radius:14px;border:1px solid var(--border);background:transparent;color:var(--accent);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.nc-an{margin-bottom:18px}
 .hist-tip{position:absolute;top:4px;left:0;background:var(--card2);border:1px solid var(--border2);border-radius:8px;padding:4px 9px;font-size:11px;font-weight:700;pointer-events:none;opacity:0;transition:opacity .1s;white-space:nowrap;z-index:10}
 .hist-range{display:flex;justify-content:space-between;margin-top:3px}
 .hist-range span{font-size:10px;color:var(--text3)}
