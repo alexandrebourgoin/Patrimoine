@@ -491,7 +491,10 @@ function openDcaDone(id) {
     return { ticker: l.ticker, name: l.name, accId: l.accId, currency: q.currency, crypto, planned: l.amount,
       price: q.price ? Math.round(q.price * 100) / 100 : NaN, qty: q.price ? dcaSuggestQty(budget, q.price, crypto) : NaN };
   }) };
-  _dcaDoneDraft.deposit = true;   // un DCA = un virement puis un achat : l'apport est proposé coché, toujours (décochable)
+  // Un DCA = un virement puis un achat : la case « apport » est toujours proposée, cochée d'office SAUF si un compte concerné a déjà
+  // des achats sans aucun apport : son premier apport (cette échéance seule) lancerait le suivi des liquidités et ferait baisser son
+  // solde des achats précédents. Dans ce cas elle reste décochée, avec l'explication sous la case (l'utilisateur la coche s'il veut).
+  _dcaDoneDraft.deposit = !_dcaUncovered(_dcaDoneDraft).length;
   openDcaModal(_dcaDoneHTML());
   _dcaDoneTotals();
 }
@@ -505,11 +508,14 @@ function _dcaUncoveredBuys(a) {
     return u + (tx.type === 'BUY' ? v : (tx.type === 'SELL' || tx.type === 'DIV') ? -v : 0);
   }, 0), 0);
 }
+// Comptes de l'échéance sans apport saisi mais avec des achats : l'apport de cette échéance ne couvrira pas les achats précédents
+function _dcaUncovered(dd) {
+  return [...new Set(dd.rows.map(r => r.accId))].map(id => S.accounts.find(x => x.id === id)).filter(Boolean)
+    .map(a => ({ a, v: _dcaUncoveredBuys(a) })).filter(x => x.v > 0.005);
+}
 function _dcaDoneHTML() {
   const dd = _dcaDoneDraft, p = _dcaProg(dd.id), num = v => Number.isFinite(v) ? String(v).replace('.', ',') : '';
-  // Comptes sans apport saisi mais avec des achats : l'apport de cette échéance ne couvrira pas les achats précédents
-  const uncovered = [...new Set(dd.rows.map(r => r.accId))].map(id => S.accounts.find(x => x.id === id)).filter(Boolean)
-    .map(a => ({ a, v: _dcaUncoveredBuys(a) })).filter(x => x.v > 0.005);
+  const uncovered = _dcaUncovered(dd);
   return _dcaHead(`C'est fait : ${esc(p.name)}`) + `
     <div class="t-sm" style="margin:-8px 0 12px">Échéance du ${_fmtDate(dd.date)}${dd.left ? ` · encore ${dd.left} ensuite` : ''} · vérifie ce que tu as réellement acheté</div>
     ${dd.rows.map((r, i) => `<div class="dca-line" data-r="${i}">
@@ -523,7 +529,7 @@ function _dcaDoneHTML() {
     </div>`).join('')}
     <div class="t-sm" style="margin:4px 0 10px">Quantité arrondie à l'entier (fractionnée pour les cryptos) d'après le cours connu ; corrige-la si ton courtier a acheté autrement. Chaque achat s'ajoute à la position du compte (PRU et historique mis à jour).</div>
     <label class="dca-check"><input type="checkbox" id="dd-dep"${dd.deposit ? ' checked' : ''}> Ajouter aussi l'apport correspondant (virement vers le compte)</label>
-    ${uncovered.map(({ a, v }) => `<div class="t-sm" style="margin:-4px 0 10px">« ${esc(a.name)} » n'a encore aucun apport : ses achats déjà saisis (${masked(v)}) apparaîtront en liquidités négatives. Ajoute un apport de départ du même montant (Mouvements) si cet argent venait de l'extérieur.</div>`).join('')}
+    ${uncovered.map(({ a, v }) => `<div class="t-sm" style="margin:-4px 0 10px">« ${esc(a.name)} » n'a encore aucun apport : ses achats déjà saisis (${masked(v)}) apparaîtraient en liquidités négatives dès cet apport (le solde baisserait d'autant) : la case reste décochée. Pour la cocher sans cet effet, ajoute d'abord un apport de départ du même montant (Mouvements) si cet argent venait de l'extérieur.</div>`).join('')}
     <div style="display:flex;align-items:center;margin:6px 0 12px"><span class="flex1 t-sm" style="font-weight:600">Total acheté</span><b id="dd-total" style="font-size:16px">—</b></div>
     <button class="form-submit" id="dd-save" style="background:var(--gain)">Ajouter les achats aux comptes</button>
     <button class="form-submit" id="dd-skip" style="background:transparent;color:var(--text2);border:1px solid var(--border);margin-top:10px">Sauter cette échéance</button>`;

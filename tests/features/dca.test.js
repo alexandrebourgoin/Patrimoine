@@ -287,7 +287,7 @@ describe('DCA : « C\'est fait »', () => {
     expect(h).toMatchObject({ ticker: 'AI', name: 'Air Liquide', type: 'Action', country: 'France', sector: 'Chimie', currency: 'EUR', quantity: 2 });
     expect(t.S.accounts[1].cashflows.at(-1)).toMatchObject({ date: TODAY, type: 'DEP', amount: 320, ccy: 'EUR', note: 'DCA ETF Monde' });
   });
-  it('apport toujours proposé et coché, même sur un compte qui n\'a encore aucun apport ; décoché : aucun apport', () => {
+  it('apport proposé et coché d\'office sur un compte sans apport ni achat (le premier virement d\'un DCA neuf) ; décoché : aucun apport', () => {
     const t = setup();
     t.S.dca.programs = [due()];
     t.S.accounts[0].holdings = [];   // PEA ouvert pour le DCA : aucun apport, aucun achat
@@ -305,11 +305,24 @@ describe('DCA : « C\'est fait »', () => {
     later(); t2.api.saveDcaDone();
     expect(t2.S.accounts[0].cashflows).toEqual([]);
   });
-  it('compte sans apport mais avec des achats déjà saisis : on signale qu\'ils apparaîtront en liquidités négatives', () => {
+  it('compte sans apport mais avec des achats déjà saisis : on le signale et la case « apport » reste décochée (le solde ne baisse pas)', () => {
     const t = setup();
     t.S.dca.programs = [due()];
     t.api.openDcaDone('p1');   // PEA : 1 × 450 € acheté, aucun apport
     expect(t.modal.body.innerHTML).toContain('« PEA » n\'a encore aucun apport : ses achats déjà saisis (450€)');
+    expect(t.modal.body.innerHTML).toContain('id="dd-dep"');                 // toujours proposée
+    expect(t.modal.body.innerHTML).not.toContain('id="dd-dep" checked');     // mais pas cochée d'office
+    // validée telle quelle : achat seul, aucun apport, donc le compte ne bascule pas en liquidités négatives
+    t.modal.setDone([[2, 500]]); t.modal.f('#dd-total'); t.modal.f('#dd-dep').checked = false;
+    later(); t.api.saveDcaDone();
+    expect(t.S.accounts[0].cashflows || []).toEqual([]);
+    // cochée volontairement : l'apport de l'échéance est créé
+    const t2 = setup();
+    t2.S.dca.programs = [due()];
+    t2.api.openDcaDone('p1');
+    t2.modal.setDone([[2, 500]]); t2.modal.f('#dd-total'); t2.modal.f('#dd-dep').checked = true;
+    later(); t2.api.saveDcaDone();
+    expect(t2.S.accounts[0].cashflows).toEqual([expect.objectContaining({ type: 'DEP', amount: 1000 })]);
   });
   it('règles du compte vérifiées AVANT toute écriture (action américaine sur un PEA)', () => {
     const t = setup();
