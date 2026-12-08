@@ -148,7 +148,7 @@ describe('Fenêtre « Trouver le cours »', () => {
     expect(t.shown()).toBe(true); expect(t.els['sym-bg'].classList.contains('show')).toBe(true);
     expect(t.els['sym-list'].innerHTML).toContain('Recherche…');
     await settle();
-    expect(t.g.symbolSearch).toHaveBeenCalledWith('Zed Corp', false);
+    expect(t.g.symbolSearch).toHaveBeenCalledWith('Zed Corp', false, 'EUR');
     expect(t.els['sym-list'].innerHTML).toContain('data-sym="ZZUS.PA"');
   });
   it('une seule position : « 1 position » ; cours manuel présent : champ prérempli ; devise rappelée', () => {
@@ -162,7 +162,7 @@ describe('Fenêtre « Trouver le cours »', () => {
   it('crypto : recherche CoinGecko, pas de cours manuel ; ticker en requête', async () => {
     const t = make({ accounts: [{ id: 'a', name: 'C', type: CTO, holdings: [hold({ id: 'c1', ticker: 'btc', name: 'Bitcoin', type: 'Crypto', currency: 'USD' })] }] });
     t.open('a', 'c1'); await settle();
-    expect(t.g.symbolSearch).toHaveBeenCalledWith('BTC', true);
+    expect(t.g.symbolSearch).toHaveBeenCalledWith('BTC', true, 'USD');
     expect(t.els['sym-manual-box'].classList.contains('hidden')).toBe(true);
     expect(t.els['sym-manual-ccy'].textContent).toBe('USD');
   });
@@ -205,7 +205,7 @@ describe('Fenêtre « Trouver le cours »', () => {
     expect(t.els['sym-list'].innerHTML).toBe(''); expect(t.g.symbolSearch).not.toHaveBeenCalled();
     t.els['sym-q'].value = 'zed'; const e = { key: 'Enter', preventDefault: vi.fn() };
     t.els['sym-q'].fire('keydown', e); await settle();
-    expect(e.preventDefault).toHaveBeenCalled(); expect(t.g.symbolSearch).toHaveBeenCalledWith('zed', false);
+    expect(e.preventDefault).toHaveBeenCalled(); expect(t.g.symbolSearch).toHaveBeenCalledWith('zed', false, 'EUR');
     t.els['sym-q'].fire('keydown', { key: 'a', preventDefault: vi.fn() });
     t.els['sym-go'].fire('click'); await settle();
     expect(t.g.symbolSearch).toHaveBeenCalledTimes(2);
@@ -224,7 +224,7 @@ describe('Fenêtre « Trouver le cours »', () => {
     expect(t.els['sym-list'].innerHTML).toContain('Recherche impossible');
     const r = make(); r.g.symbolSearchAll.mockResolvedValue([cand()]); r.open('a1', 'h1', 'retitle'); r.els['sym-q'].value = 'zed';
     await r.symbolSheetSearch();
-    expect(r.g.symbolSearchAll).toHaveBeenCalledWith('zed');
+    expect(r.g.symbolSearchAll).toHaveBeenCalledWith('zed', 'EUR');
     expect(r.els['sym-list'].innerHTML).toContain('data-sym="ZZUS.PA"');
   });
 });
