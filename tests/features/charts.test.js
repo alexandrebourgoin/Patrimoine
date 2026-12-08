@@ -135,6 +135,59 @@ describe('graphique d\'un titre détenu : étiquettes lisibles', () => {
   });
 });
 
+describe('graphique d\'un titre détenu : achats et ventes de la position', () => {
+  const { stockChartSvg, stockChartTrades } = loadClassic('js/features/charts.js', {
+    globals: { S, getHistorySeries: () => null, fmtNative: v => v.toFixed(2) + ' $' },
+    exports: ['stockChartSvg', 'stockChartTrades'],
+  });
+  const ago = n => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  const coin = txs => ({ ticker: 'COIN', currentPrice: 98.09, avgBuyPrice: 141.54, currency: 'USD', transactions: txs });
+
+  it('le même titre sur deux comptes : chaque graphique ne montre que les mouvements de SA position', () => {
+    const degiro = coin([{ date: ago(20), type: 'BUY', qty: 20, price: 141.54 }]);
+    const tr = coin([{ date: ago(10), type: 'BUY', qty: 5, price: 90 }, { date: ago(5), type: 'SELL', qty: 2, price: 99 }]);
+    const a = stockChartSvg(degiro, 360, 120, '1M'), b = stockChartSvg(tr, 360, 120, '1M');
+    expect(a.match(/class="sc-trade"/g)).toHaveLength(1);
+    expect(a).toContain('>A 141,54<');
+    expect(a).not.toContain('A 90,00');
+    expect(b.match(/class="sc-trade"/g)).toHaveLength(2);
+    expect(b).toContain('>A 90,00<');
+    expect(b).toContain('>V 99,00<');
+  });
+  it('un mouvement antérieur à la période n\'est plus dessiné au bord gauche', () => {
+    const h = coin([{ date: ago(200), type: 'BUY', qty: 20, price: 141.54 }, { date: ago(3), type: 'BUY', qty: 1, price: 95 }]);
+    const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - 29);
+    expect(stockChartTrades(h, start, 30).map(m => m.tx.price)).toEqual([95]);
+    expect(stockChartSvg(h, 360, 120, '1M').match(/class="sc-trade"/g)).toHaveLength(1);
+    expect(stockChartSvg(h, 360, 120, '1A').match(/class="sc-trade"/g)).toHaveLength(2);
+  });
+  it('le point est au prix payé (dans le cadre même hors de la courbe) ; dividendes exclus', () => {
+    const h = coin([{ date: ago(3), type: 'BUY', qty: 1, price: 1000 }, { date: ago(2), type: 'DIV', qty: 1, price: 0.5 }]);
+    const svg = stockChartSvg(h, 360, 120, '1M');
+    expect(svg.match(/class="sc-trade"/g)).toHaveLength(1);
+    expect(svg).toMatch(/class="sc-trade" cx="[\d.]+" cy="8\.0"/);   // 1000 = plus haut de l'échelle → en haut du cadre
+    expect(svg).toMatch(/>A 1[\s\u202f]000</);
+  });
+  it('étiquettes lisibles : jamais superposées ; faute de place, le point reste sans étiquette', () => {
+    const txs = Array.from({ length: 12 }, (_, i) => ({ date: ago(3), type: 'BUY', qty: 1, price: 100 + i * 0.1 }));
+    const svg = stockChartSvg(coin(txs), 360, 120, '1M');
+    expect(svg.match(/class="sc-trade"/g)).toHaveLength(12);
+    const boxes = [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.-]+)" width="([\d.]+)" height="13"/g)].map(m => m.slice(1).map(Number));
+    expect(boxes.length).toBeLessThan(12);
+    boxes.forEach((p, i) => boxes.slice(i + 1).forEach(q => {
+      const overlap = p[0] < q[0] + q[2] && q[0] < p[0] + p[2] && p[1] < q[1] + 13 && q[1] < p[1] + 13;
+      expect(overlap).toBe(false);
+    }));
+  });
+  it('mode confidentialité : points sans prix', () => {
+    S.privacy = true;
+    const svg = stockChartSvg(coin([{ date: ago(3), type: 'BUY', qty: 1, price: 95 }]), 360, 120, '1M');
+    S.privacy = false;
+    expect(svg).toContain('class="sc-trade"');
+    expect(svg).not.toContain('A 95');
+  });
+});
+
 describe('chartWidth — largeur d\'un graphique', () => {
   const widthFor = (innerWidth, margin) => loadClassic('js/features/charts.js', {
     globals: { S, window: { innerWidth } }, exports: ['chartWidth'],
