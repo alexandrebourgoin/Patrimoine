@@ -151,10 +151,42 @@ async function symbolSheetPick(id) {
     delete h.manualPrice; delete h.manualAt;
     if (!h.name || h.name === h.ticker) h.name = c.name.replace(/ \([A-Z0-9]+\)$/, '');   // titre importé sans nom : celui de la cotation
   });
+  // Cours de la recherche appliqué tout de suite (même devise que la position) : la ligne quitte « Non synchro » sans attendre
+  _symHoldings(ref.ticker).forEach(h => _symApplyQuote(h, c.price, c.quoteAt, c.currency));
+  S.accounts.forEach(a => { a.value = accTotal(a); });
   saveAccounts();
   closeSymbolSheet();
   toast(`${ref.ticker} : cotation ${c.kind === 'cg' ? c.name : c.id} retenue, actualisation…`);
-  try { await fetchLivePrices(); } finally { if (S.screen === 'stale' || S.screen === 'stock') renderScreen(S.screen); renderNav(); }
+  _symRerender();
+  // Puis le cours de CE titre, demandé directement (l'actualisation générale pouvait être déjà en cours et ne rien faire)
+  try { await symbolRefreshNow(ref.ticker); } finally { _symRerender(); }
+}
+// Écran affiché (Non synchro, position, compte) et pastilles à jour
+function _symRerender() {
+  if (typeof refreshMain === 'function') refreshMain();
+  if (['stale', 'stock', 'account'].includes(S.screen)) renderScreen(S.screen);
+  renderNav();
+}
+// Applique un cours (et sa date de cotation) à une position, seulement s'il est dans la devise de la position
+function _symApplyQuote(h, price, quoteAt, ccy) {
+  if (!(price > 0) || isManualPrice(h) || (ccy && ccy !== (h.currency || 'EUR'))) return false;
+  h.currentPrice = price; h.priceAt = Date.now(); if (quoteAt) h.quoteAt = quoteAt;
+  recalcHolding(h);
+  return true;
+}
+// Cours d'un titre (toutes ses positions, chacune dans sa devise) demandé à sa source, sans passer par l'actualisation générale
+async function symbolRefreshNow(ticker) {
+  const hs = _symHoldings(ticker).filter(h => !isManualPrice(h));
+  let ok = 0;
+  for (const ccy of [...new Set(hs.map(h => h.currency || 'EUR'))]) {
+    const first = hs.find(h => (h.currency || 'EUR') === ccy);
+    const yh = yahooSymbolFor(ticker, first.yahooSymbol), cg = cgIdFor(ticker);
+    let q = null;
+    try { q = await _fetchSinglePrice(yh, cg, ccy); } catch (e) { q = null; }
+    if (q && q.price > 0) hs.filter(h => (h.currency || 'EUR') === ccy).forEach(h => { if (_symApplyQuote(h, q.price, q.quoteAt || Date.now(), null)) ok++; });
+  }
+  if (ok) { S.accounts.forEach(a => { a.value = accTotal(a); }); saveAccounts(); }
+  return ok;
 }
 // Changer de titre : seule cette position change (ticker, nom, type, pays, secteur, cours) ; la cotation de l'ancien ticker,
 // utilisée par d'autres positions éventuelles, n'est pas touchée. Devise différente : confirmation (les prix des mouvements restent).

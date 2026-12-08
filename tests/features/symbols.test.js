@@ -128,7 +128,9 @@ describe('fiche du titre : source du cours et accès direct à « Trouver le cou
     const stock = readFileSync('js/screens/stock.js', 'utf8');
     expect(stock).toContain('symbolSourceInfo(h)');
     expect(stock).toContain('openSymbolSheet(a,hh,');
-    expect(readFileSync('js/screens/stale.js', 'utf8').match(/S\.screen === 'stock'\) renderScreen\(S\.screen\)/g).length).toBe(3);
+    const stale = readFileSync('js/screens/stale.js', 'utf8');
+    expect(stale.match(/S\.screen === 'stock'\) renderScreen\(S\.screen\)/g).length).toBe(2);   // changer de titre, cours saisi
+    expect(stale).toContain("if (['stale', 'stock', 'account'].includes(S.screen)) renderScreen(S.screen);");   // choisir une cotation (_symRerender)
   });
 });
 
