@@ -27,10 +27,11 @@ function memoryStorage() {
 const clickOn = (attr, value) => ({ target: { closest: sel => (sel === `[${attr}]` ? { dataset: { [attr.replace('data-', '')]: value } } : null) } });
 
 describe('Écran Ordres et alertes', () => {
-  let S, dom, storage, toasts, calls, api, NAV_BADGES;
+  let S, dom, storage, toasts, calls, api, NAV_BADGES, due;
   const holding = (over = {}) => ({ id: 'h1', ticker: 'MC', name: 'LVMH', type: 'Action', currency: 'EUR', quantity: 10, currentPrice: 100, transactions: [], ...over });
   beforeEach(() => {
-    S = { isDemo: false, screen: 'orders', accounts: [{ id: 'a1', name: 'PEA', icon: '📊', type: 'PEA', holdings: [holding()] }], watchlist: [] };
+    due = [];
+    S = { isDemo: false, screen: 'orders', dca: { programs: [] }, accounts: [{ id: 'a1', name: 'PEA', icon: '📊', type: 'PEA', holdings: [holding()] }], watchlist: [] };
     dom = makeDom();
     storage = memoryStorage();
     NAV_BADGES = {};
@@ -44,6 +45,9 @@ describe('Écran Ordres et alertes', () => {
         recalcHolding(h) { h.quantity = h.transactions.reduce((q, t) => t.type === 'BUY' ? q + t.qty : q - t.qty, 10); },
         accTotal: () => 0, refreshMain() { calls.refresh++; }, renderScreen: id => calls.render.push(id), renderNav() { calls.nav++; },
         renderHoldsHTML() {}, openConfirm: (m, cb) => { calls.confirm = { m, cb }; }, back() {},
+        // Échéances DCA (js/features/dca.js)
+        dcaDueList: () => due, dcaDueCount: () => due.length, dcaDueCardHTML: x => `<DUE ${x.p.id}>`, _dcaToday: () => '2026-11-21',
+        openDcaDone: id => { calls.done = id; }, go: k => { calls.go = k; },
       },
       exports: ['renderOrders', 'orderAlertBadgeCount', 'openOaOrder', 'openOaExec', 'oaExecute', 'openOaAlert', 'SCREEN_BIND'],
     });
@@ -103,6 +107,29 @@ describe('Écran Ordres et alertes', () => {
     it('propose de nettoyer les ordres dont le compte ou le titre a disparu', () => {
       store().saveOrders([order(), order({ id: 'o2', accId: 'inconnu' })]);
       expect(api.renderOrders()).toContain('1 ordre sans compte ou titre correspondant');
+    });
+  });
+
+  describe('échéances DCA', () => {
+    it('section absente sans échéance ; présente, en tête, avec les cartes de l\'écran DCA', () => {
+      expect(api.renderOrders().includes('Échéances DCA')).toBe(false);
+      due = [{ p: { id: 'd1' }, d: ['2026-11-20'] }, { p: { id: 'd2' }, d: ['2026-11-21'] }];
+      const html = api.renderOrders();
+      expect(html).toContain('Échéances DCA <span class="oa-count">2</span>');
+      expect(html).toContain('<DUE d1><DUE d2>');
+      expect(html.indexOf('Échéances DCA')).toBeLessThan(html.indexOf('Ordres en cours'));
+    });
+    it('« C\'est fait » ouvre la validation du DCA ; « Voir les DCA » ouvre le module', () => {
+      const el = bind();
+      el.onclick(clickOn('data-done', 'd1'));
+      expect(calls.done).toBe('d1');
+      el.onclick(clickOn('data-odca', '1'));
+      expect(calls.go).toBe('dca');
+    });
+    it('la pastille compte aussi les DCA à valider', () => {
+      store().saveOrders([order()]);
+      due = [{ p: { id: 'd1' }, d: ['2026-11-20'] }];
+      expect(api.orderAlertBadgeCount()).toBe(2);
     });
   });
 
