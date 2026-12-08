@@ -38,6 +38,7 @@ const SHELL = [
   './js/services/prices.js',
   './js/services/linked.js',
   './js/services/etoro.js',
+  './js/features/csv-full.js',
   './js/services/csv-import.js',
   './js/features/lock.js',
   './js/features/dca-calc.js',
