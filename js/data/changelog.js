@@ -2,6 +2,9 @@
 // La clé doit correspondre à APP_VERSION (mon-patrimoine.js). Sans entrée pour la version courante, aucun popup.
 
 const CHANGELOG = {
+  '1.11.133': [
+    { type:'new', text:"Comptes : un bouton « Tout replier / Tout déplier » pour fermer ou ouvrir tous les groupes d'un coup." },
+  ],
   '1.11.132': [
     { type:'new', text:"Comptes : les comptes courants et les livrets sont maintenant deux sections séparées (même séparation dans le choix du type de compte)." },
     { type:'improve', text:"Mise à jour de l'application : un message « Mise à jour en cours… » s'affiche quand elle redémarre toute seule au lancement, puis « Mise à jour effectuée »." },

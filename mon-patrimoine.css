@@ -337,6 +337,7 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 /* Comptes regroupés (js/screens/accounts.js) : en-tête, groupes repliables, lignes compactes */
 .accg-sum{padding-bottom:12px}
 .accg-total{font-size:28px;font-weight:800;margin-top:2px}
+.accg-all{border:0;background:transparent;color:var(--accent);font:inherit;font-size:12px;font-weight:700;padding:6px 0 6px 12px;cursor:pointer}
 .accg-bar{display:flex;gap:3px;height:8px;border-radius:4px;overflow:hidden;margin-top:12px}
 .accg-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12px;color:var(--text2)}
 .accg-leg span{display:flex;align-items:center;gap:6px}
