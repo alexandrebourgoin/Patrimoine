@@ -174,6 +174,24 @@ describe('Comptes : interactions', () => {
     t.el.querySelector('[data-agroup="bourse"]').click();
     expect(t.S.accGroupsClosed).toEqual(['courant']);
   });
+  it('bouton « Tout replier » : replie tous les groupes affichés ; puis « Tout déplier » les rouvre ; absent avec un seul groupe', () => {
+    const t = make().mount(); t.calls.length = 0;
+    const btn = () => t.el.querySelector('#js-acc-toggle-all');
+    expect(btn().textContent).toBe('Tout replier');
+    btn().click();
+    expect(t.S.accGroupsClosed.sort()).toEqual(['bourse', 'courant']);
+    expect(t.calls).toEqual([['saveSettings'], ['renderScreen', 'comptes']]);
+    expect(t.getSkip()).toBe(true);
+    // rendu avec tout replié → le bouton propose de tout déplier
+    const closed = make({ S: { accGroupsClosed: ['bourse', 'courant'] } }).mount();
+    expect(closed.el.querySelector('#js-acc-toggle-all').textContent).toBe('Tout déplier');
+    closed.el.querySelector('#js-acc-toggle-all').click();
+    expect(closed.S.accGroupsClosed).toEqual([]);
+    // un groupe encore ouvert → « Tout replier »
+    expect(parseHTML(make({ S: { accGroupsClosed: ['bourse'] } }).renderComptes()).querySelector('#js-acc-toggle-all').textContent).toBe('Tout replier');
+    // un seul groupe : pas de bouton (l'en-tête du groupe suffit)
+    expect(parseHTML(make({ accounts: [acc()] }).renderComptes()).querySelector('#js-acc-toggle-all')).toBeNull();
+  });
   it('groupes jamais repliés auparavant (réglage absent) : le premier repli fonctionne', () => {
     const t = make({ S: { accGroupsClosed: undefined } }).mount();
     t.el.querySelector('[data-agroup="courant"]').click();

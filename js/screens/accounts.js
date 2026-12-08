@@ -88,8 +88,11 @@ function _accCardHTML(a, w, gridView, anim) {
 function _accSummaryHTML(groups, w) {
   if (!groups.length) return '';
   const n = S.accounts.filter(a => !a.observer).length;
+  // Un seul bouton pour tout replier / tout déplier : « Tout déplier » quand tous les groupes affichés sont repliés, sinon « Tout replier »
+  const allClosed = groups.every(g => _accGroupClosed(g.k));
+  const toggle = groups.length > 1 ? `<button type="button" class="accg-all tap" id="js-acc-toggle-all" data-all="${allClosed ? 'open' : 'close'}">${allClosed ? 'Tout déplier' : 'Tout replier'}</button>` : '';
   return `<div class="accg-sum px">
-    <div class="t-label">Comptes financiers · ${n}</div>
+    <div class="row" style="justify-content:space-between;align-items:center"><div class="t-label">Comptes financiers · ${n}</div>${toggle}</div>
     <div class="t-num accg-total">${masked(w)}</div>
     ${groups.length > 1 ? `<div class="accg-bar" aria-hidden="true">${groups.filter(g => g.value > 0).map(g => `<span style="flex:${g.value.toFixed(2)};background:${g.color}"></span>`).join('')}</div>
     <div class="accg-leg">${groups.map(g => `<span><i style="background:${g.color}"></i>${g.label} ${Math.round(g.pct)} %</span>`).join('')}</div>` : ''}
@@ -152,6 +155,12 @@ SCREEN_BIND.comptes = function (el, id) {
       S.accGroupsClosed=cur.includes(k)?cur.filter(x=>x!==k):[...cur,k];
       saveSettings(); _skipAccAnim=true; renderScreen('comptes');
     }));
+    // Tout replier / tout déplier d'un coup (même mémorisation que le repli d'un groupe)
+    const allBtn=el.querySelector('#js-acc-toggle-all');
+    allBtn?.addEventListener('click',()=>{
+      S.accGroupsClosed=allBtn.dataset.all==='close'?accGroups(S.accounts,0).map(g=>g.k):[];
+      saveSettings(); _skipAccAnim=true; renderScreen('comptes');
+    });
     el.querySelector('#js-acc-add')?.addEventListener('click', openAccModal);
     el.querySelector('#js-acc-view')?.addEventListener('click', ()=>{
       S.accountsView = S.accountsView==='grid' ? 'list' : 'grid';
