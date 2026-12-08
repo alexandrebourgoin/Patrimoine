@@ -1,4 +1,4 @@
-// Écrans « Crédits » (liste des autres crédits) et fiche d'un crédit, formulaire de saisie.
+// Autres crédits (section du module « Immo & crédits »), fiche d'un crédit, formulaire de saisie.
 // Calculs et stockage : js/features/credits.js. Tableau d'amortissement : js/features/loan-amort.js.
 // Dépend, À L'APPEL seulement, de S et des helpers de mon-patrimoine.js ; enregistre ses bindings (SCREEN_BIND).
 
@@ -8,47 +8,41 @@ function crSave(list) {
   catch (e) { toast('Enregistrement impossible : ' + ((e && e.message) || 'erreur')); return false; }
 }
 const _crToday = () => _dayKey(Date.now());
-function _crRefresh() { ['credits', 'creditdetail', 'dashboard', 'analysis'].forEach(id => { if (document.getElementById('s-' + id)) renderScreen(id); }); }
+function _crRefresh() { ['immo', 'creditdetail', 'dashboard', 'analysis'].forEach(id => { if (document.getElementById('s-' + id)) renderScreen(id); }); }
 // Accueil « À surveiller » : échéances des 10 prochains jours (autres crédits et crédits immobiliers)
 HOME_WATCH.credits = () => {
   const today = _crToday();
   const loans = [
-    ...crRead().map(c => ({ name: c.name || CREDIT_KINDS[c.kind], schedule: creditSchedule(c, today), go: 'credits' })),
+    ...crRead().map(c => ({ name: c.name || CREDIT_KINDS[c.kind], schedule: creditSchedule(c, today), go: 'immo' })),
     ...imRead().flatMap(p => immoLoanSchedules(p, today).map(({ L, s }) => ({ name: L.label || p.name, schedule: s, go: 'immo' }))),
   ];
   return homeWatchLoanDue(loans, today, 10).map(l => ({ level: 'soon', when: l.date, go: l.go, text: `Échéance « ${l.name} » le ${fmtDate(l.date)}`, sub: masked(l.amount) + ' assurance comprise' }));
 };
 
-function renderCredits() {
-  const list = crRead(), today = _crToday(), T = creditTotals(list, today);
-  const rows = list.map(c => {
-    const s = creditSchedule(c, today), k = creditShare(c);
-    return `<button type="button" class="acc-card tap im-tile" data-cropen="${esc(c.id)}">
+// Section « Autres crédits » du module « Immo & crédits » (renderImmo, js/screens/immo.js) : crédits sans bien (consommation, auto, travaux…)
+function crTileHTML(c, today) {
+  const s = creditSchedule(c, today), k = creditShare(c);
+  return `<button type="button" class="acc-card tap im-tile" data-cropen="${esc(c.id)}">
       <div class="row gap12" style="align-items:center">
         <div class="acc-icon" style="background:var(--card2)">💳</div>
         <div class="flex1" style="min-width:0"><div class="im-name">${esc(c.name || CREDIT_KINDS[c.kind])}</div>
           <div class="t-sm">${esc(CREDIT_KINDS[c.kind])}${k < 1 ? ` · ma part ${c.debtShare} %` : ''}</div></div>
-        <div class="col right gap4"><span class="t-num" style="font-weight:800">${masked(s ? s.remaining : 0)}</span><span class="t-sm">restant dû</span></div>
+        <div class="col right gap4"><span class="t-num t-loss" style="font-weight:800">−${masked(s ? s.remaining : 0)}</span><span class="t-sm">restant dû</span></div>
       </div>
       ${s ? `<div class="acc-bar" style="margin-top:12px"><div class="acc-bar-fill" style="width:${Math.min(100, s.pct).toFixed(1)}%"></div></div>
       <div class="t-sm" style="margin-top:4px">${s.next ? `${masked(s.pmt + s.ins)}/mois · fin ${fmtDate(s.end)}` : 'Remboursé ✓'}</div>` : ''}
     </button>`;
-  }).join('');
-  const banner = crReadError() ? `<div class="oa-banner err">Données illisibles : ${esc(crReadError())}. Rien n'est modifié ni supprimé.</div>` : '';
-  return `${moduleBarHTML('credits', 'Crédits à la consommation, auto, travaux… Les crédits immobiliers sont dans la fiche de chaque bien.')}
-  <div style="padding:12px 20px 110px">
-    ${banner}
-    ${list.length ? `<div class="t-label">Capital restant dû${T.myRemaining < T.remaining - 0.005 ? ' (ma part)' : ''}</div>
-    <div class="t-num" style="font-size:28px;font-weight:800">${masked(T.myRemaining)}</div>
-    <div class="t-sm">Mensualités en cours : ${masked(T.myMonthly)}/mois${T.myRemaining < T.remaining - 0.005 ? ` · total à 100 % : ${masked(T.remaining)}` : ''}</div>` : ''}
-    <button class="form-submit" data-crnew="1" style="margin:14px 0">+ Ajouter un crédit</button>
-    <div class="col gap12">${rows || '<div class="oa-empty">Aucun crédit. Ajoute un crédit à la consommation, auto ou travaux pour le suivre ici.</div>'}</div>
-  </div>`;
+}
+function crSectionHTML(today) {
+  const list = crRead();
+  const banner = crReadError() ? `<div class="oa-banner err">Crédits illisibles : ${esc(crReadError())}. Rien n'est modifié ni supprimé.</div>` : '';
+  return `${banner}<div class="oa-sec"><div class="oa-h">Autres crédits <span class="oa-count">${list.length}</span></div><button class="oa-add" data-crnew="1">+ Crédit</button></div>
+    <div class="col gap12">${list.map(c => crTileHTML(c, today)).join('') || '<div class="oa-empty">Crédit à la consommation, auto ou travaux : ajoute-le ici pour le suivre.</div>'}</div>`;
 }
 
 function renderCreditDetail() {
   const c = crRead().find(x => x.id === S.creditId);
-  const back = backBarHTML('Retour aux crédits');
+  const back = backBarHTML('Retour à Immo & crédits');
   if (!c) return `${back}<div class="px t-sm">Crédit introuvable.</div>`;
   const s = creditSchedule(c, _crToday()), k = creditShare(c), r = (a, b, strong) => `<div class="im-row${strong ? ' strong' : ''}"><span>${a}</span><span class="t-num">${b}</span></div>`;
   return `${back}<div class="im-card">
@@ -76,13 +70,6 @@ function renderCreditDetail() {
   <div style="height:100px"></div>`;
 }
 
-SCREEN_BIND.credits = function (el) {
-  el.onclick = e => {
-    if (e.target.closest('[data-crnew]')) return openCreditForm();
-    const t = e.target.closest('[data-cropen]');
-    if (t) { S.creditId = t.dataset.cropen; go('creditdetail'); }
-  };
-};
 SCREEN_BIND.creditdetail = function (el) {
   el.querySelector('#js-back')?.addEventListener('click', back);
   el.onclick = e => {
