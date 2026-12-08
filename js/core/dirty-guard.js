@@ -9,7 +9,8 @@
 // ══════════════════════════════════════════════════════════════
 
 const DG_SHEETS = '.add-modal-sheet,.modal-sheet,.rename-sheet';
-const DG_IGNORE = new Set(['changelog-modal-sheet', 'tp-sheet', 'backup-remind-sheet', 'confirm-sheet']);   // lecture seule / sélecteurs
+// Lecture seule, sélecteurs et simulateurs (er-sheet : remboursement anticipé, une dizaine de champs mais rien à enregistrer)
+const DG_IGNORE = new Set(['changelog-modal-sheet', 'tp-sheet', 'backup-remind-sheet', 'confirm-sheet', 'er-sheet']);
 // Boutons de choix qui modifient la saisie sans événement input (type d'opération, apport / retrait…)
 const DG_CHOICE = '.type-btn,[data-cftype],[data-dfreq],[data-dmode]';
 // Ce qui FERME une fenêtre sans enregistrer : son fond, sa croix
