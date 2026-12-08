@@ -54,6 +54,7 @@ function saveSettings() {
       debug:       S.debug,
       autoRefresh: S.autoRefresh,
       accountsView: S.accountsView,
+      accGroupsClosed: S.accGroupsClosed,
       assistantEnabled: S.assistantEnabled,
       navItems:    S.navItems,
       bgPrivacy:   S.bgPrivacy,
@@ -133,6 +134,7 @@ function loadData() {
       if (s.debug !== undefined)    S.debug       = s.debug;
       if (s.autoRefresh !== undefined) S.autoRefresh = s.autoRefresh;
       if (s.accountsView)           S.accountsView = s.accountsView;
+      if (Array.isArray(s.accGroupsClosed)) S.accGroupsClosed = s.accGroupsClosed.filter(k => typeof k === 'string');
       if (s.assistantEnabled !== undefined) S.assistantEnabled = s.assistantEnabled;
       if (s.navItems)               S.navItems = sanitizeNavItems(s.navItems);
       if (s.bgPrivacy !== undefined) S.bgPrivacy = s.bgPrivacy;

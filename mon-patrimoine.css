@@ -334,6 +334,23 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .acc-bar-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
 .acc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .acc-card-grid{padding:14px;min-width:0}
+/* Comptes regroupés (js/screens/accounts.js) : en-tête, groupes repliables, lignes compactes */
+.accg-sum{padding-bottom:12px}
+.accg-total{font-size:28px;font-weight:800;margin-top:2px}
+.accg-bar{display:flex;gap:3px;height:8px;border-radius:4px;overflow:hidden;margin-top:12px}
+.accg-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12px;color:var(--text2)}
+.accg-leg span{display:flex;align-items:center;gap:6px}
+.accg-leg i{width:8px;height:8px;border-radius:50%}
+.accg{background:var(--card);border:1px solid var(--border);border-top:3px solid var(--g);border-radius:var(--r);padding:4px 14px}
+.accg-grid{background:transparent;border:0;border-top:2px solid var(--g);border-radius:0;padding:4px 0 0}
+.accg-head{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:4px 0;border:0;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.accg-head b{font-size:15px}
+.accg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.accg-chev{color:var(--text2);flex-shrink:0}
+.accg-list{display:flex;flex-direction:column;gap:0}
+.acc-card.acc-row{background:transparent;border:0;border-top:1px solid var(--border);border-radius:0;padding:10px 0}
+.acc-card.acc-row.drag-lift{background:var(--card2);border-radius:12px}
+.accg-grid .acc-grid{margin:4px 0 6px}
 .flag-emoji-img{width:1em;height:1em;vertical-align:-0.15em;object-fit:cover;border-radius:2px}
 
 /* ─── ACCOUNT DETAIL ─── */
