@@ -70,6 +70,15 @@ describe('refreshMain', () => {
     expect(t.calls.at(-2)).toEqual(['renderNav']);
     expect(t.calls.at(-1)).toEqual(['saveData']);
   });
+  it.each([['account', 'renderAccount'], ['stock', 'renderStock'], ['immodetail', 'renderImmoDetail'], ['dca', 'renderDca']])(
+    'écran de détail « %s » affiché : redessiné à jour sans en sortir, défilement conservé (08/12)', (screen, fn) => {
+      const t = make({ screen });
+      t.els['s-' + screen].scrollTop = 321;
+      t.refreshMain();
+      expect(t.renderers[fn]).toHaveBeenCalledTimes(1);
+      expect(t.els['s-' + screen].scrollTop).toBe(321);
+      expect(make({ screen: 'dashboard' }).renderers[fn]).not.toHaveBeenCalled();
+    });
   it.each([['recherche', 'renderRecherche'], ['orders', 'renderOrders'], ['stale', 'renderStale']])('redessine aussi « %s » seulement s\'il est affiché', (screen, fn) => {
     const t = make({ screen });
     t.refreshMain();
@@ -133,12 +142,12 @@ describe('go : navigation hiérarchique (sans sens)', () => {
     expect(t.els['s-account'].style.transform).toBe('translateX(0)');
     expect(t.els['s-comptes'].style.transform).toBe('translateX(-22%)');
   });
-  it('revenir sur l\'écran précédent de la pile : dépile SANS redessiner (le défilement est conservé)', () => {
+  it('revenir sur l\'écran précédent de la pile : redessiné à jour (une modification faite plus loin se voit), défilement conservé', () => {
     const t = make({ screen: 'account', stack: ['comptes', 'account'] });
     t.go('comptes');
     expect(t.S.stack).toEqual(['comptes']);
     expect(t.S.screen).toBe('comptes');
-    expect(t.renderers.renderComptes).not.toHaveBeenCalled();
+    expect(t.renderers.renderComptes).toHaveBeenCalledTimes(1);
     expect(t.els['s-comptes'].scrollTop).toBe(99);
     expect(t.els['s-account'].style.transform).toBe('translateX(100%)');   // sort vers la droite
   });
@@ -184,7 +193,7 @@ describe('back', () => {
     const t = make({ screen: 'account', stack: ['comptes', 'account'] });
     t.back();
     expect(t.S.stack).toEqual(['comptes']);
-    expect(t.renderers.renderComptes).not.toHaveBeenCalled();   // retour hiérarchique : pas de re-rendu
+    expect(t.renderers.renderComptes).toHaveBeenCalledTimes(1);   // retour hiérarchique : re-rendu à jour (08/12)
   });
   it.each([
     ['account', 'comptes'], ['stock', 'account'], ['watchstock', 'dashboard'], ['settings', 'dashboard'], ['assistant', 'dashboard'],
