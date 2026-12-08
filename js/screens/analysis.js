@@ -1,4 +1,4 @@
-// Écran Analyse : patrimoine net, grandes classes, types d'actifs et de compte, géographie, secteurs, objectifs d'allocation + binding.
+// Écran Synthèse (ex-Analyse) : patrimoine net, grandes classes, types d'actifs et de compte, géographie, secteurs, objectifs d'allocation + binding.
 // Dépend, À L APPEL seulement, de S et des helpers de mon-patrimoine.js ; enregistre son binding dans SCREEN_BIND (js/core/screens.js, chargé avant).
 
 // ── TARGETS BLOCK ──
