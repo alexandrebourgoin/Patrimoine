@@ -27,10 +27,10 @@ function memoryStorage() {
 const clickOn = (attr, value) => ({ target: { closest: sel => (sel === `[${attr}]` ? { dataset: { [attr.replace('data-', '')]: value } } : null) } });
 
 describe('Écran Ordres et alertes', () => {
-  let S, dom, storage, toasts, calls, api, NAV_BADGES, due;
+  let S, dom, storage, toasts, calls, api, NAV_BADGES, due, searchRes;
   const holding = (over = {}) => ({ id: 'h1', ticker: 'MC', name: 'LVMH', type: 'Action', currency: 'EUR', quantity: 10, currentPrice: 100, transactions: [], ...over });
   beforeEach(() => {
-    due = [];
+    due = []; searchRes = [];
     S = { isDemo: false, screen: 'orders', dca: { programs: [] }, accounts: [{ id: 'a1', name: 'PEA', icon: '📊', type: 'PEA', holdings: [holding()] }], watchlist: [] };
     dom = makeDom();
     storage = memoryStorage();
@@ -48,6 +48,8 @@ describe('Écran Ordres et alertes', () => {
         // Échéances DCA (js/features/dca.js)
         dcaDueList: () => due, dcaDueCount: () => due.length, dcaDueCardHTML: x => `<DUE ${x.p.id}>`, _dcaToday: () => '2026-11-21',
         openDcaDone: id => { calls.done = id; }, go: k => { calls.go = k; },
+        // Recherche d'un titre hors portefeuille (alerte) : js/features/symbols.js
+        symbolSearchAll: async () => searchRes, symbolSet: (t, e) => { calls.symbolSet = [t, e]; }, symbolEntry: c => ({ yahoo: c.id }), saveData() { calls.saved = (calls.saved || 0) + 1; },
       },
       exports: ['renderOrders', 'orderAlertBadgeCount', 'openOaOrder', 'openOaExec', 'oaExecute', 'openOaAlert', 'SCREEN_BIND'],
     });
@@ -317,10 +319,39 @@ describe('Écran Ordres et alertes', () => {
       dom.els['oa-alert-tick'].value = ticker;
       dom.els['oa-alert-price'].value = price;
     }
-    it('n\'ouvre pas sans titre à surveiller', () => {
+    it('sans position ni titre suivi : s\'ouvre quand même, pour chercher un titre', () => {
       S.accounts = []; S.watchlist = [];
       api.openOaAlert();
-      expect(toasts).toEqual(['Aucun titre : ajoute une position ou un favori']);
+      expect(dom.els['oa-alert-tick'].innerHTML).toContain('cherche un titre');
+      expect(toasts).toEqual([]);
+    });
+    it('chaque titre proposé affiche sa devise ; le prix est demandé « en » cette devise', () => {
+      S.accounts[0].holdings.push(holding({ id: 'h2', ticker: 'AAPL', name: 'Apple', currency: 'USD', currentPrice: 190 }));
+      api.openOaAlert();
+      expect(dom.els['oa-alert-tick'].innerHTML).toContain('MC — LVMH · EUR');
+      expect(dom.els['oa-alert-tick'].innerHTML).toContain('AAPL — Apple · USD');
+      expect(dom.els['oa-alert-plabel'].textContent).toBe('Prix en EUR');
+    });
+    it('titre que je n\'ai pas : recherche, choix, alerte enregistrée avec sa devise, titre ajouté au suivi (cours actualisé)', async () => {
+      S.accounts = []; S.watchlist = [];
+      searchRes = [{ kind: 'yahoo', id: 'NVDA', ticker: 'NVDA', name: 'NVIDIA Corporation (NVDA)', place: 'NASDAQ', currency: 'USD', price: 140 }];
+      api.openOaAlert();
+      dom.els['oa-alert-q'].value = 'nvidia';
+      await dom.handlers['oa-alert-go'].click();
+      expect(dom.els['oa-alert-res'].innerHTML).toContain('data-ares="0"');
+      dom.handlers['oa-alert-res'].click(clickOn('data-ares', '0'));
+      expect(dom.els['oa-alert-tick'].value).toBe('NVDA');
+      expect(dom.els['oa-alert-price'].value).toBe(140);
+      expect(dom.els['oa-alert-plabel'].textContent).toBe('Prix en USD');
+      dom.els['oa-alert-price'].value = '120';
+      dom.handlers['oa-alert-dir-btns'].click(clickOn('data-adir', 'below'));
+      dom.handlers['oa-alert-submit'].click();
+      const [a] = store().read().alerts;
+      expect({ ticker: a.ticker, name: a.name, ccy: a.ccy, dir: a.dir, price: a.price }).toEqual({ ticker: 'NVDA', name: 'NVIDIA Corporation', ccy: 'USD', dir: 'below', price: 120 });
+      expect(S.watchlist).toEqual([{ ticker: 'NVDA', name: 'NVIDIA Corporation', price: 140, change1d: 0, currency: 'USD' }]);
+      expect(calls.symbolSet).toEqual(['NVDA', { yahoo: 'NVDA' }]);
+      expect(calls.saved).toBe(1);
+      expect(api.renderOrders()).toContain('<span class="oa-tick">NVDA · USD</span>');
     });
     it('enregistre une alerte avec le nom du titre et le sens choisi', () => {
       fillAlertForm({ dir: 'below' });

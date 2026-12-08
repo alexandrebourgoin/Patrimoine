@@ -123,6 +123,8 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .oa-sec{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 4px 10px}
 .oa-add{height:32px;padding:0 14px;border-radius:16px;border:0;background:var(--accent-dim);color:var(--accent);font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;flex-shrink:0}
 .oa-tick{font-size:11px;font-weight:700;color:var(--text3)}
+/* Alerte de prix : résultats de recherche d'un titre hors portefeuille (js/screens/orders.js) */
+.oa-res{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-top:6px;color:var(--text);font:inherit;font-size:13px;cursor:pointer;min-height:44px}
 .oa-total{font-size:15px;font-weight:800;white-space:nowrap}
 .oa-line{margin-top:4px;font-size:13px}
 .oa-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}
