@@ -203,12 +203,12 @@ function csvGuessSecurity(ticker, name) {
 // Seuls les NOUVEAUX titres du compte sont contrôlés (un titre déjà présent peut recevoir des mouvements, même s'il n'est plus conforme).
 // Type et pays viennent de la base de titres, sinon de csvGuessSecurity (nom et place de cotation).
 function csvRejectedTickers(acc, rows, securities) {
-  const held = new Set((acc.holdings || []).map(h => h.ticker));
+  const held = new Set((acc.holdings || []).map(h => h.ticker?.toUpperCase()));
   const seen = new Set(), out = [];
   for (const r of rows) {
     if (!r.ticker || seen.has(r.ticker)) continue;
     seen.add(r.ticker);
-    if (held.has(r.ticker)) continue;
+    if (held.has(r.ticker.toUpperCase())) continue;
     const sec = securities[r.ticker] || csvGuessSecurity(r.ticker, r.name);
     const reason = assetTypeError(acc, sec.type || 'Action', sec.country || 'Inconnu');
     if (reason) out.push({ ticker: r.ticker, reason });

@@ -252,6 +252,43 @@ function exportCsvFull() {
 // ── CSV IMPORT MODAL ──
 let _csvPendingRows = [];
 
+// Une occurrence déjà enregistrée couvre une seule ligne du relevé.
+function csvNewRows(account, rows) {
+  const counts = new Map();
+  const key = (ticker, tx) => JSON.stringify([ticker.toUpperCase(), tx.date, tx.type, Number(tx.qty), Number(tx.price)]);
+  for (const holding of account?.holdings || []) {
+    for (const tx of holding.transactions || []) {
+      if (!holding.ticker) continue;
+      const id = key(holding.ticker, tx);
+      counts.set(id, (counts.get(id) || 0) + 1);
+    }
+  }
+  return rows.filter(row => {
+    const id = key(row.ticker, row);
+    const count = counts.get(id) || 0;
+    if (!count) return true;
+    counts.set(id, count - 1);
+    return false;
+  });
+}
+
+const csvUsable = row => !row._skip && row.ticker && row.qty && row.price;
+
+function updateCsvDuplicates(resetChoice = true) {
+  const account = S.accounts.find(a => a.id === _csvAccPrev);
+  const valid = _csvPendingRows.filter(csvUsable);
+  const fresh = csvNewRows(account, valid);
+  const duplicates = valid.length - fresh.length;
+  const override = document.getElementById('csv-include-duplicates');
+  if (resetChoice || !duplicates) override.checked = false;
+  document.getElementById('csv-duplicate-choice').hidden = !duplicates;
+  const status = document.getElementById('csv-duplicate-count');
+  status.textContent = duplicates
+    ? `${duplicates} déjà en compte · ${fresh.length} à importer` : '';
+  if (override.checked) status.textContent = `${valid.length} à importer, opérations identiques comprises`;
+  document.getElementById('csv-import-btn').disabled = !fresh.length && !override.checked;
+}
+
 function openImportPreview(rows, format, unknownTickers) {
   _csvPendingRows = rows;
   _csvNewAcc = null;
@@ -301,6 +338,8 @@ function openImportPreview(rows, format, unknownTickers) {
     <div class="form-field" style="margin-bottom:${skipped?'6px':'14px'}">
       <div class="form-label">Compte de destination</div>
       <select class="form-input" id="csv-acc-select" style="cursor:pointer">${csvAccountOptionsHTML(S.accounts, _csvNewAcc)}</select>
+      <div id="csv-duplicate-count" role="status"></div>
+      <label id="csv-duplicate-choice" hidden><input id="csv-include-duplicates" type="checkbox"> Importer aussi les opérations identiques</label>
     </div>
     ${skipped ? `<div style="font-size:11px;color:var(--text3);margin-bottom:14px">${skipped} ligne${skipped>1?'s':''} ignorée${skipped>1?'s':''} (données incomplètes)</div>` : ''}
   `;
@@ -310,7 +349,13 @@ function openImportPreview(rows, format, unknownTickers) {
   _csvAccPrev = (_csvDest.find(a => a.id === S.accountId) || _csvDest[0] || {}).id || '__new__';
   sel.value = _csvAccPrev;
   sel.disabled = !valid.length;
-  sel.addEventListener('change', () => { if (sel.value === '__new__') csvCreateAccount(); else _csvAccPrev = sel.value; });
+  updateCsvDuplicates();
+  document.getElementById('csv-include-duplicates').addEventListener('change', () => updateCsvDuplicates(false));
+  sel.addEventListener('change', () => {
+    if (sel.value === '__new__') { csvCreateAccount(); return; }
+    _csvAccPrev = sel.value;
+    updateCsvDuplicates();
+  });
 
   document.getElementById('csv-modal-bg').classList.add('show');
   document.getElementById('csv-modal-sheet').classList.add('show');
@@ -339,6 +384,8 @@ function csvCreateAccount() {
     if (acc) { _csvNewAcc = acc; _csvAccPrev = acc.id; }
     sel.innerHTML = csvAccountOptionsHTML(S.accounts, _csvNewAcc);
     sel.value = (S.accounts.some(a => a.id === _csvAccPrev && !a.sync && !(a.wallets || []).length) || (_csvNewAcc && _csvNewAcc.id === _csvAccPrev)) ? _csvAccPrev : '__new__';
+    _csvAccPrev = sel.value;
+    updateCsvDuplicates();
     _csvShow(true);
   }, { draft: true });
 }
@@ -362,13 +409,14 @@ function confirmImport() {
   const targetAcc = pending || S.accounts.find(a => a.id === accIdVal);
   if (!targetAcc) { toast('Compte introuvable'); return; }
 
-  const usable = _csvPendingRows.filter(r => !r._skip && r.ticker && r.qty && r.price);
+  const usable = _csvPendingRows.filter(csvUsable);
   // Compte lié à un service (lecture seule, js/services/linked.js) : ses positions viennent de la source, pas d'un fichier
   if (targetAcc.sync) { toast('Compte synchronisé (lecture seule) : ses positions viennent de la source, pas d\'un import'); return; }
   // Règles du compte (types d'actifs, PEA européen…) : jamais bloquantes à l'import (05/12). Les titres concernés sont importés
   // et signalés dans « À surveiller » (accRuleProblems) pour être corrigés ensuite (type, pays de la position).
-  const rejected = csvRejectedTickers(targetAcc, usable, SECURITIES_DB);
-  const rows = usable;
+  const includeDuplicates = document.getElementById('csv-include-duplicates').checked;
+  const rows = includeDuplicates ? usable : csvNewRows(targetAcc, usable);
+  const rejected = csvRejectedTickers(targetAcc, rows, SECURITIES_DB);
   const summary = rejected.map(x => `${x.ticker} (${x.reason})`).join(', ');
   if (!rows.length) { toast('Aucun mouvement à importer'); return; }
 
@@ -379,7 +427,7 @@ function confirmImport() {
     }
     let added = 0;
     rows.forEach(r => {
-      let h = targetAcc.holdings.find(h => h.ticker === r.ticker);
+      let h = targetAcc.holdings.find(h => h.ticker?.toUpperCase() === r.ticker.toUpperCase());
       if (!h) {
         const sec = SECURITIES_DB[r.ticker] || csvGuessSecurity(r.ticker, r.name);   // titre inconnu : type et pays déduits du nom et de la place
         h = {
