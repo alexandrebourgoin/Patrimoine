@@ -90,6 +90,10 @@ function navIconSvg(key, size=22) {
   const p = key==='privacy' ? (S.privacy ? _NAV_PATH.eyeoff : _NAV_PATH.eye) : _NAV_PATH[key];
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor"><path d="${p}"/></svg>`;
 }
+// Ordre de balayage : les écrans de la barre du bas, dans l'ordre affiché (les actions Actualiser / Masquer sont sautées)
+function navSwipeOrder() {
+  return activeNavItems().filter(k => NAV_CATALOG[k].kind === 'screen');
+}
 function navLabel(key) {
   if (key==='privacy') return S.privacy ? 'Afficher' : 'Masquer';
   return NAV_CATALOG[key].label;
@@ -130,9 +134,11 @@ function runShortcut(key) {
   if (key==='refresh') { fetchLivePrices(); return; }
   if (key==='privacy') { togglePrivacy(); return; }
   if (key===S.screen) return;
+  const order = navSwipeOrder();
   if (NAV_SCREENS.includes(key)) {
-    const fi = NAV_SCREENS.indexOf(S.screen), ti = NAV_SCREENS.indexOf(key);
-    go(key, (fi>=0 && ti<fi) ? 'back' : 'forward');
+    // Sens de l'animation : celui de la barre du bas (un onglet à gauche de l'onglet courant arrive par la gauche)
+    const fi = order.indexOf(navActiveFor(S.screen)), ti = order.indexOf(key);
+    go(key, (fi>=0 && ti>=0 && ti<fi) ? 'back' : 'forward');
   } else {
     go(key);
   }
@@ -280,20 +286,21 @@ document.addEventListener('visibilitychange', () => {
 
   app.addEventListener('touchend', e=>{
     if(scrolling!==false) return;                      // scroll ou ambigu
-    if(!NAV_SCREENS.includes(S.screen)) return;        // hors onglets nav
+    const order=navSwipeOrder();                        // onglets de la barre du bas, dans l'ordre affiché
+    if(!order.includes(S.screen)) return;              // hors onglets nav (détail d'un compte…)
     if(tgt0&&tgt0.closest('.tabs')) return;            // chips filtres (scroll horizontal)
     if(Date.now()-lastNav<350) return;                 // animation déjà en cours
 
     const dx=e.changedTouches[0].clientX-x0;
     if(Math.abs(dx)<52) return;                        // trop court (<52px)
 
-    const idx=NAV_SCREENS.indexOf(S.screen);
-    if(dx<0 && idx<NAV_SCREENS.length-1){              // ← swipe gauche : onglet suivant
+    const idx=order.indexOf(S.screen);
+    if(dx<0 && idx<order.length-1){                    // ← swipe gauche : onglet suivant (à droite dans la barre)
       lastNav=Date.now();
-      go(NAV_SCREENS[idx+1],'forward');
-    } else if(dx>0 && idx>0){                          // → swipe droite : onglet précédent
+      go(order[idx+1],'forward');
+    } else if(dx>0 && idx>0){                          // → swipe droite : onglet précédent (à gauche dans la barre)
       lastNav=Date.now();
-      go(NAV_SCREENS[idx-1],'back');
+      go(order[idx-1],'back');
     }
   },{passive:true});
 })();
