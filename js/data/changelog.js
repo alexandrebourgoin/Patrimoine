@@ -2,6 +2,16 @@
 // La clé doit correspondre à APP_VERSION (mon-patrimoine.js). Sans entrée pour la version courante, aucun popup.
 
 const CHANGELOG = {
+  '1.11.134': [
+    { type:'new', text:"Analyse devient Synthèse : une carte « Où est ton argent » en blocs (par classe ou par compte), l'exposition par pays, secteur et devise, et l'écart à tes objectifs d'allocation avec le montant à renforcer ou alléger." },
+    { type:'new', text:"Objectifs de patrimoine et projection à 1, 3, 5, 10, 15 et 20 ans : ensemble dans la Synthèse, dans une section repliée." },
+    { type:'new', text:"Alertes de prix : la devise est affichée, et tu peux créer une alerte sur un titre que tu ne détiens pas (il est ajouté à tes titres suivis)." },
+    { type:'new', text:"Le balayage gauche / droite suit l'ordre des écrans de la barre du bas." },
+    { type:'new', text:"Livret A et LDDS affichent les mêmes informations : le taux (réglementé si tu n'en as pas saisi) et les intérêts estimés par an." },
+    { type:'fix', text:"Les écrans sont à jour après une modification (compte, position, bien, crédit, DCA), y compris en revenant en arrière." },
+    { type:'fix', text:"Non synchro : choisir le vrai titre met tout de suite le cours et l'écran à jour." },
+    { type:'fix', text:"Accueil, « À surveiller » : en mode discret, les montants masqués s'affichent correctement." },
+  ],
   '1.11.133': [
     { type:'new', text:"Comptes : un bouton « Tout replier / Tout déplier » pour fermer ou ouvrir tous les groupes d'un coup." },
   ],
