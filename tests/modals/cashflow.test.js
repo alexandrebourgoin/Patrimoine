@@ -26,7 +26,7 @@ describe('Apports / retraits : devise par mouvement', () => {
     api = loadClassic('js/modals/cashflow.js', {
       globals: {
         S, document: dom.document, PU: globalThis.PU, FX_RATES: { EUR: 1, USD: 1.08, GBP: 1.16 }, _dayKey: () => '2026-11-24', esc: s => String(s), fmtDate: d => d,
-        maskedNative: (v, c) => `${v} ${c}`, toast: m => toasts.push(m), accTotal: () => 42, renderScreen() {}, refreshMain() {}, registerModal() {},
+        maskedNative: (v, c) => `${v} ${c}`, fmtNative: (v, c) => `${v} ${c}`, toast: m => toasts.push(m), accTotal: () => 42, renderScreen() {}, refreshMain() {}, registerModal() {},
         ...SAV, ...taxEnv, toRefCcy: v => v, masked: v => String(v),
         dgClean, openConfirm(message, confirm, label, cancel) { confirmation = { message, confirm, label, cancel }; },
       },
@@ -152,7 +152,9 @@ describe('Apports / retraits : devise par mouvement', () => {
     expect(dom.els['cf-modal-sheet'].style.visibility).toBe('');
     expect(dom.els['cf-amount'].value).toBe('20');
     expect(acc.cashflows).toHaveLength(2);
+    S.privacy = true;
     list.querySelector('[data-cfdel]').click();
+    expect(confirmation.message).toBe('Supprimer ce mouvement ? Retrait · ● ● ● · 2024-02-01');
     confirmation.confirm();
     expect(acc.cashflows).toEqual([older]);
     expect(dgClean).toHaveBeenCalledWith(dom.els['cf-modal-sheet']);

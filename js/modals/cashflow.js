@@ -39,7 +39,7 @@ function renderCfList(){
     const sheet=document.getElementById('cf-modal-sheet'), bg=document.getElementById('cf-modal-bg');
     const restore=()=>{ sheet.style.visibility=''; bg.style.visibility=''; };
     sheet.style.visibility='hidden'; bg.style.visibility='hidden';
-    const amount=maskedNative(movement.amount,PU.cfCcy(acc,movement));
+    const amount=S.privacy?'● ● ●':fmtNative(movement.amount,PU.cfCcy(acc,movement));
     openConfirm(`Supprimer ce mouvement ? ${_cfLabel(acc,movement.type)} · ${amount} · ${fmtDate(movement.date)}`,()=>{
       restore();
       if (!S.accounts.includes(acc) || !acc.cashflows?.includes(movement)) return toast('Mouvement introuvable');
