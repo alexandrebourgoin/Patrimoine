@@ -406,11 +406,16 @@ describe('« C\'est fait » : double appui (retour d\'Alexandre #48)', () => {
 });
 
 describe('DCA : écrans, accueil, projection', () => {
-  it('sans DCA : invitation et bouton « Nouveau DCA » ; objectifs visibles', () => {
-    const html = setup().api.renderDca();
+  it('sans DCA : invitation et bouton « Nouveau DCA » ; les objectifs ne sont plus dans la liste mais avec la projection', () => {
+    const t = setup();
+    const html = t.api.renderDca();
     expect(html).toContain('Aucun DCA');
     expect(html).toContain('+ Nouveau DCA');
-    expect(html).toContain('Objectifs');
+    expect(html).not.toContain('js-goal-add');
+    expect(html).toContain('data-go-synth');
+    const proj = t.api.renderDcaProjectionNow();
+    expect(proj).toContain('Objectifs');
+    expect(proj).toContain('js-goal-add');
   });
   it('liste : total mensuel équivalent, investi, bandeau « C\'est fait », cartes par état', () => {
     const t = setup();

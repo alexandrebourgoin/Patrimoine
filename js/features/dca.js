@@ -161,7 +161,7 @@ function renderDca() {
   if (p) return renderDcaDetail(p);
   _dcaView = null;
   const today = _dcaToday(), progs = S.dca.programs;
-  const header = `${moduleBarHTML('dca', "Investissements programmés et objectifs")}${_dcaBanner()}`;
+  const header = `${moduleBarHTML('dca', "Investissements programmés")}${_dcaBanner()}`;
   const monthly = dcaMonthlyTotal(progs, today);
   const invested = progs.reduce((s, x) => s + dcaTotals(x).invested, 0);
   const pending = dcaDueList(progs, today);
@@ -190,7 +190,7 @@ function renderDca() {
   ${pending.map(x => dcaDueCardHTML(x, today)).join('')}
   ${empty}
   ${group('En cours', active)}${group('En pause', paused)}${group('Terminés', ended)}
-  ${renderDcaGoals(monthly, today)}
+  <div class="tap px" data-go-synth="1" style="margin-top:16px;color:var(--accent);font-size:13px;font-weight:700;cursor:pointer">Où mènent mes DCA ? Projection et objectifs dans Synthèse →</div>
   <div class="t-sm px" style="padding:14px 20px 30px">« C'est fait » ajoute les achats réels aux positions des comptes. Les données sont stockées sur cet appareil.</div>`;
 }
 
@@ -251,15 +251,20 @@ function renderDcaGoals(monthly, today) {
 }
 
 // Projection du patrimoine FINANCIER à 1, 3, 5, 10, 15 et 20 ans (hypothèses modifiables, enregistrées avec les données DCA).
-// Affichée dans l'écran Analyse (js/screens/analysis.js) ; le versement mensuel = total des DCA actifs ramené au mois.
+// Affichée dans l'écran Synthèse (js/screens/analysis.js), suivie des objectifs de patrimoine ; le versement mensuel = total des DCA actifs ramené au mois.
 function renderDcaProjectionNow() { return renderDcaProjection(dcaMonthlyTotal(S.dca.programs, _dcaToday())); }
 function renderDcaProjection(monthly) {
   const title = '<div class="t-section px" style="padding:20px 20px 8px">Projection du patrimoine</div>';
+  const goals = renderDcaGoals(monthly || 0, _dcaToday());
   const set = dcaProjectionSettings(S.dca.projection), has = monthly > 0;
   let base, rows;
   try { base = dcaProjectionBase(S.accounts, a => accCash(a)); rows = dcaProjectionRows(base, monthly || 0, set); }
   catch (error) { return title + `<div class="t-sm px">Projection indisponible : ${esc(error.message)}</div>`; }
-  const k = v => S.privacy ? '● ● ●' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: S.currency, maximumFractionDigits: 0 }).format(v);
+  // Tableau : montants compacts (k / M + symbole) pour que les 5 colonnes tiennent et s'alignent à droite, chiffres à chasse fixe
+  const sym = (() => { try { return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: S.currency }).formatToParts(0).find(x => x.type === 'currency').value; } catch (e) { return S.currency; } })();
+  const k = v => S.privacy ? '● ● ●' : Math.abs(v) >= 1e6
+    ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(v / 1e6) + ' M' + sym
+    : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(v / 1e3) + ' k' + sym;
   const input = (key, label) => `<label style="flex:1;display:block"><span class="form-label">${label}</span><input class="form-input" id="dca-proj-${key}" data-dca-return="${key}" type="number" min="${DCA_RETURN_MIN}" max="${DCA_RETURN_MAX}" step="0.1" inputmode="decimal" value="${set[key]}"></label>`;
   const line = (a, b, cls = '') => `<div style="display:flex;justify-content:space-between;font-size:13px;margin-top:6px"><span class="${cls}">${a}</span><span class="t-num ${cls}">${b}</span></div>`;
   return title + `<div class="s-group" style="padding:14px 16px">
@@ -279,7 +284,8 @@ function renderDcaProjection(monthly) {
   <div class="t-sm px" style="padding:12px 20px">Rendements annuels effectifs. Liquidités : ${set.rl} %. Autres actifs : prudent ${Math.max(DCA_RETURN_MIN, set.rr - 3)} %, central ${set.rr} %, optimiste ${set.rr + 3} %.
   Les liquidités comprennent le cash non investi et les positions de type Cash. Les comptes observateurs et l'immobilier sont exclus.
   Les DCA actifs aujourd'hui, ramenés au mois, sont maintenus constants et investis dans les autres actifs en fin de mois.
-  Ni frais, ni fiscalité, ni inflation : simulation, pas prévision. Hypothèses enregistrées sur cet appareil, séparément en démo et en réel.</div>`;
+  Ni frais, ni fiscalité, ni inflation : simulation, pas prévision. Hypothèses enregistrées sur cet appareil, séparément en démo et en réel.</div>
+  ${goals}<div style="height:24px"></div>`;
 }
 
 // ═══════════════════════════════════════════════
@@ -658,7 +664,7 @@ function saveDcaGoal() {
   if (err) return toast(err);
   const isNew = d.isNew; delete d.isNew;
   if (!dcaCommit(() => { S.dca.goals = isNew ? [...S.dca.goals, d] : S.dca.goals.map(x => x.id === d.id ? d : x); })) return;
-  closeDcaModal(); renderScreen('dca'); toast('Objectif enregistré ✓');
+  closeDcaModal(); renderScreen(S.screen); toast('Objectif enregistré ✓');
 }
 
 // ── Événements de la fenêtre ──
@@ -673,7 +679,7 @@ document.getElementById('dca-modal-body').addEventListener('click', async e => {
   if (t.closest('#dg-del')) {
     const id = _dcaGoalDraft.id;
     closeDcaModal();
-    return openConfirm('Supprimer cet objectif ?', () => { if (dcaCommit(() => { S.dca.goals = S.dca.goals.filter(x => x.id !== id); })) renderScreen('dca'); });
+    return openConfirm('Supprimer cet objectif ?', () => { if (dcaCommit(() => { S.dca.goals = S.dca.goals.filter(x => x.id !== id); })) renderScreen(S.screen); });
   }
   if (!_dcaDraft) return;
   const freq = t.closest('[data-dfreq]');
@@ -724,6 +730,9 @@ document.getElementById('dca-modal-body').addEventListener('change', e => { if (
 // Hypothèses de rendement : enregistrées avec les données DCA, puis l'écran (Analyse) est redessiné ; lien vers le DCA
 function bindDcaProjection(el) {
   el.querySelectorAll('[data-go-dca]').forEach(b => b.addEventListener('click', () => go('dca')));
+  // Objectifs de patrimoine : affichés avec la projection (écran Synthèse), plus dans la liste des DCA
+  el.querySelector('#js-goal-add')?.addEventListener('click', () => openDcaGoalModal());
+  el.querySelectorAll('[data-goal]').forEach(i => i.addEventListener('click', () => openDcaGoalModal(i.dataset.goal)));
   el.querySelectorAll('[data-dca-return]').forEach(input => input.addEventListener('change', () => {
     const key = input.dataset.dcaReturn;
     if (!['rl', 'rr'].includes(key)) return;
@@ -744,8 +753,7 @@ SCREEN_BIND.dca = function (el) {
   el.querySelector('#js-dca-new')?.addEventListener('click', () => openDcaForm());
   el.querySelectorAll('[data-dca]').forEach(c => c.addEventListener('click', () => { _dcaView = c.dataset.dca; renderScreen('dca'); el.scrollTop = 0; }));
   el.querySelectorAll('[data-done]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); openDcaDone(b.dataset.done); }));
-  el.querySelector('#js-goal-add')?.addEventListener('click', () => openDcaGoalModal());
-  el.querySelectorAll('[data-goal]').forEach(i => i.addEventListener('click', () => openDcaGoalModal(i.dataset.goal)));
+  el.querySelectorAll('[data-go-synth]').forEach(b => b.addEventListener('click', () => go('analysis')));
   const p = _dcaView && _dcaProg(_dcaView), today = _dcaToday();
   if (p) {
     el.querySelector('#js-dca-edit')?.addEventListener('click', () => openDcaForm(p.id));
