@@ -36,13 +36,22 @@ function renderCfList(){
   el.querySelectorAll('[data-cfdel]').forEach(b=>b.addEventListener('click',()=>{
     const acc=S.accounts.find(a=>a.id===_cfAccId); if(!acc) return;
     const movement=cfs[b.dataset.cfdel];
-    if(movement===_cfEditing) _cfFormReset(acc);
-    acc.cashflows=(acc.cashflows||[]).filter(c=>c!==movement);
-    acc.value=accTotal(acc);
-    renderCfList();
-    renderScreen('account');
-    refreshMain();
-    toast('Mouvement supprimé');
+    const sheet=document.getElementById('cf-modal-sheet'), bg=document.getElementById('cf-modal-bg');
+    const restore=()=>{ sheet.style.visibility=''; bg.style.visibility=''; };
+    sheet.style.visibility='hidden'; bg.style.visibility='hidden';
+    const amount=S.privacy?'● ● ●':fmtNative(movement.amount,PU.cfCcy(acc,movement));
+    openConfirm(`Supprimer ce mouvement ? ${_cfLabel(acc,movement.type)} · ${amount} · ${fmtDate(movement.date)}`,()=>{
+      restore();
+      if (!S.accounts.includes(acc) || !acc.cashflows?.includes(movement)) return toast('Mouvement introuvable');
+      acc.cashflows=acc.cashflows.filter(c=>c!==movement);
+      if(movement===_cfEditing) { _cfFormReset(acc); dgClean(sheet); }
+      else _cfSyncSavings(acc);
+      acc.value=accTotal(acc);
+      renderCfList();
+      renderScreen('account');
+      refreshMain();
+      toast('Mouvement supprimé');
+    },'Supprimer',restore);
   }));
 }
 
