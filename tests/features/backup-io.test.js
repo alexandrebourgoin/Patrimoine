@@ -79,6 +79,7 @@ it('exporte le mouvement encore en mémoire après un refus du stockage', async 
   expect(api.saveAccounts()).toBe(false);
   t.runBackup();
   expect(t.els['bk-age'].textContent).toContain('secours');
+  storage.setItem.mockImplementationOnce(() => { throw new Error('quota'); }); // date de sauvegarde
   expect(await t.backupTo('share')).toBe(true);
   const { data } = JSON.parse(await file.text());
   expect(JSON.parse(data['patrimoine-accounts']).accounts).toEqual(t.S.accounts);

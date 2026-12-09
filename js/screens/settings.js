@@ -380,35 +380,27 @@ SCREEN_BIND.settings = function (el, id) {
         runBackup();
         return;
       }
-      if(S.isDemo){
-        // Démo → réel : sauvegarde le slot démo, charge le slot réel
-        localStorage.setItem(STORE_ACCOUNTS_DEMO, localStorage.getItem(STORE_ACCOUNTS)||'{}');
-        const rawReal = localStorage.getItem(STORE_ACCOUNTS_REAL);
-        // Toujours réaffecter watchlist/targets : sinon les données démo restent dans S
-        // et sont sauvegardées comme données réelles au premier passage
-        let d=null;
-        if(rawReal){ try{ d=JSON.parse(rawReal); }catch(e){} }
-        S.accounts  = d?.accounts  || [];
-        S.watchlist = d?.watchlist || [];
-        S.targets   = d?.targets   || { Action: 60, ETF: 25, Obligation: 10, Cash: 5 };
-        if(d?.user) S.user = d.user;
-        S.isDemo=false;
-        saveAccounts();
-        toast('Mode réel chargé');
-      } else {
-        // Réel → démo : sauvegarde le slot réel, charge le slot démo
-        localStorage.setItem(STORE_ACCOUNTS_REAL, localStorage.getItem(STORE_ACCOUNTS)||'{}');
-        const rawDemo = localStorage.getItem(STORE_ACCOUNTS_DEMO);
-        let d=null;
-        if(rawDemo){ try{ d=JSON.parse(rawDemo); }catch(e){} }
-        S.accounts  = d?.accounts  || genDemo();
-        S.watchlist = d?.watchlist || genDemoWatchlist();
-        S.targets   = d?.targets   || { Action: 60, ETF: 25, Obligation: 10, Cash: 5 };
-        if(d?.user) S.user = d.user;
-        S.isDemo=true;
-        saveAccounts();
-        toast('Mode démo chargé ✓');
+      const previous = activeAccountsRecord();
+      const nextDemo = !S.isDemo;
+      let raw;
+      try {
+        raw = localStorage.getItem(nextDemo ? STORE_ACCOUNTS_DEMO : STORE_ACCOUNTS_REAL);
+        localStorage.setItem(nextDemo ? STORE_ACCOUNTS_REAL : STORE_ACCOUNTS_DEMO, localStorage.getItem(STORE_ACCOUNTS)||'{}');
+      } catch (e) { toast('Changement de mode impossible : stockage plein ou bloqué.'); return; }
+      let d = null;
+      if (raw) { try { d = JSON.parse(raw); } catch (e) {} }
+      S.accounts = d?.accounts || (nextDemo ? genDemo() : []);
+      S.watchlist = d?.watchlist || (nextDemo ? genDemoWatchlist() : []);
+      S.targets = d?.targets || { Action: 60, ETF: 25, Obligation: 10, Cash: 5 };
+      if (d?.user) S.user = d.user;
+      S.isDemo = nextDemo;
+      if (saveAccounts() === false) {
+        Object.assign(S, previous);
+        S.accountsSavePending = false; // le portefeuille précédent est toujours celui du stockage
+        toast('Changement de mode impossible : le portefeuille actuel est conservé.');
+        return;
       }
+      toast(nextDemo ? 'Mode démo chargé ✓' : 'Mode réel chargé');
       S.accounts.forEach(a => { a.value = accTotal(a); }); // soldes recalculés (titres + liquidités)
       loadDca();                                           // DCA du mode qu'on vient d'activer
       refreshMain();
