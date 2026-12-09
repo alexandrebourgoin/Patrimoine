@@ -26,5 +26,5 @@ Pour travailler sur un calcul précis, on peut cibler un fichier, par exemple `n
 ## Travailler sur le projet
 
 - [Architecture](docs/architecture.md) — suivre une fonctionnalité de l’écran au calcul et aux données.
-- [Guide de contribution](docs/contribuer.md) — préparer une modification, la tester et la transmettre, y compris avec un assistant.
+- [Guide de contribution](docs/CONTRIBUTING.md) — préparer une modification, la tester et la transmettre, y compris avec un assistant.
 - [État des lieux du 9 décembre 2026](docs/etat-des-lieux.md) — constats sur le stockage, l’archive publique et les priorités de maintenance.
