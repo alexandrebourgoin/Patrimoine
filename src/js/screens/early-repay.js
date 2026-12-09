@@ -1,5 +1,5 @@
 // Fenêtre « Remboursement anticipé » (E08) et comparaison « rembourser ou placer » (E09).
-// Calculs purs : js/features/early-repay.js. Fenêtre #er-sheet de mon-patrimoine.html.
+// Calculs purs : js/features/early-repay.ts. Fenêtre #er-sheet de mon-patrimoine.html.
 // Ouverte depuis la fiche d'un crédit (js/screens/credits.js) et depuis chaque crédit d'un bien (js/screens/immo.js).
 // Dépend, À L'APPEL seulement, de masked, fmtDate, esc, _dayKey (mon-patrimoine.js).
 

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 import { LOAN } from '../helpers/loan.js';
 
-const E = loadClassic('js/features/early-repay.js', { globals: LOAN, exports: ['erLegalIra', 'earlyRepaySim', 'erCompare', 'erBreakEven', 'erSensitivity', 'ER_CONSO_FREE'] });
+const E = loadClassic('js/features/early-repay.ts', { globals: LOAN, exports: ['erLegalIra', 'earlyRepaySim', 'erCompare', 'erBreakEven', 'erSensitivity', 'ER_CONSO_FREE'] });
 // 200 000 € à 3 % sur 20 ans, 1re échéance le 5 janvier 2020 ; au 26/11/2026, 83 échéances payées
 const L = { amount: 200000, rate: 3, years: 20, first: '2020-01-05', insurance: 40 };
 const TODAY = '2026-11-26';
