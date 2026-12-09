@@ -17,8 +17,10 @@
   // Classe de couleur d'une variation en % : gain, perte, ou neutre (zéro arrondi)
   function pctClass(v) { const s = pctSign(v); return s > 0 ? 't-gain' : s < 0 ? 't-loss' : ''; }
 
+  const frenchDate = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
   function fmtDate(s) {
-    return new Date(s).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+    const date = new Date(s);
+    return Number.isNaN(date.getTime()) ? date.toString() : frenchDate.format(date);
   }
 
   function initials(n) {

@@ -29,6 +29,11 @@ function make({ accounts, S: s = {}, DB } = {}) {
     openHoldings: hs => (hs || []).filter(h => !holdingClosed(h)), accTypeBadgeHTML: (t) => `<i class="bdg">${t}</i>`,
     SECURITIES_DB: DB ?? { AIR: { name: 'Airbus SE', type: 'Action', country: 'France' }, AI: { name: 'Air Liquide', type: 'Action', country: 'France' }, MC: { name: 'LVMH', type: 'Action', country: 'France' },
       NVDA: { name: 'Nvidia', type: 'Action', country: 'USA' }, VWCE: { name: 'Vanguard FTSE All-World', type: 'ETF', country: 'Irlande' } } };
+  const savings = loadClassic('js/features/savings.js', { exports: ['isSavingsAccount'] });
+  Object.assign(g, loadClassic('js/screens/account.js', {
+    globals: { ...fm, ...savings, SCREEN_BIND: {}, _qtyOnDay: vi.fn() },
+    exports: ['collectAccountMoves', 'moveDetail', 'MOVE_STYLE'],
+  }));
   const m = loadClassic('js/screens/search.js', { globals: g, exports: ['renderRecherche', 'srchResults', 'srchTxResults'] });
   const t = { S, calls, g, ...m, names: () => calls.map(c => c[0]) };
   t.mount = () => { t.el = parseHTML(m.renderRecherche()); g.SCREEN_BIND.recherche(t.el, 'recherche'); t.inp = t.el.querySelector('#js-srch-inp'); t.res = t.el.querySelector('#js-srch-results'); t.ac = t.el.querySelector('#js-srch-ac'); return t; };
@@ -103,6 +108,23 @@ describe('Recherche : titres', () => {
 });
 
 describe('Recherche : mouvements', () => {
+  it('retrouve les flux du livret par note, type ou date affichée et ouvre leur compte', () => {
+    const t = make({ S: { srchMode: 'mouvements', search: 'filtre local sans résultat' }, accounts: [{
+      id: 'livret', name: 'Mon Livret', type: 'Livret A', holdings: [], cashflows: [
+        { id: 'c1', type: 'DEP', date: '2025-01-03', amount: 30, note: 'Virement du mois' },
+        { id: 'c2', type: 'INT', date: '2025-02-13', amount: 4 },
+        { id: 'c3', type: 'WIT', date: '2025-03-03', amount: 10, ccy: 'USD' },
+      ],
+    }] }).mount();
+    for (const query of ['virement', 'versement', 'interets', t.g.fmtDate('2025-02-13'), 'retrait']) {
+      t.type(query);
+      expect(t.rows()).toHaveLength(1);
+    }
+    expect(t.rows()[0].textContent).toContain('-' + t.g.fmtNative(10, 'USD'));
+    t.rows()[0].click();
+    expect(t.S.accountId).toBe('livret');
+    expect(t.calls).toContainEqual(['go', 'account']);
+  });
   const dates = t => parseHTML(t.srchTxResults('')).querySelectorAll('.hold-item').map(r => r.querySelector('.hold-item-bot .t-sm').textContent);
   it('du plus récent au plus ancien, avec leur type, signe et montant dans la devise du titre', () => {
     const t = make(); const rows = parseHTML(t.srchTxResults('')).querySelectorAll('.hold-item');

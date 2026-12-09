@@ -72,24 +72,18 @@ function srchRow(h, acc) {
 
 // ── RECHERCHE MOUVEMENTS ──
 function srchTxResults(q) {
-  const ql = q.trim().toLowerCase();
-  const allTx = S.accounts.flatMap(acc =>
-    acc.holdings.flatMap(h =>
-      h.transactions.map(tx => ({ tx, h, acc }))
-    )
-  ).sort((a, b) => b.tx.date.localeCompare(a.tx.date));
+  const normalize = value => String(value || '').trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ');
+  const ql = normalize(q);
+  const moves = S.accounts.flatMap(acc => collectAccountMoves(acc).map(m => ({ ...m, acc })))
+    .sort((a, b) => b.date.localeCompare(a.date));
 
   const filtered = ql
-    ? allTx.filter(({ tx, h, acc }) =>
-        h.ticker.toLowerCase().includes(ql) ||
-        h.name.toLowerCase().includes(ql) ||
-        tx.date.includes(ql) ||
-        acc.name.toLowerCase().includes(ql) ||
-        (tx.type==='BUY'  && ('achat'.includes(ql)||'ach'.includes(ql))) ||
-        (tx.type==='SELL' && ('vente'.includes(ql)||'vte'.includes(ql))) ||
-        (tx.type==='DIV'  && 'dividende'.includes(ql))
-      )
-    : allTx.slice(0, 30);
+    ? moves.filter(m => {
+        const st = MOVE_STYLE[m.kind] || MOVE_STYLE.BUY;
+        return [m.ticker, m.label, m.detail, m.acc.name, st.type, st.dot, m.date, fmtDate(m.date)]
+          .some(value => normalize(value).includes(ql));
+      })
+    : moves.slice(0, 30);
 
   if (!filtered.length) {
     if (!ql) return `<div style="text-align:center;padding:40px 20px;color:var(--text2);font-size:13px">Aucun mouvement enregistré</div>`;
@@ -99,22 +93,19 @@ function srchTxResults(q) {
     </div>`;
   }
 
-  const rows = filtered.map(({ tx, h, acc }) => {
-    const isDiv = tx.type === 'DIV', isBuy = tx.type === 'BUY';
-    const dot = isDiv ? 'DIV' : isBuy ? 'ACH' : 'VTE';
-    const cls = isDiv ? 'div' : isBuy ? 'buy' : 'sell';
-    const total = tx.qty * tx.price;
-    const hCur = h.currency || 'EUR';
-    return `<div class="hold-item" data-hid="${h.id}" data-accid="${acc.id}">
-      <div class="tx-dot ${cls}" style="flex-shrink:0">${dot}</div>
+  const rows = filtered.map(m => {
+    const st = MOVE_STYLE[m.kind] || MOVE_STYLE.BUY;
+    const title = m.ticker ? m.ticker + ' · ' + m.label : m.label;
+    return `<div class="hold-item" ${m.holdId ? `data-hid="${esc(m.holdId)}"` : ''} data-accid="${esc(m.acc.id)}">
+      <div class="tx-dot ${st.cls}" style="flex-shrink:0">${st.dot}</div>
       <div class="hold-item-body">
         <div class="hold-item-top">
-          <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0">${esc(h.ticker)} · ${esc(h.name)}</div>
-          <div style="font-size:13px;font-weight:800;flex-shrink:0" class="t-num ${isBuy?'t-loss':'t-gain'}">${isBuy?'-':'+'}${maskedNative(total,hCur)}</div>
+          <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0">${esc(title)}</div>
+          <div style="font-size:13px;font-weight:800;flex-shrink:0" class="t-num ${st.val}">${st.sign === '−' ? '-' : st.sign}${maskedNative(m.amount,m.ccy)}</div>
         </div>
         <div class="hold-item-bot">
-          <div class="t-sm" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(acc.name)} · ${fmtDate(tx.date)}</div>
-          <div class="t-sm" style="flex-shrink:0">${tx.qty} × ${fmtNative(tx.price,hCur)}</div>
+          <div class="t-sm" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.acc.name)} · ${fmtDate(m.date)}</div>
+          <div class="t-sm" style="flex-shrink:0">${S.privacy ? '' : esc(moveDetail(m))}</div>
         </div>
       </div>
     </div>`;
@@ -137,6 +128,7 @@ SCREEN_BIND.recherche = function (el, id) {
       results.querySelectorAll('.hold-item[data-accid]').forEach(item=>{
         item.addEventListener('click',()=>{
           S.accountId=item.dataset.accid;
+          if (!item.dataset.hid) { go('account'); return; }
           S.holdingId=item.dataset.hid;
           go('stock');
         });
