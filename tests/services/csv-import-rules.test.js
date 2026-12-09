@@ -74,6 +74,34 @@ describe('confirmImport', () => {
   // Charge les lignes en attente par le chemin réel : openImportPreview(rows, …) les mémorise
   const load = rows => { api.openImportPreview(rows, 'Générique', new Set()); };
 
+  it('compte les occurrences par compte, y compris après un réimport complet', () => {
+    const first = row(FR);
+    const other = acc({ id: 'a2', holdings: [{ ticker: FR, transactions: [first, first] }] });
+    const target = acc({ holdings: [{ ticker: FR, transactions: [first] }] });
+    S.accounts = [target, other]; selected = target.id;
+    const rows = [first, first, row(FR, { price: 11 })];
+    load(rows);
+    expect(dom.els['csv-duplicate-count'].textContent).toBe('1 déjà en compte · 2 à importer');
+    api.confirmImport();
+    expect(target.holdings[0].transactions.map(t => t.price)).toEqual([10, 10, 11]);
+    load(rows);
+    expect(dom.els['csv-import-btn'].disabled).toBe(true);
+    api.confirmImport();
+    expect(calls.saved).toBe(1);
+    expect(other.holdings[0].transactions).toHaveLength(2);
+  });
+
+  it('permet de reconnaître une opération distincte aux mêmes caractéristiques', () => {
+    const target = acc({ holdings: [{ ticker: FR, transactions: [row(FR)] }] });
+    S.accounts = [target]; selected = target.id;
+    load([row(FR)]);
+    dom.els['csv-include-duplicates'].checked = true;
+    api.confirmImport();
+    expect(target.holdings[0].transactions).toHaveLength(2);
+    load([row(FR)]);
+    expect(dom.els['csv-include-duplicates'].checked).toBe(false);
+  });
+
   it('compte existant : un titre non conforme est importé quand même, après avoir prévenu (jamais bloquant)', () => {
     const a = acc(); S.accounts = [a]; selected = 'a1';
     load([row(FR), row(US)]);
