@@ -7,7 +7,7 @@
 function renderSavingsAccount(acc) {
   const sv = savingsSummary(acc, (v, c) => toRefCcy(v, c));
   const rateTxt = sv.rate != null
-    ? `Taux ${String(sv.rate).replace('.', ',')} % · ≈ ${masked(sv.yearly)} d'intérêts par an au solde actuel`
+    ? `Taux ${String(sv.rate).replace('.', ',')} %${sv.rateRegulated ? ' (réglementé)' : ''} · ≈ ${masked(sv.yearly)} d'intérêts par an au solde actuel`
     : 'Taux non renseigné : indique-le dans « Modifier » pour estimer les intérêts';
   const reg = SAVINGS_RATES[acc.type] != null && sv.rate != null && Math.abs(SAVINGS_RATES[acc.type] - sv.rate) > 1e-9
     ? `<div class="t-sm" style="margin-top:2px">Taux réglementé en vigueur depuis le ${fmtDate(SAVINGS_RATES_DATE)} : ${String(SAVINGS_RATES[acc.type]).replace('.', ',')} %.</div>` : '';

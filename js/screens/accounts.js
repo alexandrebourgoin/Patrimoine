@@ -6,7 +6,9 @@
 function accListSub(a) {
   const known = typeof ACCOUNT_TYPE_INFO !== 'undefined' && ACCOUNT_TYPE_INFO[a.type];
   const savings = typeof isSavingsAccount === 'function' && isSavingsAccount(a) && !(a.holdings || []).length;
-  const what = savings ? (a.rate != null ? `${String(a.rate).replace('.', ',')} %` : a.type === 'Compte courant' ? 'Compte courant' : 'Livret')   // un compte courant n'est pas un « livret »
+  // Livret : son taux (saisi, sinon réglementé : Livret A et LDDS affichent la même chose)
+  const rate = savings && typeof savingsRate === 'function' ? savingsRate(a).rate : (a.rate != null ? +a.rate : null);
+  const what = savings ? (rate != null ? `${String(rate).replace('.', ',')} %` : a.type === 'Compte courant' ? 'Compte courant' : 'Livret')   // un compte courant n'est pas un « livret »
     : (n => `${n} valeur${n > 1 ? 's' : ''}`)((typeof openHoldings === 'function' ? openHoldings(a.holdings) : a.holdings).length);   // positions soldées non comptées
   return [known ? '' : (a.type || ''), what, a.bank || ''].filter(Boolean).join(' · ');
 }
@@ -47,6 +49,10 @@ function _accCardHTML(a, w, gridView, anim) {
     // Même performance que sur l'écran du compte (flux d'apports et de retraits) quand elle est calculable ; sinon P&L des positions
     const flowPct=accPerfPctNow(a);
     if(flowPct!=null) allTimePct=flowPct;
+    // 2e ligne : performance d'un compte de titres ; pour un livret, intérêts estimés par an (même affichage pour tous les livrets)
+    const sv=typeof savingsView==='function'&&savingsView(a)&&typeof savingsSummary==='function'?savingsSummary(a,(v,c)=>toRefCcy(v,c)):null;
+    const line2=sv?`<span class="t-sm" style="font-weight:600">${sv.yearly!=null&&sv.yearly>0?`≈ ${masked(sv.yearly)}/an`:'—'}</span>`
+      :`<span class="${pctClass(allTimePct)}">${a.holdings.length?fmtPct(allTimePct):'—'}</span>`;
     const accCcy=a.currency||S.currency;
     const fxAcc=(FX_RATES[accCcy]||1)/(FX_RATES[S.currency]||1);
     const displayVal=accCcy===S.currency?masked(a.value):maskedNative(a.value*fxAcc,accCcy);
@@ -63,7 +69,7 @@ function _accCardHTML(a, w, gridView, anim) {
       <div class="t-sm" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px">${esc(accListSub(a))}</div>
       ${obsTag?`<div style="margin-top:6px">${obsTag}</div>`:''}
       <div style="font-size:15px;font-weight:800;margin-top:10px" class="t-num">${displayVal}</div>
-      <div style="font-size:12px;font-weight:700;margin-top:2px" class="${pctClass(allTimePct)}">${a.holdings.length?fmtPct(allTimePct):'—'}</div>
+      <div style="font-size:12px;font-weight:700;margin-top:2px">${line2}</div>
       ${!a.observer?`<div class="acc-bar" style="margin-top:12px"><div class="acc-bar-fill" style="width:${pct}%${accTypeTone(a.type)?`;background:var(--tp-${accTypeTone(a.type)})`:""}"></div></div>`:''}
     </div>`;
     // Liste : ligne compacte dans la carte de son groupe (vue B des maquettes)
@@ -78,7 +84,7 @@ function _accCardHTML(a, w, gridView, anim) {
         </div>
         <div class="col right gap4 tap" data-acc="${a.id}" style="cursor:pointer">
           <div style="font-size:14px;font-weight:800" class="t-num">${displayVal}</div>
-          <div style="font-size:12px;font-weight:700" class="${pctClass(allTimePct)}">${a.holdings.length?fmtPct(allTimePct):'—'}</div>
+          <div style="font-size:12px;font-weight:700">${line2}</div>
         </div>
         ${menu}
       </div>

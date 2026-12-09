@@ -17,6 +17,15 @@ function isSavingsAccount(acc) { return !!acc && isSavingsType(acc.type); }
 // Affichage « livret » (sans portefeuille) : un livret qui contient encore des titres saisis avant garde l'écran complet
 function savingsView(acc) { return isSavingsAccount(acc) && !(acc.holdings || []).length; }
 
+// Taux d'un livret : celui saisi sur le compte, sinon le taux réglementé en vigueur (Livret A, LDDS, LEP) → { rate, regulated } ;
+// rate = null si aucun des deux. Livret A et LDDS affichent ainsi les mêmes informations, taux saisi ou non (08/12).
+function savingsRate(acc) {
+  const own = acc && acc.rate !== '' && acc.rate != null && Number.isFinite(+acc.rate) ? +acc.rate : null;
+  if (own != null) return { rate: own, regulated: false };
+  const reg = acc && SAVINGS_RATES[acc.type];
+  return reg != null ? { rate: reg, regulated: true } : { rate: null, regulated: false };
+}
+
 // Synthèse : solde, versements, retraits, intérêts reçus, versements nets, taux, intérêts annuels estimés au taux actuel.
 // conv(v, devise) → devise appli
 function savingsSummary(acc, conv = v => v) {
@@ -24,9 +33,9 @@ function savingsSummary(acc, conv = v => v) {
   const dep = flows.filter(f => f.amt > 0).reduce((s, f) => s + f.amt, 0);
   const wit = Math.abs(flows.filter(f => f.amt < 0).reduce((s, f) => s + f.amt, 0));
   const interest = (acc.cashflows || []).filter(c => c && c.type === 'INT').reduce((s, c) => s + conv(+c.amount || 0, c.ccy || acc.currency), 0);
-  const rate = Number.isFinite(+acc.rate) && acc.rate !== '' && acc.rate != null ? +acc.rate : null;
+  const { rate, regulated } = savingsRate(acc);
   const balance = acc.value || 0;
-  return { balance, dep, wit, net: dep - wit, interest, rate, yearly: rate != null ? balance * rate / 100 : null };
+  return { balance, dep, wit, net: dep - wit, interest, rate, rateRegulated: regulated, yearly: rate != null ? balance * rate / 100 : null };
 }
 
 // Plafond de versements du type (€) ou null
