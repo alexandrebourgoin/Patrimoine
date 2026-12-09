@@ -62,16 +62,16 @@ describe('Analyse', () => {
   it('carte Patrimoine : net, financier, immobilier et crédits (en % des actifs)', () => {
     props = [prop()];
     const html = render();
-    expect(html).toContain('Financier</div><div class="syn-cell-v t-num ">1000.00');
-    expect(html).toContain('Immobilier</div><div class="syn-cell-v t-num ">100000.00');
-    expect(html).toMatch(/Crédits<\/div><div class="syn-cell-v t-num loss">− \d/);
+    expect(html).toMatch(/Financier<br><span class="t-sm">1 compte<\/span><\/span><span class="syn-cell-v t-num ">1000.00/);
+    expect(html).toMatch(/Immobilier<br><span class="t-sm">1 bien<\/span><\/span><span class="syn-cell-v t-num ">100000.00/);
+    expect(html).toMatch(/Crédits<br><span class="t-sm">\d+ % des actifs<\/span><\/span><span class="syn-cell-v t-num loss">− \d/);
     expect(html).toContain('% des actifs');
     expect(html).toContain('1 bien');
   });
   it('sans bien ni crédit : ni immobilier ni crédits, « aucune dette »', () => {
     const html = render();
-    expect(html.includes('>Crédits<')).toBe(false);
-    expect(html.includes('>Immobilier<')).toBe(false);
+    expect(html.includes('Crédits<br>')).toBe(false);
+    expect(html.includes('Immobilier<br>')).toBe(false);
     expect(html).toContain('aucune dette');
   });
   it('plus de courbe ni de camemberts (déjà sur l\'Accueil) ; carte des avoirs, exposition, écarts, projection repliée', () => {

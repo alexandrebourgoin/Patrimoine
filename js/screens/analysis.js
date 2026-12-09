@@ -149,7 +149,8 @@ function _synChips(group, labels) {
 // ── Patrimoine : net, puis financier / immobilier / crédits ──
 function wealthCardHTML(d) {
   const w = d.wealth, debt = w.debt + w.otherDebt;
-  const cell = (k, v, sub, cls = '') => `<div class="syn-cell"><div class="t-sm">${k}</div><div class="syn-cell-v t-num ${cls}">${v}</div><div class="t-sm">${sub}</div></div>`;
+  // Une ligne par composante (libellé + détail à gauche, montant à droite) : aucun montant tronqué, même à 6 chiffres
+  const cell = (k, v, sub, cls = '') => `<div class="syn-cell"><span>${k}<br><span class="t-sm">${sub}</span></span><span class="syn-cell-v t-num ${cls}">${v}</span></div>`;
   const nAcc = d.accs.length;
   return `<div class="wl-card">
     <div class="t-label">Patrimoine net</div>
