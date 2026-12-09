@@ -4,7 +4,7 @@
 // ═══════════════════════════════════════════════
 // CASHFLOW MODAL
 // ═══════════════════════════════════════════════
-let _cfAccId=null, _cfType='DEP', _cfEditId=null;   // _cfEditId : mouvement en cours de modification (null = nouveau)
+let _cfAccId=null, _cfType='DEP', _cfEditing=null;   // _cfEditing : mouvement en cours de modification (null = nouveau)
 
 // Liste des mouvements déjà saisis, avec suppression — indispensable depuis que les
 // apports/retraits entrent dans le solde du compte (une saisie erronée le fausse).
@@ -15,28 +15,29 @@ function renderCfList(){
   if(!cfs.length){ el.innerHTML=''; return; }
   const accCcy=PU.cfCcy(acc,{});   // devise d'un apport ancien (sans ccy) : celle du compte
   el.innerHTML=`<div class="t-label" style="margin:14px 0 4px">Mouvements enregistrés <span class="t-sm" style="text-transform:none;letter-spacing:0">· touche une ligne pour la modifier</span></div>`+
-    cfs.map(c=>{
+    cfs.map((c,index)=>{
       const dep=c.type!=='WIT', lab=_cfLabel(acc,c.type);
-      return `<div class="tx-item tap${c.id===_cfEditId?' cf-editing':''}" data-cfedit="${esc(c.id)}" style="padding:10px 0;cursor:pointer${c.id===_cfEditId?';background:var(--accent-dim);border-radius:10px':''}">
+      return `<div class="tx-item tap${c===_cfEditing?' cf-editing':''}" data-cfedit="${index}" style="padding:10px 0;cursor:pointer${c===_cfEditing?';background:var(--accent-dim);border-radius:10px':''}">
         <div class="tx-dot ${c.type==='INT'?'div':dep?'buy':'sell'}">${c.type==='INT'?'INT':dep?'AP':'RE'}</div>
         <div class="flex1 col gap4" style="min-width:0">
           <div style="font-size:13px;font-weight:700">${lab} · ${fmtDate(c.date)}</div>
           ${c.note?`<div class="t-sm" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.note)}</div>`:''}
         </div>
         <div style="font-size:13px;font-weight:800" class="${dep?'t-gain':'t-loss'} t-num">${dep?'+':'−'}${maskedNative(+c.amount||0,PU.cfCcy(acc,c))}</div>
-        <div class="tx-del-btn" data-cfdel="${esc(c.id)}" title="Supprimer">
+        <div class="tx-del-btn" data-cfdel="${index}" title="Supprimer">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
         </div>
       </div>`;
     }).join('');
   el.querySelectorAll('[data-cfedit]').forEach(r=>r.addEventListener('click',e=>{
     if(e.target.closest&&e.target.closest('[data-cfdel]')) return;   // la corbeille garde son rôle
-    cfEdit(r.dataset.cfedit);
+    cfEdit(cfs[r.dataset.cfedit]);
   }));
   el.querySelectorAll('[data-cfdel]').forEach(b=>b.addEventListener('click',()=>{
     const acc=S.accounts.find(a=>a.id===_cfAccId); if(!acc) return;
-    if(b.dataset.cfdel===_cfEditId) _cfFormReset(acc);
-    acc.cashflows=(acc.cashflows||[]).filter(c=>c.id!==b.dataset.cfdel);
+    const movement=cfs[b.dataset.cfdel];
+    if(movement===_cfEditing) _cfFormReset(acc);
+    acc.cashflows=(acc.cashflows||[]).filter(c=>c!==movement);
     acc.value=accTotal(acc);
     renderCfList();
     renderScreen('account');
@@ -80,20 +81,19 @@ function _cfFill(acc,c){
   const cancel=document.getElementById('cf-edit-cancel'); if(cancel) cancel.classList.toggle('hidden',!c);
   _cfSyncSavings(acc);
 }
-function _cfFormReset(acc){ _cfEditId=null; _cfFill(acc,null); }
+function _cfFormReset(acc){ _cfEditing=null; _cfFill(acc,null); }
 // Modifier un mouvement déjà saisi : le formulaire se remplit, « Enregistrer la modification » le remplace
-function cfEdit(id){
+function cfEdit(c){
   const acc=S.accounts.find(a=>a.id===_cfAccId); if(!acc) return;
-  const c=(acc.cashflows||[]).find(x=>x.id===id); if(!c) return;
-  _cfEditId=id; _cfFill(acc,c); renderCfList();
+  if (!(acc.cashflows || []).includes(c)) return;
+  _cfEditing=c; _cfFill(acc,c); renderCfList();
   document.getElementById('cf-modal-sheet')?.scrollTo?.({top:0,behavior:'smooth'});
 }
-function openCfModal(accId, movementId = null){
+function openCfModal(accId, movement = null){
   const acc=S.accounts.find(a=>a.id===accId);
   if(!acc || (typeof linkedGuard==='function' && linkedGuard(acc))) return;
-  const movement = movementId === null ? null : (acc.cashflows || []).find(c => c.id != null && String(c.id) === movementId);
-  if (movementId !== null && !movement) return toast('Mouvement introuvable');
-  _cfAccId=accId; _cfEditId=movement?.id ?? null;
+  if (movement && !(acc.cashflows || []).includes(movement)) return toast('Mouvement introuvable');
+  _cfAccId=accId; _cfEditing=movement;
   _cfFill(acc,movement);
   renderCfList();
   document.getElementById('cf-modal-bg').classList.add('show');
@@ -101,7 +101,7 @@ function openCfModal(accId, movementId = null){
   setTimeout(()=>document.getElementById('cf-amount').focus(),330);
 }
 function closeCfModal(){
-  _cfEditId=null;
+  _cfEditing=null;
   document.getElementById('cf-modal-bg').classList.remove('show');
   document.getElementById('cf-modal-sheet').classList.remove('show');
 }
@@ -125,22 +125,22 @@ document.getElementById('cf-submit').addEventListener('click',()=>{
   if(!acc.cashflows) acc.cashflows=[];
   const ccy=document.getElementById('cf-ccy').value||acc.currency||S.currency;
   // Modification : les plafonds se vérifient SANS l'ancien montant du mouvement modifié
-  const editing=_cfEditId !== null;
-  if (editing && !acc.cashflows.some(c=>c.id===_cfEditId)) return toast('Mouvement introuvable');
-  const chk=editing?{...acc,cashflows:acc.cashflows.filter(c=>c.id!==_cfEditId)}:acc;
+  const editing=_cfEditing !== null;
+  if (editing && !acc.cashflows.includes(_cfEditing)) return toast('Mouvement introuvable');
+  const chk=editing?{...acc,cashflows:acc.cashflows.filter(c=>c!==_cfEditing)}:acc;
   const accs=editing?S.accounts.map(a=>a===acc?chk:a):S.accounts;
   // Livret : un versement ne peut pas dépasser le plafond (les intérêts, eux, peuvent le dépasser)
   if(_cfType==='DEP'){ const err=savingsDepositError(chk,toRefCcy(amount,ccy),(v,c)=>toRefCcy(v,c),date); if(err){toast(err);return;} }
   // PEA, PEA-PME : le total des apports ne dépasse jamais le plafond, quels que soient les retraits
   if(_cfType==='DEP'){ const err=envelopeDepositError(chk,toRefCcy(amount,ccy),accs,(v,c)=>toRefCcy(v,c)); if(err){toast(err);return;} }
-  if(editing) acc.cashflows=acc.cashflows.map(c=>c.id===_cfEditId?{...c,date,type:_cfType,amount,ccy,note}:c);
+  if(editing) acc.cashflows=acc.cashflows.map(c=>c===_cfEditing?{...c,date,type:_cfType,amount,ccy,note}:c);
   else acc.cashflows.push({id:'cf_'+Date.now().toString(36),date,type:_cfType,amount,ccy,note});
   acc.cashflows.sort((a,b)=>a.date.localeCompare(b.date));
   acc.value=accTotal(acc); // le solde intègre désormais les apports/retraits non investis
   closeCfModal();
   renderScreen('account');
   refreshMain(); // persiste le cashflow (saveData) — sans ça l'apport disparaissait au rechargement
-  _cfEditId=null;
+  _cfEditing=null;
   toast(editing?'Mouvement modifié ✓':_cfLabel(acc,_cfType)+(_cfType==='INT'?' enregistrés ✓':' enregistré ✓'));
 });
 

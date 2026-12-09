@@ -352,7 +352,7 @@ function collectAccountMoves(acc) {
   });
   (acc.cashflows||[]).forEach(c => {
     mv.push({
-      date: c.date, kind: c.type, cfId: c.id,
+      date: c.date, kind: c.type, cashflow: c,
       label: c.type==='WIT' ? 'Retrait' : c.type==='INT' ? 'Intérêts' : isSavingsAccount(acc) ? 'Versement' : 'Apport',
       detail: c.note || '', amount: +c.amount||0, ccy: PU.cfCcy(acc, c),
     });
@@ -382,9 +382,9 @@ function renderMovesHTML(acc) {
   }
   const shown=_movesAll?all:all.slice(0,MOVES_PAGE);
   el.innerHTML=`<div style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);margin:0 20px;overflow:hidden">`+
-    shown.map(m=>{
+    shown.map((m, index)=>{
       const st=MOVE_STYLE[m.kind]||MOVE_STYLE.BUY;
-      const nav=m.holdId?`data-mvhold="${esc(m.holdId)}"`:`data-mvcf="${esc(m.cfId ?? '')}"`;
+      const nav=m.holdId?`data-mvhold="${esc(m.holdId)}"`:`data-mvcf="${index}"`;
       return `<div class="tx-item tap" ${nav} style="cursor:pointer">
         <div class="tx-dot ${st.cls}">${st.dot}</div>
         <div class="flex1 col gap4" style="min-width:0">
@@ -405,7 +405,7 @@ function renderMovesHTML(acc) {
   el.querySelectorAll('[data-mvhold]').forEach(r=>r.addEventListener('click',()=>{
     S.holdingId=r.dataset.mvhold; go('stock');
   }));
-  el.querySelectorAll('[data-mvcf]').forEach(r=>r.addEventListener('click',()=>openCfModal(acc.id, r.dataset.mvcf)));
+  el.querySelectorAll('[data-mvcf]').forEach(r=>r.addEventListener('click',()=>openCfModal(acc.id, shown[r.dataset.mvcf].cashflow)));
   el.querySelector('#js-moves-more')?.addEventListener('click',()=>{
     _movesAll=!_movesAll;
     renderMovesHTML(acc);
