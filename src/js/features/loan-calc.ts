@@ -1,4 +1,4 @@
-// Crédits amortissables : calculs PURS communs à l'immobilier (realestate-calc.js) et aux autres crédits.
+// Crédits amortissables : calculs PURS communs à l'immobilier (realestate-calc.ts) et aux autres crédits.
 // Aucun accès à S, au DOM, au stockage ni à l'horloge : « today » est passé ('AAAA-MM-JJ').
 // Crédit : { amount, rate (%/an, nominal), years, first ('AAAA-MM-JJ', 1re échéance, optionnelle),
 //            insurance (€/mois, optionnelle), payment (ancienne saisie : mensualité totale assurance comprise, optionnelle) }

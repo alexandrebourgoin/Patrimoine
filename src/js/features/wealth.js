@@ -4,7 +4,7 @@
 //   Patrimoine brut = comptes financiers + immobilier brut
 // UNE seule règle décide quels biens comptent (wealthProperties) : l'Accueil et l'Analyse affichent donc toujours le même total.
 // Les snapshots de l'historique (totalWealth, storage.js) et les performances de compte restent FINANCIERS : l'immobilier n'y entre pas.
-// Dépend de immoCalc (realestate-calc.js, chargé avant). wealthNow() est le seul accès à l'état (S, biens, date), utilisé À L APPEL.
+// Dépend de immoCalc (realestate-calc.ts, chargé avant). wealthNow() est le seul accès à l'état (S, biens, date), utilisé À L APPEL.
 
 // Part détenue d'un compte (0 à 1) : acc.share en % (compte joint à 50 %…), 100 % par défaut. Les montants du compte restent à 100 %.
 // Un type qui ne peut pas être détenu à plusieurs (PEA, livrets…) compte toujours à 100 % (accJointAllowed : account-rules.js)

@@ -14,28 +14,52 @@
 const IMMO_KINDS = { main: 'Résidence principale', secondary: 'Résidence secondaire', rental: 'Bien locatif' };
 const IMMO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-const _imFinite = n => typeof n === 'number' && Number.isFinite(n);
-const _imNonNeg = n => _imFinite(n) && n >= 0;
+interface PropertyLoan extends LoanInput {
+  id?: string;
+  label?: string;
+  debtShare?: number;
+}
+
+interface RealEstateProperty {
+  id: string;
+  name: string;
+  kind: keyof typeof IMMO_KINDS;
+  buyDate: string;
+  price: number;
+  notary?: number;
+  works?: number;
+  otherFees?: number;
+  growth?: number;
+  share?: number;
+  loans?: PropertyLoan[];
+  loan?: PropertyLoan | null;
+}
+
+const _imFinite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+const _imNonNeg = (n: unknown): n is number => _imFinite(n) && n >= 0;
 
 // Un crédit est-il bien formé ? (montant et durée > 0, taux, mensualité et assurance ≥ 0, date valide)
-const _imPct = v => v === undefined || (_imFinite(v) && v > 0 && v <= 100);
-function _imLoanValid(L) {
-  return !!L && typeof L === 'object' && _imPct(L.debtShare) && _imFinite(L.amount) && L.amount > 0 && _imFinite(L.years) && L.years > 0
+const _imPct = (v: unknown) => v === undefined || (_imFinite(v) && v > 0 && v <= 100);
+function _imLoanValid(input: unknown): boolean {
+  if (!input || typeof input !== 'object') return false;
+  const L = input as Partial<PropertyLoan>;
+  return _imPct(L.debtShare) && _imFinite(L.amount) && L.amount > 0 && _imFinite(L.years) && L.years > 0
     && _imNonNeg(L.rate ?? 0) && _imNonNeg(L.payment ?? 0) && _imNonNeg(L.insurance ?? 0)
     && (!L.first || IMMO_DATE_RE.test(L.first)) && (L.label === undefined || typeof L.label === 'string')
-    && (L.type === undefined || L.type === 'amort' || L.type === 'infine' || (L.type === 'paliers' && !!loanStepsPlan(L)));
+    && (L.type === undefined || L.type === 'amort' || L.type === 'infine' || (L.type === 'paliers' && !!loanStepsPlan({ amount: L.amount, years: L.years, rate: L.rate, steps: L.steps })));
 }
 // Crédits d'un bien, quel que soit le format enregistré (liste « loans » ou ancien « loan » unique)
-function immoLoans(p) {
-  if (Array.isArray(p && p.loans)) return p.loans;
+function immoLoans(p: Pick<RealEstateProperty, 'loan' | 'loans'> | null | undefined): PropertyLoan[] {
+  if (p && Array.isArray(p.loans)) return p.loans;
   return p && p.loan ? [{ id: 'l1', label: '', ...p.loan }] : [];
 }
 
 // Un bien est-il bien formé ? (utilisé par le stockage : un enregistrement invalide fait lever, il n'est jamais ignoré)
-function immoValid(p) {
-  if (!p || typeof p !== 'object') return false;
+function immoValid(input: unknown): input is RealEstateProperty {
+  if (!input || typeof input !== 'object') return false;
+  const p = input as Partial<RealEstateProperty>;
   if (typeof p.id !== 'string' || p.id === '' || typeof p.name !== 'string') return false;
-  if (!IMMO_KINDS[p.kind] || !IMMO_DATE_RE.test(p.buyDate || '')) return false;
+  if (!p.kind || !IMMO_KINDS[p.kind] || !IMMO_DATE_RE.test(p.buyDate || '')) return false;
   if (!(_imFinite(p.price) && p.price > 0)) return false;
   if (!_imNonNeg(p.notary ?? 0) || !_imNonNeg(p.works ?? 0) || !_imNonNeg(p.otherFees ?? 0) || !_imFinite(p.growth ?? 0)) return false;
   if (!_imPct(p.share)) return false;
@@ -45,16 +69,16 @@ function immoValid(p) {
 }
 
 // Saisie du formulaire → message d'erreur ou null. others : les AUTRES biens (le bien modifié en est exclu).
-function immoFormError(p, others) {
+function immoFormError(p: Omit<RealEstateProperty, 'id' | 'name'>, others: readonly Pick<RealEstateProperty, 'kind'>[]): string | null {
   if (!IMMO_DATE_RE.test(p.buyDate || '')) return "La date d'achat est obligatoire";
   if (!(p.price > 0)) return "Indique le prix d'achat";
-  for (const [k, label] of [['notary', 'Frais de notaire'], ['works', 'Travaux'], ['otherFees', 'Autres frais']])
+  for (const [k, label] of [['notary', 'Frais de notaire'], ['works', 'Travaux'], ['otherFees', 'Autres frais']] as const)
     if (!_imNonNeg(p[k])) return `${label} : indique un montant positif ou nul`;
   if (!_imPct(p.share)) return 'La part de propriété doit être comprise entre 1 et 100 %';
   const loans = immoLoans(p);
   for (const [i, L] of loans.entries()) {
     const name = loans.length > 1 ? `Crédit ${i + 1}${L.label ? ' (' + L.label + ')' : ''} : ` : '';
-    const msg = m => name ? name + m : m[0].toUpperCase() + m.slice(1);
+    const msg = (m: string) => name ? name + m : m[0].toUpperCase() + m.slice(1);
     if (!(L.years > 0)) return msg('indique la durée du crédit');
     if (!_imNonNeg(L.rate)) return msg('le taux du crédit doit être positif ou nul');
     if (!_imNonNeg(L.insurance ?? 0)) return msg("l'assurance doit être positive ou nulle");
@@ -73,25 +97,28 @@ function immoFormError(p, others) {
 }
 
 // Date + n mois, en gardant le jour (ramené à la fin du mois si besoin) : 31 janv. + 1 mois = 28/29 févr.
-function immoAddMonths(ymd, n) { return loanAddMonths(ymd, n); }   // moteur commun : js/features/loan-calc.ts
+function immoAddMonths(ymd: string, n: number) { return loanAddMonths(ymd, n); }   // moteur commun : js/features/loan-calc.ts
 // Années écoulées entre deux jours (365,25 j/an), jamais négatives ; calcul en UTC : insensible aux changements d'heure
-function immoYearsBetween(fromYmd, toYmd) {
-  const utc = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+function immoYearsBetween(fromYmd: string, toYmd: string) {
+  const utc = (s: string) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
   return Math.max(0, (utc(toYmd) - utc(fromYmd)) / (365.25 * 86400000));
 }
 
 // Échéancier de chaque crédit du bien (1re échéance par défaut : un mois après l'achat). → [{ L, s }]
-function immoLoanSchedules(p, today) {
-  return immoLoans(p).map(L => ({ L, s: loanSchedule(L, immoAddMonths(p.buyDate, 1), today) })).filter(x => x.s);
+function immoLoanSchedules(p: RealEstateProperty, today: string) {
+  return immoLoans(p).flatMap(L => {
+    const s = loanSchedule(L, immoAddMonths(p.buyDate, 1), today);
+    return s ? [{ L, s }] : [];
+  });
 }
 // Synthèse de tous les crédits du bien (null sans crédit) : mêmes champs qu'un échéancier, cumulés
-function immoLoan(p, today) {
+function immoLoan(p: RealEstateProperty, today: string) {
   const all = immoLoanSchedules(p, today);
   if (!all.length) return null;
-  const sum = k => all.reduce((t, x) => t + x.s[k], 0);
+  const sum = (k: 'repaid' | 'pmt' | 'ins' | 'interestPaid' | 'insPaid') => all.reduce((t, x) => t + x.s[k], 0);
   const amount = all.reduce((t, x) => t + x.L.amount, 0), repaid = sum('repaid');
   if (all.length === 1) return { ...all[0].s, count: 1, amount, parts: all };   // un seul crédit : son échéancier complet
-  const next = all.map(x => x.s.next).filter(Boolean).sort((a, b) => (a.date < b.date ? -1 : 1))[0] || null;
+  const next = all.map(x => x.s.next).filter(row => row !== null).sort((a, b) => (a.date < b.date ? -1 : 1))[0] || null;
   return {
     count: all.length, amount, pmt: sum('pmt'), ins: sum('ins'), repaid, remaining: amount - repaid, pct: repaid / amount * 100,
     interestPaid: sum('interestPaid'), insPaid: sum('insPaid'), next, end: all.map(x => x.s.end).sort().pop(),
@@ -100,7 +127,7 @@ function immoLoan(p, today) {
 }
 
 // Coût d'acquisition, valeur estimée (prix × (1 + croissance)^années), dette restante, patrimoine net du bien
-function immoCalc(p, today) {
+function immoCalc(p: RealEstateProperty, today: string) {
   const cost = (p.price || 0) + (p.notary || 0) + (p.works || 0) + (p.otherFees || 0);
   const t = immoYearsBetween(p.buyDate, today);
   const value = (p.price || 0) * Math.pow(1 + (p.growth || 0) / 100, t);
@@ -111,9 +138,9 @@ function immoCalc(p, today) {
   return { cost, t, value, loan, debt, equity: value - debt, gap: value - cost, share, myValue, myDebt, myEquity: myValue - myDebt };
 }
 // Parts (0 à 1) : du bien, et d'un de ses crédits (par défaut celle du bien)
-function immoShare(p) { return (p.share ?? 100) / 100; }
-function immoDebtShare(p, L) { return (L.debtShare ?? p.share ?? 100) / 100; }
-function immoTotals(list, today) {
+function immoShare(p: Pick<RealEstateProperty, 'share'>) { return (p.share ?? 100) / 100; }
+function immoDebtShare(p: Pick<RealEstateProperty, 'share'>, L: Pick<PropertyLoan, 'debtShare'>) { return (L.debtShare ?? p.share ?? 100) / 100; }
+function immoTotals(list: readonly RealEstateProperty[], today: string) {
   return list.reduce((s, p) => {
     const c = immoCalc(p, today);
     // Valeur, dette et net : MA PART (quote-part du bien, part de chaque crédit) ; coût et écart : à 100 %
@@ -122,9 +149,9 @@ function immoTotals(list, today) {
   }, { value: 0, debt: 0, equity: 0, cost: 0, gap: 0 });
 }
 // « 1 an 2 mois », « 5 mois », « moins d'un mois »
-function immoAge(t) {
+function immoAge(t: number) {
   const y = Math.floor(t), m = Math.floor((t - y) * 12);
   return y ? `${y} an${y > 1 ? 's' : ''}${m ? ' ' + m + ' mois' : ''}` : (m ? m + ' mois' : "moins d'un mois");
 }
 // Frais de notaire estimés à 8 % du prix (ancien), arrondis à l'euro
-function immoNotaryEstimate(price) { return Math.round(price * 0.08); }
+function immoNotaryEstimate(price: number) { return Math.round(price * 0.08); }

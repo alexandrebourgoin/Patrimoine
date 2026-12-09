@@ -1,5 +1,5 @@
 // Écrans « Immobilier » : liste des biens (#s-immo) et fiche d'un bien (#s-immodetail), formulaire (#im-*) et tableau d'amortissement (#ima-*).
-// Calculs : js/features/realestate-calc.js (purs) ; données : js/features/realestate-storage.js (une clé par mode démo / réel).
+// Calculs : js/features/realestate-calc.ts (purs) ; données : js/features/realestate-storage.ts (une clé par mode démo / réel).
 // Ici : rendu et événements uniquement. Les écrans et feuilles sont déclarés dans mon-patrimoine.html.
 // Le bien affiché sur la fiche est S.immoId. Le patrimoine immobilier n'est pas (encore) intégré au patrimoine total.
 // Dépend, À L APPEL seulement, de S et des helpers de mon-patrimoine.js ; enregistre ses bindings dans SCREEN_BIND.

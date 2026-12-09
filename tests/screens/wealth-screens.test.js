@@ -4,7 +4,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 import { LOAN } from '../helpers/loan.js';
 
 // Accueil et Analyse : mêmes agrégats (js/features/wealth.js), chargés pour de vrai.
-const calc = loadClassic('js/features/realestate-calc.js', { globals: LOAN, exports: ['immoCalc'] });
+const calc = loadClassic('js/features/realestate-calc.ts', { globals: LOAN, exports: ['immoCalc'] });
 const wealth = loadClassic('js/features/wealth.js', { globals: calc, exports: ['wealthBreakdown', 'analysisData', 'wealthProperties', 'accShare'] });
 const TODAY = '2026-11-22';
 // Couleurs, segments et donut + légende : partagés par l'Analyse et l'Accueil (js/features/charts.js)

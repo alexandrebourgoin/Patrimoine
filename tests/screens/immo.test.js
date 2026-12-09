@@ -3,8 +3,8 @@ import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 import { LOAN } from '../helpers/loan.js';
 
 const CALC = ['immoDebtShare', 'IMMO_KINDS', 'immoValid', 'immoFormError', 'immoLoan', 'immoLoans', 'immoLoanSchedules', 'immoCalc', 'immoTotals', 'immoAge', 'immoNotaryEstimate'];
-const calc = loadClassic('js/features/realestate-calc.js', { globals: LOAN, exports: CALC });
-const { createImmoStore } = loadClassic('js/features/realestate-storage.js', { globals: { immoValid: calc.immoValid }, exports: ['createImmoStore'] });
+const calc = loadClassic('js/features/realestate-calc.ts', { globals: LOAN, exports: CALC });
+const { createImmoStore } = loadClassic('js/features/realestate-storage.ts', { globals: { immoValid: calc.immoValid }, exports: ['createImmoStore'] });
 
 function makeDom() {
   const els = {}, handlers = {}, base = fakeDocument();
