@@ -30,7 +30,10 @@ function make({ accounts, S: s = {}, DB } = {}) {
     SECURITIES_DB: DB ?? { AIR: { name: 'Airbus SE', type: 'Action', country: 'France' }, AI: { name: 'Air Liquide', type: 'Action', country: 'France' }, MC: { name: 'LVMH', type: 'Action', country: 'France' },
       NVDA: { name: 'Nvidia', type: 'Action', country: 'USA' }, VWCE: { name: 'Vanguard FTSE All-World', type: 'ETF', country: 'Irlande' } } };
   const savings = loadClassic('js/features/savings.js', { exports: ['isSavingsAccount'] });
-  Object.assign(g, loadClassic('js/screens/account.js', { globals: { ...g, ...savings }, exports: ['collectAccountMoves', 'moveDetail', 'MOVE_STYLE'] }));
+  Object.assign(g, loadClassic('js/screens/account.js', {
+    globals: { ...fm, ...savings, SCREEN_BIND: {}, _qtyOnDay: vi.fn() },
+    exports: ['collectAccountMoves', 'moveDetail', 'MOVE_STYLE'],
+  }));
   const m = loadClassic('js/screens/search.js', { globals: g, exports: ['renderRecherche', 'srchResults', 'srchTxResults'] });
   const t = { S, calls, g, ...m, names: () => calls.map(c => c[0]) };
   t.mount = () => { t.el = parseHTML(m.renderRecherche()); g.SCREEN_BIND.recherche(t.el, 'recherche'); t.inp = t.el.querySelector('#js-srch-inp'); t.res = t.el.querySelector('#js-srch-results'); t.ac = t.el.querySelector('#js-srch-ac'); return t; };
