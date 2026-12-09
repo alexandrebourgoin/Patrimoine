@@ -8,7 +8,7 @@ import { parseHTML, El } from '../helpers/mini-dom.js';
 
 const flush = () => new Promise(r => setTimeout(r, 0));
 const STORE = { STORE_ACCOUNTS: 'acc', STORE_ACCOUNTS_DEMO: 'acc-demo', STORE_ACCOUNTS_REAL: 'acc-real', STORE_DCA_DEMO: 'dca-demo', STORE_DCA_REAL: 'dca-real',
-  STORE_ORDERS_LEGACY: 'ord-legacy', STORE_ALERTS_LEGACY: 'alert-legacy', STORE_IMMO_LEGACY: 'immo-legacy', STORE_PRICES: 'prices', STORE_WEALTH: 'wealth' };
+  STORE_LEGACY: 'acc-legacy', STORE_ORDERS_LEGACY: 'ord-legacy', STORE_ALERTS_LEGACY: 'alert-legacy', STORE_IMMO_LEGACY: 'immo-legacy', STORE_PRICES: 'prices', STORE_WEALTH: 'wealth' };
 const THEMES = [{ key: 'auto', label: 'Auto', swatch: ['#111', '#222'] }, { key: 'sable', label: 'Sable', swatch: ['#333', '#444'] }];
 
 function make({ S: s = {}, bioOk = false, crypto = true, armed = false, due = false, prices = null, fxAt = 0, storage = {}, caches, clipboard, bgLog } = {}) {
@@ -383,7 +383,7 @@ describe('écran Réglages : démo / réel', () => {
 });
 
 describe('écran Réglages : réinitialiser toutes les données', () => {
-  const KEYS = ['acc', 'acc-demo', 'acc-real', 'dca-demo', 'dca-real', 'ord-legacy', 'alert-legacy', 'immo-legacy', 'prices', 'wealth'];
+  const KEYS = ['acc', 'acc-demo', 'acc-real', 'acc-legacy', 'dca-demo', 'dca-real', 'ord-legacy', 'alert-legacy', 'immo-legacy', 'prices', 'wealth'];
   it('rien n est supprimé avant la confirmation ; message qui précise que les réglages sont conservés', () => {
     const t = make({ storage: Object.fromEntries([...KEYS, 'reglage'].map(k => [k, '1'])) }).mount();
     t.q('#js-reset-all').click();
