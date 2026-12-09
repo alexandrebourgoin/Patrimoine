@@ -4,7 +4,7 @@
 // Calculs : analysisData() (js/features/wealth.js, pur). Ici : rendu uniquement. Couleurs : js/features/charts.js.
 
 // hors sauvegarde : état d'affichage de l'écran (vue choisie, mode édition, sections ouvertes), remis à zéro au rechargement
-const _syn = { map: 'Classes', expo: 'Pays', edit: false, proj: false };
+const _syn = { map: 'Classes', expo: 'Pays', edit: false, proj: false, tgt: false };
 
 // ── Objectifs d'allocation ──
 // Clés de S.targets (inchangées pour Action, ETF, Obligation, Cash : compatibles avec les sauvegardes et l'assistant),
@@ -45,43 +45,50 @@ function _synGapLabel(gap, dev) {
   const v = S.privacy ? '● ● ●' : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(Math.abs(gap) / 1000) + ' k';
   return (gap > 0 ? '+ ' : '− ') + v;
 }
+// Section repliable (comme la projection) : le résumé dit s'il y a des objectifs et combien d'écarts dépassent 2 points
 function synTargetsHTML(d) {
   const defined = synTargetsDefined(S.targets);
-  if (!defined && !_syn.edit) return `<button class="syn-fold syn-fold-btn" id="syn-tgt-edit"><span><b>Objectifs d'allocation</b><br><span class="t-sm">Aucun objectif : fixe une répartition cible</span></span></button>`;
   const { base, rows } = synTargetsData(d.byAsset, S.targets);
   const total = synTargetsTotal(S.targets), totOk = Math.abs(total - 100) < 0.5;
+  let body, sub;
   if (_syn.edit) {
     const val = defined ? S.targets : synTargetsSuggest(d.byAsset, !!S.targets.immo);
-    return `<div class="syn-card" id="syn-tgt">
-      <div class="syn-label">Objectifs d'allocation</div>
-      <label class="syn-check"><input type="checkbox" id="syn-tgt-immo" ${S.targets.immo ? 'checked' : ''}> Inclure l'immobilier net</label>
+    const vt = synTargetsTotal({ ...val, immo: S.targets.immo });
+    sub = defined ? 'Modification en cours' : 'Nouveaux objectifs';
+    body = `<label class="syn-check"><input type="checkbox" id="syn-tgt-immo" ${S.targets.immo ? 'checked' : ''}> Inclure l'immobilier net</label>
       ${SYN_TARGETS.map(([key, label]) => {
         const r = rows.find(x => x.key === key), cur = r ? r.pct : null;
         return `<div class="syn-edit-row"${key === 'Immobilier' && !S.targets.immo ? ' hidden' : ''} data-tgt-row="${esc(key)}">
           <span class="flex1">${esc(label)}<br><span class="t-sm">${cur == null ? 'non compté' : `actuel ${cur.toFixed(0)} %`}</span></span>
           <input class="form-input syn-tgt-inp" data-tgt="${esc(key)}" type="number" min="0" max="100" step="1" inputmode="numeric" value="${+val[key] || 0}"><span class="t-sm">%</span></div>`;
       }).join('')}
-      <div class="syn-edit-row"><span class="flex1">Total</span><b id="syn-tgt-total" style="color:${Math.abs(synTargetsTotal({ ...val, immo: S.targets.immo }) - 100) < 0.5 ? 'var(--gain)' : 'var(--loss)'}">${synTargetsTotal({ ...val, immo: S.targets.immo })} %</b></div>
+      <div class="syn-edit-row"><span class="flex1">Total</span><b id="syn-tgt-total" style="color:${Math.abs(vt - 100) < 0.5 ? 'var(--gain)' : 'var(--loss)'}">${vt} %</b></div>
       ${defined ? '' : '<div class="t-sm" style="margin-top:6px">Proposition : ta répartition actuelle. Ajuste-la puis enregistre.</div>'}
       <div style="display:flex;gap:10px;margin-top:12px"><button class="oa-act" id="syn-tgt-cancel">Annuler</button><button class="oa-act" id="syn-tgt-save" style="color:var(--accent)">Enregistrer</button></div>
-      ${defined ? '<button class="syn-link" id="syn-tgt-clear" style="color:var(--loss);margin-top:8px">Supprimer les objectifs</button>' : ''}
-    </div>`;
-  }
-  const shown = rows.filter(r => r.pct >= 0.5 || r.target > 0);
-  const lines = shown.map(r => {
-    const dev = r.pct - r.target, col = Math.abs(dev) < 2 ? 'var(--text2)' : dev > 0 ? '#F5A524' : 'var(--accent)';
-    const pos = 50 + Math.max(-46, Math.min(46, dev * 2.3)), from = Math.min(pos, 50), w = Math.abs(pos - 50);
-    return `<div class="syn-gap-row">
+      ${defined ? '<button class="syn-link" id="syn-tgt-clear" style="color:var(--loss);margin-top:8px">Supprimer les objectifs</button>' : ''}`;
+  } else if (!defined) {
+    sub = 'Aucun objectif : fixe une répartition cible';
+    body = `<div class="t-sm" style="margin-bottom:10px">Fixe la part visée pour chaque type d'actif : la Synthèse montrera alors l'écart et le montant à renforcer ou alléger.</div>
+      <button class="oa-act" id="syn-tgt-edit" style="width:100%;color:var(--accent)">Fixer des objectifs</button>`;
+  } else {
+    const shown = rows.filter(r => r.pct >= 0.5 || r.target > 0);
+    const off = shown.filter(r => Math.abs(r.pct - r.target) >= 2).length;
+    sub = off ? `${off} écart${off > 1 ? 's' : ''} de plus de 2 points` : 'Allocation conforme à tes objectifs';
+    const lines = shown.map(r => {
+      const dev = r.pct - r.target, col = Math.abs(dev) < 2 ? 'var(--text2)' : dev > 0 ? '#F5A524' : 'var(--accent)';
+      const pos = 50 + Math.max(-46, Math.min(46, dev * 2.3)), from = Math.min(pos, 50), w = Math.abs(pos - 50);
+      return `<div class="syn-gap-row">
       <span class="syn-gap-name">${esc(r.label)}<br><span class="t-sm">${r.pct.toFixed(0)} % → ${r.target} %</span></span>
       <span class="syn-gap-track" aria-hidden="true"><i class="syn-gap-mid"></i><i class="syn-gap-line" style="left:${from.toFixed(1)}%;width:${w.toFixed(1)}%;background:${col}"></i><i class="syn-gap-dot" style="left:${pos.toFixed(1)}%;background:${col}"></i></span>
       <span class="syn-gap-amt t-num" style="color:${col}">${_synGapLabel(r.gap, dev)}</span></div>`;
-  }).join('');
-  return `<div class="syn-card" id="syn-tgt">
-    <div class="syn-label">Écart aux objectifs</div>
-    ${base > 0 ? lines : '<div class="t-sm">Aucun actif financier.</div>'}
+    }).join('');
+    body = `${base > 0 ? lines : '<div class="t-sm">Aucun actif financier.</div>'}
     ${totOk ? '' : `<div class="t-sm" style="color:var(--loss);margin-top:6px">Total des objectifs : ${total} % (100 % attendu)</div>`}
-    <div class="syn-foot"><span class="t-sm">Centre = objectif · <span style="color:var(--accent)">à renforcer</span> · <span style="color:#F5A524">à alléger</span>${S.targets.immo ? '' : ' · hors immobilier'}</span><button class="syn-link" id="syn-tgt-edit">Modifier</button></div>
-  </div>`;
+    <div class="syn-foot"><span class="t-sm">Centre = objectif · <span style="color:var(--accent)">à renforcer</span> · <span style="color:#F5A524">à alléger</span>${S.targets.immo ? '' : ' · hors immobilier'}</span><button class="syn-link" id="syn-tgt-edit">Modifier</button></div>`;
+  }
+  const open = _syn.edit || _syn.tgt;
+  return `<details class="syn-fold" id="syn-tgt-fold"${open ? ' open' : ''}><summary><span><b>${defined ? 'Écart aux objectifs' : "Objectifs d'allocation"}</b><br><span class="t-sm">${sub}</span></span></summary>
+    <div class="syn-fold-body" id="syn-tgt">${body}</div></details>`;
 }
 
 // ── Carte « Où est ton argent » : blocs proportionnels (squarified), en % de la carte pour s'adapter à la largeur ──
@@ -229,7 +236,8 @@ SCREEN_BIND.analysis = function (el, id) {
     el.querySelectorAll('[data-syn-expo]').forEach(b => b.addEventListener('click', () => { _syn.expo = b.dataset.synExpo; rer(); }));
     el.querySelectorAll('[data-syn-acc]').forEach(b => b.addEventListener('click', () => { S.accountId = b.dataset.synAcc; go('account'); }));
     el.querySelector('#syn-proj')?.addEventListener('toggle', e => { _syn.proj = e.target.open; });
-    el.querySelector('#syn-tgt-edit')?.addEventListener('click', () => { _syn.edit = true; rer(); });
+    el.querySelector('#syn-tgt-fold')?.addEventListener('toggle', e => { _syn.tgt = e.target.open; if (!e.target.open && _syn.edit) { _syn.edit = false; rer(); } });
+    el.querySelector('#syn-tgt-edit')?.addEventListener('click', () => { _syn.edit = true; _syn.tgt = true; rer(); });
     el.querySelector('#syn-tgt-cancel')?.addEventListener('click', () => { _syn.edit = false; rer(); });
     const box = el.querySelector('#syn-tgt');
     if (box && _syn.edit) {
