@@ -77,3 +77,46 @@ describe('prêt in fine', () => {
     expect(a.inFine).toBe(false); expect(a.pmt).toBe(1000);
   });
 });
+
+describe('prêt à paliers', () => {
+  // Cas réel : 255 000 € à 3,20 % sur 20 ans, 732,25 €/mois hors assurance pendant 10 ans, puis le dernier palier calculé
+  const P = { amount: 255000, rate: 3.2, years: 20, type: 'paliers', steps: [{ months: 120, payment: 732.25 }], insurance: 34.18, first: '2025-01-05' };
+  const s = LOAN.loanSchedule(P, null, '2026-12-09');
+  it('mensualités par palier ; le dernier palier solde exactement le crédit', () => {
+    expect(s.paliers).toBe(true);
+    expect(s.rows).toHaveLength(240);
+    expect(s.rows[0].interest).toBeCloseTo(680, 6); expect(s.rows[0].ins).toBe(34.18);
+    expect(s.rows[0].princ).toBeCloseTo(52.25, 2);
+    expect(s.rows[119].pmt).toBeCloseTo(732.25, 6);
+    expect(s.rows[120].pmt).toBeCloseTo(2414, 0);                 // 29 378,16 €/an assurance comprise sur le tableau de la banque
+    expect(s.rows.at(-1).bal).toBe(0);
+    expect(s.rows.reduce((t, r) => t + r.princ, 0)).toBeCloseTo(255000, 6);
+  });
+  it('capital restant dû conforme au tableau de la banque (fin d\'année 2 et 10)', () => {
+    expect(s.rows[23].bal).toBeCloseTo(253706.78, 1);
+    expect(s.rows[119].bal).toBeCloseTo(247621.69, -1);           // écart d'arrondi de la banque < 1 €
+  });
+  it('mensualité courante = celle de la prochaine échéance ; paliers datés, dernier marqué « calculé »', () => {
+    expect(s.pmt).toBeCloseTo(732.25, 6);
+    expect(LOAN.loanSchedule(P, null, '2035-06-01').pmt).toBeCloseTo(2414, 0);
+    expect(s.steps).toEqual([
+      { months: 120, pmt: 732.25, computed: false, from: '2025-01-05', to: '2034-12-05' },
+      { months: 120, pmt: expect.any(Number), computed: true, from: '2035-01-05', to: '2044-12-05' },
+    ]);
+  });
+  it('plusieurs paliers saisis, taux 0 %, amortissement négatif accepté', () => {
+    const z = LOAN.loanSchedule({ amount: 12000, rate: 0, years: 3, type: 'paliers', steps: [{ months: 12, payment: 100 }, { months: 12, payment: 200 }] }, '2025-01-01', '2024-01-01');
+    expect(z.steps.map(x => x.pmt)).toEqual([100, 200, 700]);       // (12 000 − 1 200 − 2 400) / 12
+    const neg = LOAN.loanStepsPlan({ amount: 100000, rate: 6, years: 20, type: 'paliers', steps: [{ months: 12, payment: 0 }] });
+    expect(neg.steps[1].payment).toBeGreaterThan(0);
+  });
+  it('paliers incohérents → null (aucun échéancier)', () => {
+    const bad = steps => LOAN.loanSchedule({ ...P, steps }, null, '2026-01-01');
+    expect(bad([])).toBeNull();
+    expect(bad([{ months: 240, payment: 700 }])).toBeNull();      // plus de dernier palier
+    expect(bad([{ months: 1.5, payment: 700 }])).toBeNull();
+    expect(bad([{ months: 12, payment: -1 }])).toBeNull();
+    expect(bad([{ months: 120, payment: 5000 }])).toBeNull();     // soldé avant le dernier palier
+    expect(LOAN.loanIsSteps(P)).toBe(true);
+  });
+});

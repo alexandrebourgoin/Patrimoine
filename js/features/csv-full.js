@@ -6,7 +6,9 @@
 // Fonctions PURES : l'état (comptes, biens, crédits) est passé en paramètre, rien n'est écrit ici.
 // Règles et validations de l'application lues À L'APPEL : ACCOUNT_TYPES, accTypeLimitError, assetTypeError, txCheckAdd,
 // envelopeDepositError, cashAdjustApply, cashAdjustDateError, immoValid, immoLoans, IMMO_KINDS, creditValid, CREDIT_KINDS,
-// SECURITIES_DB, ISIN_MAP, FX_RATES, loanIsInFine (prêt in fine, s'il existe dans cette version).
+// SECURITIES_DB, ISIN_MAP, FX_RATES, loanIsInFine (prêt in fine, s'il existe dans cette version), loanIsSteps (prêt à paliers, idem).
+// Prêt à paliers : colonne « Paliers » = les paliers saisis, « mois:mensualité » séparés par « / » (ex. 120:732,25 / 60:1500) ;
+// le dernier palier n'y figure pas (calculé par l'application).
 
 // ── Colonnes (ordre de l'export) : clé interne, en-tête ──
 const CSVF_COLS = [
@@ -16,6 +18,7 @@ const CSVF_COLS = [
   ['mensualite', 'Mensualité'], ['assurance', 'Assurance (€/mois)'], ['part', 'Part (%)'], ['bien', 'Bien'],
   ['typecredit', 'Type de crédit'], ['premiere', 'Première échéance'], ['notaire', 'Frais de notaire'], ['travaux', 'Travaux'],
   ['autresfrais', 'Autres frais'], ['revalo', 'Revalorisation (%/an)'], ['observateur', 'Observateur'], ['note', 'Note'],
+  ['paliers', 'Paliers'],   // ajoutée en dernier : les fichiers exportés avant restent lisibles tels quels
 ];
 // Natures : libellé de l'export ← variantes acceptées à l'import (minuscules, sans accent ni espace)
 const CSVF_NATURES = {
@@ -38,6 +41,16 @@ const CSVF_ALIASES = { ticker: 'code', isin: 'code', symbole: 'code', libelle: '
 
 const _cfKey = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]/g, '');
 const _cfKeyKeepParen = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+// Colonne « Paliers » → [{ months, payment }] ; erreur explicite si vide ou illisible
+function csvfSteps(v) {
+  const parts = String(v || '').split('/').map(x => x.trim()).filter(Boolean);
+  if (!parts.length) throw new Error('Prêt à paliers : colonne Paliers obligatoire (ex. 120:732,25 / 60:1500)');
+  return parts.map(x => {
+    const m = /^(\d+)\s*:\s*(.+)$/.exec(x), pay = m ? csvfNum(m[2]) : NaN;
+    if (!m || !(Number(m[1]) > 0) || pay === null || Number.isNaN(pay) || pay < 0) throw new Error(`Palier illisible : « ${x} » (mois:mensualité, ex. 120:732,25)`);
+    return { months: Number(m[1]), payment: pay };
+  });
+}
 const _cfNatureOf = s => { const k = _cfKey(s); return Object.keys(CSVF_NATURES).find(n => CSVF_NATURES[n][1].includes(k)) || null; };
 const _cfName = s => String(s || '').trim().toLowerCase();
 const _cfRound = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
@@ -160,11 +173,12 @@ function csvfParse(table) {
           otherFees: num('autresfrais', 'Autres frais', { nonneg: true, def: 0 }), growth: num('revalo', 'Revalorisation', { def: 0 }), share: pct('part', 'Part') });
       } else if (nature === 'ploan') {
         const t = _cfKey(r.typecredit);
-        if (t && !['amortissable', 'amort', 'infine'].includes(t)) throw new Error(`Type de crédit inconnu : « ${r.typecredit} » (amortissable ou in fine)`);
+        if (t && !['amortissable', 'amort', 'infine', 'paliers', 'apaliers'].includes(t)) throw new Error(`Type de crédit inconnu : « ${r.typecredit} » (amortissable, in fine ou à paliers)`);
+        const steps = t === 'paliers' || t === 'apaliers' ? csvfSteps(r.paliers) : null;
         items.push({ ...base, property: need('bien', 'Bien'), label: r.nom || '', amount: num('montant', 'Montant emprunté', { req: true, pos: true }),
           rate: num('taux', 'Taux', { nonneg: true, def: 0 }), years: num('duree', 'Durée', { req: true, pos: true }),
           payment: num('mensualite', 'Mensualité', { nonneg: true, def: 0 }), insurance: num('assurance', 'Assurance', { nonneg: true, def: 0 }),
-          first: date('premiere', 'Première échéance') || date('date', 'Date'), debtShare: pct('part', 'Part'), infine: t === 'infine' });
+          first: date('premiere', 'Première échéance') || date('date', 'Date'), debtShare: pct('part', 'Part'), infine: t === 'infine', ...(steps ? { steps } : {}) });
       } else if (nature === 'credit') {
         const kinds = typeof CREDIT_KINDS !== 'undefined' ? CREDIT_KINDS : {};
         const kind = r.categorie ? Object.keys(kinds).find(k => _cfKey(k) === _cfKey(r.categorie) || _cfKey(kinds[k]) === _cfKey(r.categorie)) : 'other';
@@ -325,12 +339,14 @@ function csvfPlan(parsed, st) {
     const p = findProp(it.property);
     if (!p) return bad(it, `Bien « ${it.property} » inconnu : ajoute d'abord sa ligne « Bien »`);
     if (it.infine && typeof loanIsInFine !== 'function') return bad(it, "Prêt in fine : pas encore géré par cette version de l'application");
+    if (it.steps && typeof loanIsSteps !== 'function') return bad(it, "Prêt à paliers : pas encore géré par cette version de l'application");
     const loans = typeof immoLoans === 'function' ? immoLoans(p) : (p.loans || []);
     const same = L => r8(L.amount) === r8(it.amount) && r8(L.rate ?? 0) === r8(it.rate) && r8(L.years) === r8(it.years) && (L.first || '') === (it.first || '');
     if (loans.some(same)) return dups.push({ line: it.line, msg: `Crédit du bien « ${p.name} » déjà présent` });
     const L = { id: id('l'), label: it.label, amount: it.amount, rate: it.rate, years: it.years,
       ...(it.payment ? { payment: it.payment } : {}), ...(it.insurance ? { insurance: it.insurance } : {}), ...(it.first ? { first: it.first } : {}),
-      ...(it.debtShare && it.debtShare < 100 ? { debtShare: it.debtShare } : {}), ...(it.infine ? { type: 'infine' } : {}) };
+      ...(it.debtShare && it.debtShare < 100 ? { debtShare: it.debtShare } : {}), ...(it.infine ? { type: 'infine' } : {}),
+      ...(it.steps ? { type: 'paliers', steps: it.steps } : {}) };
     const next = { ...p, loans: [...loans, L] }; delete next.loan;
     if (typeof immoValid === 'function' && !immoValid(next)) return bad(it, 'Crédit incomplet ou invalide');
     properties[properties.indexOf(p)] = next; stats.loans++;
@@ -383,7 +399,8 @@ function csvfExport(st) {
       travaux: n(p.works || 0), autresfrais: n(p.otherFees || 0), revalo: n(p.growth || 0), part: p.share && p.share < 100 ? n(p.share) : '' });
     (typeof immoLoans === 'function' ? immoLoans(p) : (p.loans || [])).forEach(L => add({ nature: 'Crédit immobilier', bien: p.name, nom: L.label || '',
       montant: n(L.amount), taux: n(L.rate || 0), duree: n(L.years), mensualite: L.payment ? n(L.payment) : '', assurance: L.insurance ? n(L.insurance) : '',
-      premiere: L.first || '', part: L.debtShare && L.debtShare < 100 ? n(L.debtShare) : '', typecredit: L.type === 'infine' ? 'in fine' : 'amortissable' }));
+      premiere: L.first || '', part: L.debtShare && L.debtShare < 100 ? n(L.debtShare) : '', typecredit: L.type === 'infine' ? 'in fine' : L.type === 'paliers' ? 'à paliers' : 'amortissable',
+      paliers: L.type === 'paliers' && Array.isArray(L.steps) ? L.steps.map(x => `${x.months}:${n(x.payment)}`).join(' / ') : '' }));
   });
   const ck = typeof CREDIT_KINDS !== 'undefined' ? CREDIT_KINDS : {};
   (st.credits || []).forEach(c => add({ nature: 'Crédit', nom: c.name, categorie: ck[c.kind] || c.kind, montant: n(c.amount), taux: n(c.rate || 0),

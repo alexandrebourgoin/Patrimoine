@@ -94,6 +94,12 @@ function renderImmo() {
 
 // Bien détenu en partie, ou crédit supporté en partie : on affiche aussi « ma part »
 const _imPartial = c => c.share < 1 || Math.abs(c.myDebt - c.debt) > 0.005;
+// Paliers d'un prêt : « 732,25 €/mois pendant 120 mois (jusqu'au 05/12/2034), puis 2 413,99 €/mois (calculée) pendant 120 mois »
+// dates : avec les dates de début et de fin. Mensualités hors assurance.
+function _imStepsText(s, dates) {
+  return s.steps.map((st, i) => `${i ? 'puis ' : ''}<b>${masked(st.pmt)}</b>/mois${st.computed ? ' (calculée)' : ''} pendant ${st.months} mois`
+    + (dates ? ` (${fmtDate(st.from)} → ${fmtDate(st.to)})` : '')).join(dates ? '<br>' : ', ');
+}
 // Un bloc par crédit (libellé, remboursé, restant dû, mensualité, fin), puis le total si le bien en a plusieurs
 function _imOneLoanHTML(L, s, idx, many) {
   const hasIns = s.ins > 0.005;
@@ -102,15 +108,16 @@ function _imOneLoanHTML(L, s, idx, many) {
     <div class="im-bar"><div style="width:${Math.min(100, s.pct).toFixed(1)}%"></div></div>
     ${_imRow('Capital remboursé', `${masked(s.repaid)} <span class="t-sm">/ ${masked(L.amount)}</span>`)}
     ${_imRow('Capital restant dû', masked(s.remaining))}
-    ${_imRow(s.inFine ? 'Mensualité (intérêts seuls)' : 'Mensualité', `${masked(s.pmt + s.ins)}${hasIns ? ` <span class="t-sm">dont assurance ${masked(s.ins)}</span>` : ''}`)}
-    ${_imRow('Taux · durée', `${String(L.rate || 0).replace('.', ',')} % · ${L.years} an${L.years > 1 ? 's' : ''}${s.inFine ? ' · in fine' : ''}`)}
+    ${_imRow(s.inFine ? 'Mensualité (intérêts seuls)' : s.paliers ? 'Mensualité actuelle' : 'Mensualité', `${masked(s.pmt + s.ins)}${hasIns ? ` <span class="t-sm">dont assurance ${masked(s.ins)}</span>` : ''}`)}
+    ${s.paliers ? _imRow('Paliers', `<span class="t-sm">${_imStepsText(s, true)}</span>`) : ''}
+    ${_imRow('Taux · durée', `${String(L.rate || 0).replace('.', ',')} % · ${L.years} an${L.years > 1 ? 's' : ''}${s.inFine ? ' · in fine' : s.paliers ? ' · à paliers' : ''}`)}
     ${s.inFine && s.remaining > 0.005 ? _imRow(`Capital à rembourser le ${fmtDate(s.end)}`, masked(s.remaining)) : ''}
     ${L.debtShare !== undefined && L.debtShare < 100 ? _imRow(`Ma part de cette dette (${L.debtShare} %)`, masked(s.remaining * L.debtShare / 100)) : ''}
     ${_imRow('Intérêts payés' + (hasIns ? ' + assurance' : ''), masked(s.interestPaid + s.insPaid))}
     ${s.next ? _imRow('Prochaine échéance', fmtDate(s.next.date)) : ''}
     ${_imRow('Fin du prêt', fmtDate(s.end))}
     <div class="tap im-link" data-imamort="${idx}">Tableau d'amortissement →</div>
-    ${s.next && !s.inFine ? `<div class="tap im-link" data-imer="${idx}">Simuler un remboursement anticipé →</div>` : ''}
+    ${s.next && !s.inFine && !s.paliers ? `<div class="tap im-link" data-imer="${idx}">Simuler un remboursement anticipé →</div>` : ''}
     ${s.warn ? `<div class="t-sm" style="color:var(--loss);margin-top:4px">La mensualité saisie est inférieure à la mensualité calculée (${masked(s.pmt)}) : vérifie le taux ou la durée.</div>` : ''}
   </div>`;
 }
@@ -228,12 +235,33 @@ function _imLoanFieldsHTML(L, i) {
   const f = ([k, label, type, ph]) => `<div class="form-field"><div class="form-label">${label}</div><input class="form-input" data-lf="${k}" type="${type}"${type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ''} placeholder="${ph}" value="${v(k)}"></div>`;
   const rows = [];
   for (let k = 0; k < _IM_LOAN_FIELDS.length; k += 2) rows.push(`<div class="form-row">${f(_IM_LOAN_FIELDS[k])}${_IM_LOAN_FIELDS[k + 1] ? f(_IM_LOAN_FIELDS[k + 1]) : ''}</div>`);
-  const inFine = !!(L && L.type === 'infine');
+  const t = L && (L.type === 'infine' || L.type === 'paliers') ? L.type : 'amort';
+  const opt = (v, label) => `<option value="${v}"${t === v ? ' selected' : ''}>${label}</option>`;
   const type = `<div class="form-field"><div class="form-label">Type de crédit</div><select class="form-input" data-lf="type" style="cursor:pointer">
-    <option value="amort"${inFine ? '' : ' selected'}>Amortissable (mensualités constantes)</option>
-    <option value="infine"${inFine ? ' selected' : ''}>In fine (intérêts seuls, capital à la fin)</option></select></div>`;
+    ${opt('amort', 'Amortissable (mensualités constantes)')}${opt('infine', 'In fine (intérêts seuls, capital à la fin)')}${opt('paliers', 'À paliers (la mensualité change en cours de prêt)')}</select></div>`;
   return `<div class="im-loan-form" data-loan="${i}" data-lid="${esc((L && L.id) || '')}">
-    <div class="im-loan-form-head"><b>Crédit ${i + 1}</b><span class="tap" data-loan-del="${i}">Retirer</span></div>${type}${rows.join('')}</div>`;
+    <div class="im-loan-form-head"><b>Crédit ${i + 1}</b><span class="tap" data-loan-del="${i}">Retirer</span></div>${type}${rows.join('')}
+    ${_imStepsHTML(t === 'paliers' ? (L.steps || []) : [], t !== 'paliers')}</div>`;
+}
+// ── Prêt à paliers : les premiers paliers (durée en mois, mensualité hors assurance) ; le dernier est calculé ──
+function _imStepRowHTML(st) {
+  const v = x => x === undefined || x === null || x === '' ? '' : esc(String(x));
+  return `<div class="form-row im-step" data-step>
+    <div class="form-field"><div class="form-label">Durée (mois)</div><input class="form-input" data-sf="months" type="number" min="1" step="1" inputmode="numeric" placeholder="120" value="${v(st && st.months)}"></div>
+    <div class="form-field"><div class="form-label">Mensualité hors assurance</div><input class="form-input" data-sf="payment" type="number" min="0" step="any" inputmode="decimal" placeholder="732.25" value="${v(st && st.payment)}"></div>
+    <span class="tap im-step-del" data-step-del title="Retirer ce palier">✕</span></div>`;
+}
+function _imStepsHTML(steps, hidden) {
+  return `<div class="im-steps${hidden ? ' hidden' : ''}" data-steps>
+    <div class="t-sm" style="margin:2px 0 6px">Saisis les paliers dans l'ordre, comme sur le tableau d'amortissement de la banque. <b>Le dernier palier n'est pas à saisir</b> : il dure jusqu'à la fin du crédit et sa mensualité est calculée pour le solder.</div>
+    <div data-step-list>${(steps.length ? steps : [null]).map(_imStepRowHTML).join('')}</div>
+    <div class="tap im-link" data-step-add style="margin:0 0 10px">+ Ajouter un palier</div></div>`;
+}
+function _imReadSteps(b) {
+  return [...b.querySelectorAll('[data-step]')].map(r => {
+    const raw = k => String(r.querySelector(`[data-sf="${k}"]`).value).trim().replace(',', '.');
+    return { months: raw('months') === '' ? NaN : Number(raw('months')), payment: raw('payment') === '' ? NaN : Number(raw('payment')) };
+  }).filter(x => !(Number.isNaN(x.months) && Number.isNaN(x.payment)));   // ligne laissée vide : ignorée
 }
 function _imRenderLoans(loans) {
   _imEl('im-loans').innerHTML = loans.map(_imLoanFieldsHTML).join('');
@@ -244,6 +272,7 @@ function _imReadLoans() {
     const n = k => parseFloat(String(g(k)).replace(',', '.')) || 0;
     const L = { id: b.dataset.lid || 'l' + Date.now().toString(36) + i, label: g('label').trim(), amount: n('amount'), rate: n('rate'), years: n('years'), insurance: n('insurance'), first: g('first') || '' };
     if (g('type') === 'infine') L.type = 'infine';   // amortissable : rien d'enregistré (format inchangé)
+    if (g('type') === 'paliers') { L.type = 'paliers'; L.steps = _imReadSteps(b); }
     const ds = _imPctOf(g('debtShare'));
     if (ds !== undefined) L.debtShare = ds;   // vide : la part du bien s'applique
     return L;
@@ -256,10 +285,16 @@ function _imPreview() {
   if (!p.loans.length) { el.innerHTML = ''; return; }
   if (!p.buyDate) { el.innerHTML = "Indique la date d'achat pour calculer les échéanciers."; return; }
   const parts = immoLoanSchedules(p, _imToday());
-  if (parts.length < p.loans.length) { el.innerHTML = 'Indique la durée de chaque crédit pour calculer les échéanciers.'; return; }
+  if (parts.length < p.loans.length) {
+    el.innerHTML = p.loans.some(L => L.type === 'paliers' && L.years > 0 && !loanStepsPlan(L))
+      ? 'Complète les paliers (durée en mois, mensualité) : ils doivent durer moins que le crédit, le dernier palier est calculé.'
+      : 'Indique la durée de chaque crédit pour calculer les échéanciers.';
+    return;
+  }
   const total = p.price + p.notary + p.works + p.otherFees, borrowed = p.loans.reduce((s, L) => s + L.amount, 0);
   const lines = parts.map(({ L, s }, i) => s.inFine
     ? `${esc(L.label || 'Crédit ' + (i + 1))} (in fine) : <b>${masked(s.pmt)}</b>/mois d'intérêts sur ${s.n} mois${s.ins > 0.005 ? ` + assurance ${masked(s.ins)}` : ''}, puis <b>${masked(L.amount)}</b> de capital le ${fmtDate(s.end)}`
+    : s.paliers ? `${esc(L.label || 'Crédit ' + (i + 1))} (à paliers) : ${_imStepsText(s)}${s.ins > 0.005 ? `, + assurance ${masked(s.ins)}` : ''}`
     : `${esc(L.label || 'Crédit ' + (i + 1))} : <b>${masked(s.pmt)}</b>/mois sur ${s.n} mois${s.ins > 0.005 ? ` + assurance ${masked(s.ins)}` : ''}`);
   const monthly = parts.reduce((t, x) => t + x.s.pmt + x.s.ins, 0);
   el.innerHTML = lines.join('<br>') + (parts.length > 1 ? `<br>Total : <b>${masked(monthly)}</b>/mois assurance comprise` : '')
@@ -316,7 +351,23 @@ _imEl('im-loan-add').addEventListener('click', () => {
   _imEl('im-loans').insertAdjacentHTML('beforeend', _imLoanFieldsHTML(null, n));
   _imEl('im-loans').lastElementChild.querySelector('[data-lf="label"]').focus();
 });
+// Type de crédit : la saisie des paliers n'apparaît que pour un prêt à paliers
+_imEl('im-loans').addEventListener('change', e => {
+  const sel = e.target.closest('[data-lf="type"]'); if (!sel) return;
+  const box = sel.closest('[data-loan]').querySelector('[data-steps]');
+  if (box) box.classList.toggle('hidden', sel.value !== 'paliers');
+  _imPreview();
+});
 _imEl('im-loans').addEventListener('click', e => {
+  const add = e.target.closest('[data-step-add]');
+  if (add) { add.previousElementSibling.insertAdjacentHTML('beforeend', _imStepRowHTML(null)); add.previousElementSibling.lastElementChild.querySelector('input').focus(); return; }
+  const sdel = e.target.closest('[data-step-del]');
+  if (sdel) {
+    const list = sdel.closest('[data-step-list]');
+    if (list.querySelectorAll('[data-step]').length > 1) sdel.closest('[data-step]').remove();
+    else sdel.closest('[data-step]').querySelectorAll('input').forEach(x => { x.value = ''; });   // au moins une ligne visible
+    _imPreview(); return;
+  }
   const del = e.target.closest('[data-loan-del]'); if (!del) return;
   del.closest('[data-loan]').remove();
   [...document.querySelectorAll('#im-loans [data-loan]')].forEach((b, i) => { b.dataset.loan = i; b.querySelector('b').textContent = 'Crédit ' + (i + 1); });
