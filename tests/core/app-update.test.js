@@ -4,7 +4,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 // Mise à jour de l'application (js/core/app-update.js) : la page doit recharger quand le nouveau service worker
 // prend la main, sans vider les caches ni recharger depuis le cache HTTP du navigateur.
 
-function setup({ hadController = true, remoteVersion = '1.11.200', busy = false, offline = false, cacheKeys = ['patrimoine-v113'] } = {}) {
+function setup({ hadController = true, remoteVersion = '1.11.200', remoteCache = '', busy = false, offline = false, cacheKeys = ['patrimoine-v113'] } = {}) {
   const listeners = { sw: {}, win: {}, doc: {} };
   const reg = { update: vi.fn(async () => {}), unregister: vi.fn() };
   const navigator = {
@@ -26,7 +26,7 @@ function setup({ hadController = true, remoteVersion = '1.11.200', busy = false,
   const location = { reload: vi.fn() };
   const caches = { keys: vi.fn(async () => cacheKeys), delete: vi.fn() };
   const toasts = [];
-  const fetch = vi.fn(async () => { if (offline) throw new Error('offline'); return { ok: true, text: async () => `const APP_VERSION = '${remoteVersion}';` }; });
+  const fetch = vi.fn(async () => { if (offline) throw new Error('offline'); return { ok: true, text: async () => `const APP_VERSION = '${remoteVersion}';\n// APP_CACHE = '${remoteCache}'` }; });
   const mod = loadClassic('js/core/app-update.js', {
     globals: { navigator, document, window, location, caches, fetch, toast: m => toasts.push(m), APP_VERSION: '1.11.113', console: { log() {}, warn() {} } },
     exports: ['forceAppUpdate'],
@@ -78,6 +78,11 @@ describe('page périmée (code d\'une ancienne version alors que le service work
     t.listeners.win.load(); await tick();
     expect(t.location.reload).toHaveBeenCalledTimes(1);
     expect(t.window.name.split('|')).toContain('stale-reload:patrimoine-v113');   // jeton anti-boucle (+ repère de mise à jour)
+  });
+  it('installe un build différent même si le numéro affiché reste le même', async () => {
+    const t = setup({ remoteVersion: '1.11.113', remoteCache: 'patrimoine-v113-0123456789abcdef' });
+    await t.mod.forceAppUpdate();
+    expect(t.reg.update).toHaveBeenCalledOnce();
   });
   it('même version : aucun rechargement', async () => {
     const t = setup({ cacheKeys: ['patrimoine-v113'] });

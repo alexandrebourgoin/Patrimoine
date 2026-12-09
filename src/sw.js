@@ -1,106 +1,16 @@
 /* Mon patrimoine – Service Worker
    Stratégie :
-   - Fichiers de l'app (SHELL) → CACHE-FIRST dans le cache de CETTE version (patrimoine-vNN).
+   - Fichiers de l'app (SHELL) → CACHE-FIRST dans le cache de ce build.
      Ce cache est rempli d'un bloc à l'installation, avec des requêtes `cache:'reload'` (jamais la copie du
      cache HTTP) : tous les fichiers d'une version viennent du même déploiement, rien n'est mélangé.
-     Une nouvelle version n'apparaît que lorsque le nouveau service worker (sw.js, bumpé) s'installe.
+     Une nouvelle version n'apparaît que lorsque le nouveau service worker généré s'installe.
    - Un fichier de l'app demandé avec un paramètre (?_=…) ou `cache: no-store | reload` (rechargement forcé,
      « Rechercher une mise à jour ») → réseau direct, le cache est contourné.
    - Google Fonts → cache-first (immuables). Autres origines (proxy cours, CoinGecko, FMP) → jamais interceptées.
    - Autres fichiers de même origine → network-first avec repli sur le cache.
 */
 
-// ⚠️ Ce numéro EST le 3e chiffre de la version applicative : patrimoine-vNN ↔ 1.11.NN.
-// Le bumper ici oblige à mettre APP_VERSION à jour dans mon-patrimoine.js (et inversement).
-// L'écran Réglages → À propos affiche le cache réellement actif et signale un écart.
-const CACHE = 'patrimoine-v136';
-const SHELL = [
-  './index.html',
-  './mon-patrimoine.html',
-  './mon-patrimoine.css',
-  './mon-patrimoine.js',
-  './utils.js',
-  './js/core/dom-guard.js',
-  './js/data/securities.js',
-  './js/data/demo.js',
-  './js/data/changelog.js',
-  './js/core/screens.js',
-  './js/core/modals.js',
-  './js/core/dirty-guard.js',
-  './js/core/storage.js',
-  './js/core/themes.js',
-  './js/core/ui.js',
-  './js/core/navigation.js',
-  './js/core/shell.js',
-  './js/core/back-handler.js',
-  './js/core/app-update.js',
-  './js/features/symbols.js',
-  './js/services/prices.js',
-  './js/services/linked.js',
-  './js/services/etoro.js',
-  './js/features/csv-full.js',
-  './js/services/csv-import.js',
-  './js/features/lock.js',
-  './js/features/dca-calc.js',
-  './js/features/dca-isin.js',
-  './js/features/dca.js',
-  './js/features/order-alert-storage.js',
-  './js/features/order-alert-rules.js',
-  './js/features/transaction-check.js',
-  './js/features/loan-calc.js',
-  './js/features/loan-amort.js',
-  './js/features/credits.js',
-  './js/features/early-repay.js',
-  './js/features/realestate-calc.js',
-  './js/features/realestate-storage.js',
-  './js/features/wealth.js',
-  './js/features/net-history.js',
-  './js/features/account-perf.js',
-  './js/features/tax-envelope.js',
-  './js/features/savings.js',
-  './js/features/home-watch.js',
-  './js/features/benchmark.js',
-  './js/features/cash-pockets.js',
-  './js/features/account-rules.js',
-  './js/features/assistant.js',
-  './js/features/drag.js',
-  './js/features/privacy.js',
-  './js/features/charts.js',
-  './js/features/chart-fullscreen.js',
-  './js/features/backup.js',
-  './js/modals/fx.js',
-  './js/modals/changelog.js',
-  './js/modals/confirm.js',
-  './js/modals/watchlist.js',
-  './js/modals/account.js',
-  './js/modals/type-picker.js',
-  './js/modals/position.js',
-  './js/modals/order.js',
-  './js/modals/cashflow.js',
-  './js/modals/cash-adjust.js',
-  './js/screens/net-chart.js',
-  './js/screens/home-links.js',
-  './js/screens/dashboard.js',
-  './js/screens/accounts.js',
-  './js/screens/search.js',
-  './js/screens/account.js',
-  './js/screens/savings.js',
-  './js/screens/linked.js',
-  './js/screens/stock.js',
-  './js/screens/analysis.js',
-  './js/screens/assistant.js',
-  './js/screens/settings.js',
-  './js/screens/watch.js',
-  './js/screens/orders.js',
-  './js/screens/stale.js',
-  './js/screens/immo.js',
-  './js/services/wallet.js',
-  './js/screens/wallet.js',
-  './js/screens/credits.js',
-  './js/screens/early-repay.js',
-  './manifest.json',
-  './icon.svg'
-];
+// Le build injecte CACHE et SHELL à partir des fichiers distribués.
 
 /* ── Install : précache atomique du SHELL (tout ou rien) ── */
 self.addEventListener('install', e => {
@@ -126,7 +36,7 @@ self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys =>
       Promise.all(
-        keys.filter(k => /^patrimoine-v[0-9]+$/.test(k) && k !== CACHE).map(k => caches.delete(k))
+        keys.filter(k => /^patrimoine-v[0-9]+(?:-[a-f0-9]{16})?$/.test(k) && k !== CACHE).map(k => caches.delete(k))
       )
     ).then(() => self.clients.claim())
   );

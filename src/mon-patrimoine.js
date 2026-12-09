@@ -5,7 +5,7 @@
 //   → js/features/* (verrou, DCA, assistant, glisser-déposer, graphiques, confidentialité)
 //   → js/modals/* → js/screens/* → CE FICHIER.
 // Ici : état global S, version, wrappers de formatage/devises, initialisation, retour Android, mise à jour, SW.
-// Chaque nouveau fichier de js/ doit être ajouté AU HTML (ordre = dépendances) ET à SHELL de sw.js.
+// Chaque nouveau fichier de js/ doit être ajouté AU HTML (ordre = dépendances) ; Vite en déduit le bundle et le précache.
 // ═══════════════════════════════════════════════
 
 // ═══════════════════════════════════════════════
@@ -60,11 +60,7 @@ const S = {
 };
 
 
-// Le 3e chiffre EST la version du cache du service worker : 1.10.NN ↔ patrimoine-vNN.
-// Toute modif de fichier impose de bumper les deux (sw.js + ici) — un écart est signalé
-// dans Réglages → À propos, qui affiche le cache réellement servi.
-const APP_VERSION = '1.11.136';
-const CACHE_NAME  = 'patrimoine-v' + APP_VERSION.split('.')[2];
+const CACHE_NAME = _appCache();
 
 
 // ═══════════════════════════════════════════════

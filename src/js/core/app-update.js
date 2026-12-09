@@ -92,12 +92,14 @@ function _reloadForNewVersion() {
   location.reload();
 }
 
-// Page périmée : le service worker a déjà remplacé le cache de la version de la page (patrimoine-vNN ↔ 1.11.NN, voir sw.js).
+// Page périmée : le service worker a déjà remplacé le cache de la version de la page.
 // Garde anti-boucle si le cache reste introuvable après le rechargement (ex. version et cache non alignés) : notée dans
 // window.name (jeton stale-reload), conservé par l onglet au rechargement (l état de l historique est réécrit par
 // back-handler.js au démarrage) — aucun stockage, rien à sauvegarder.
-// APP_VERSION est défini par mon-patrimoine.js, chargé APRÈS ce fichier : lu à l appel.
-function _appCache() { return typeof APP_VERSION === 'string' ? 'patrimoine-v' + APP_VERSION.split('.')[2] : null; }
+// APP_VERSION est défini par version.js, chargé APRÈS ce fichier : lu à l appel.
+function _appCache() {
+  return document.documentElement?.dataset?.appCache || (typeof APP_VERSION === 'string' ? 'patrimoine-v' + APP_VERSION.split('.')[2] : null);
+}
 function _staleGuard(v) {
   return _nameTok('stale-reload', v);
 }
@@ -106,7 +108,7 @@ async function _checkStalePage() {
   if (!_APP_CACHE || _reloadPending === 'done' || typeof caches === 'undefined' || !navigator.serviceWorker?.controller) return false;
   let keys;
   try { keys = await caches.keys(); } catch (e) { return false; }
-  const mine = keys.filter(k => /^patrimoine-v\d+$/.test(k));
+  const mine = keys.filter(k => /^patrimoine-v\d+(?:-[a-f0-9]{16})?$/.test(k));
   if (!mine.length || mine.includes(_APP_CACHE)) { if (_staleGuard()) _staleGuard(null); return false; }
   if (_staleGuard() === _APP_CACHE) return false;   // déjà rechargée pour cette version : on ne boucle pas
   _staleGuard(_APP_CACHE);
@@ -119,10 +121,14 @@ async function forceAppUpdate() {
   _updating = true;
   toast('Recherche de mise à jour…');
   let remote = null;
+  let remoteCache = null;
   try {
-    const r = await fetch('./mon-patrimoine.js?_=' + Date.now(), { cache: 'no-store' });
+    const probe = window.PATRIMOINE_DEV ? './version.js' : './mon-patrimoine.js';
+    const r = await fetch(probe + '?_=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    remote = ((await r.text()).match(/APP_VERSION\s*=\s*'([^']+)'/) || [])[1] || null;
+    const marker = await r.text();
+    remoteCache = marker.match(/APP_CACHE\s*=\s*'([^']+)'/)?.[1];
+    remote = marker.match(/APP_VERSION\s*=\s*'([^']+)'/)?.[1];
   } catch (e) {
     // Hors ligne : on ne touche surtout pas au cache, il sert au fonctionnement sans réseau
     toast('Hors ligne : impossible de vérifier la mise à jour');
@@ -130,12 +136,12 @@ async function forceAppUpdate() {
     return;
   }
   // Même version que celle en ligne : rien à faire, on ne recharge pas pour rien
-  if (remote === APP_VERSION) {
+  if (remote === APP_VERSION && (!remoteCache || remoteCache === _appCache())) {
     toast(`Déjà à jour (version ${APP_VERSION}) ✓`);
     _updating = false;
     return;
   }
-  toast(remote ? `Mise à jour ${APP_VERSION} → ${remote}…` : 'Version en ligne illisible — rechargement…');
+  toast(remote === APP_VERSION ? 'Installation de la mise à jour…' : remote ? `Mise à jour ${APP_VERSION} → ${remote}…` : 'Version en ligne illisible — rechargement…');
   const reg = _swReg || await navigator.serviceWorker?.getRegistration?.().catch(() => null);
   if (!reg) { setTimeout(() => location.reload(), 700); return; }   // pas de SW : simple rechargement
   try {
@@ -183,7 +189,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !window.
 }
 
 // Après un rechargement dû à une mise à jour : « Mise à jour effectuée » un instant (affiché tout de suite, avant le
-// premier rendu ; APP_VERSION, défini par mon-patrimoine.js chargé après ce fichier, est lu au tour suivant).
+// premier rendu ; APP_VERSION, défini par version.js chargé après ce fichier, est lu au tour suivant).
 try {
   const _from = _nameTok(_UPD_KEY);
   if (_from != null) {

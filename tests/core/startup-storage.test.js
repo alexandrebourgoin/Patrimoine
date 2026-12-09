@@ -17,11 +17,11 @@ function startApp(store) {
     },
     document, window: { matchMedia: () => ({ addEventListener() {} }) },
     genDemoWatchlist: () => [], genDemo: () => [{ id: 'demo', holdings: [] }],
-    loadDca() {}, _bgPrivacySync() {}, _idleReset() {}, applyTheme() {},
+    _appCache: () => null, loadDca() {}, _bgPrivacySync() {}, _idleReset() {}, applyTheme() {},
     renderScreen: vi.fn(), renderNav() {}, bioAvailable: async () => false, _lockState: null,
     lockArmed: () => false, setTimeout() {}, maybeRemindBackup() {}, CHANGELOG: {},
   });
-  for (const file of ['utils.js', 'js/features/account-rules.js', 'js/features/wealth.js', 'js/core/storage.js', 'mon-patrimoine.js']) {
+  for (const file of ['utils.js', 'js/features/account-rules.js', 'js/features/wealth.js', 'js/core/storage.js', 'version.js', 'mon-patrimoine.js']) {
     runInContext(readFileSync(new URL('../../src/' + file, import.meta.url), 'utf8'), context, { filename: file });
   }
   return context;

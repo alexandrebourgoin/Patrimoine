@@ -105,12 +105,11 @@ describe('écran « Non synchro »', () => {
 
 describe('raccordement', () => {
   const html = readFileSync('src/mon-patrimoine.html', 'utf8');
-  it('écran déclaré, script chargé après shell.js et prices.js, précaché', () => {
+  it('écran déclaré, script chargé après shell.js et prices.js', () => {
     expect(html).toContain('<div id="s-stale"');
     const i = html.indexOf('js/screens/stale.js');
     expect(i).toBeGreaterThan(html.indexOf('js/core/shell.js'));
     expect(i).toBeGreaterThan(html.indexOf('js/services/prices.js'));
-    expect(readFileSync('src/sw.js', 'utf8')).toContain("'./js/screens/stale.js'");
   });
   it('le cache local (applyPrices) ne rafraîchit ni priceAt ni quoteAt', () => {
     const src = readFileSync('src/js/services/prices.js', 'utf8');

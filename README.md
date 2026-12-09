@@ -20,7 +20,7 @@ npm run build
 npm run preview
 ```
 
-La prévisualisation sert `dist/` sur un port distinct avec le service worker de production. Ouvrir l’application une première fois en ligne, attendre l’activation du service worker, puis recharger hors ligne. Les scripts classiques gardent leur ordre et leurs URL pour que les mises à jour des installations existantes continuent à fonctionner.
+La prévisualisation sert `dist/` sur un port distinct avec le service worker de production. Ouvrir l’application une première fois en ligne, attendre l’activation du service worker, puis recharger hors ligne. Vite regroupe les scripts dans leur ordre de chargement et minifie le JavaScript. Le service worker précache les fichiers de ce build. L’URL historique `mon-patrimoine.js` sert un petit fichier de version pour les PWA déjà installées.
 
 Pour déployer ce changement, sélectionner **Settings → Pages → Source → GitHub Actions** avant sa fusion sur `main`. Le workflow teste et construit chaque proposition, puis publie le contenu de `dist/` après fusion. Le proxy Cloudflare se déploie séparément.
 

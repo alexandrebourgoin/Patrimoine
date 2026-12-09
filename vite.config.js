@@ -1,28 +1,72 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { minify } from 'rolldown/utils';
 import { defineConfig } from 'vite';
 
 const source = new URL('./src/', import.meta.url);
 const sourcePath = name => fileURLToPath(new URL(name, source));
+const appPage = 'mon-patrimoine.html';
+const versionFile = 'version.js';
 
-// Les scripts classiques partagent leurs globales et le service worker connaît leurs URL.
-// Les futurs modules ES pourront être ajoutés avec <script type="module">.
-function classicScripts() {
+// Le HTML fixe l'ordre d'exécution. Les gestionnaires de l'interface appellent
+// aussi des fonctions par leur nom global : le minificateur doit les conserver.
+function bundlePwa() {
+  let version;
+  let probe;
   return {
-    name: 'patrimoine-classic-scripts',
+    name: 'patrimoine-pwa',
     apply: 'build',
-    buildStart() {
-      const html = readFileSync(sourcePath('mon-patrimoine.html'), 'utf8');
-      const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(match => match[1]);
-      for (const fileName of [...scripts, 'sw.js']) {
-        const file = sourcePath(fileName);
-        this.addWatchFile(file);
-        this.emitFile({ type: 'asset', fileName, source: readFileSync(file) });
-      }
-    },
+    enforce: 'post',
     transformIndexHtml: {
       order: 'pre',
-      handler: html => html.replaceAll('<script src="', '<script vite-ignore src="'),
+      async handler(html, context) {
+        if (context.path !== '/' + appPage) return;
+        const tags = /<script src="([^"]+)"><\/script>/g;
+        const scripts = [...html.matchAll(tags)];
+        const inputs = scripts.map(([, name]) => {
+          const path = sourcePath(name);
+          this.addWatchFile(path);
+          return readFileSync(path, 'utf8');
+        });
+        probe = readFileSync(sourcePath(versionFile), 'utf8').trim();
+        version = /^const APP_VERSION = '(\d+\.\d+\.\d+)';$/.exec(probe)?.[1];
+        if (!version || !scripts.length) throw new Error('Version ou scripts de la PWA introuvables.');
+        const result = await minify('patrimoine.js', inputs.join('\n;\n'), {
+          module: false,
+          compress: { unused: false, target: 'es2020' },
+          mangle: { toplevel: false },
+        });
+        if (result.errors.length) throw new Error(result.errors.map(error => error.message).join('\n'));
+        const hash = createHash('sha256').update(result.code).digest('hex').slice(0, 16);
+        const fileName = 'assets/patrimoine-' + hash + '.js';
+        this.emitFile({ type: 'asset', fileName, source: result.code });
+        // Les anciennes installations sondent cette URL et lisent APP_VERSION en clair.
+        this.emitFile({ type: 'asset', fileName: 'mon-patrimoine.js', source: probe });
+        return html.replace(tags, (tag, name, offset) => offset === scripts[0].index
+          ? '<script vite-ignore src="./' + fileName + '"></script>' : '');
+      },
+    },
+    generateBundle: {
+      order: 'post',
+      handler(options, bundle) {
+        const workerPath = sourcePath('sw.js');
+        this.addWatchFile(workerPath);
+        const worker = readFileSync(workerPath, 'utf8');
+        const files = Object.keys(bundle).sort();
+        const digest = createHash('sha256').update(worker);
+        for (const name of files) {
+          const file = bundle[name];
+          digest.update(name).update('\0').update(file.type === 'chunk' ? file.code : file.source).update('\0');
+        }
+        // Deux builds différents peuvent partager le même numéro de version.
+        const cache = 'patrimoine-v' + version.split('.')[2] + '-' + digest.digest('hex').slice(0, 16);
+        bundle[appPage].source = bundle[appPage].source.replace('<html ', '<html data-app-cache="' + cache + '" ');
+        bundle['mon-patrimoine.js'].source = probe + "\n// APP_CACHE = '" + cache + "'\n";
+        const shell = files.map(name => './' + name);
+        const config = 'const CACHE = ' + JSON.stringify(cache) + ';\nconst SHELL = ' + JSON.stringify(shell) + ';\n';
+        this.emitFile({ type: 'asset', fileName: 'sw.js', source: config + worker });
+      },
     },
   };
 }
@@ -31,7 +75,7 @@ export default defineConfig({
   root: sourcePath('.'),
   base: './',
   plugins: [
-    classicScripts(),
+    bundlePwa(),
     {
       name: 'patrimoine-dev',
       apply: 'serve',

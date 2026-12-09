@@ -1,5 +1,5 @@
 // Historique des versions affiché dans le popup « Nouveautés ».
-// La clé doit correspondre à APP_VERSION (mon-patrimoine.js). Sans entrée pour la version courante, aucun popup.
+// La clé doit correspondre à APP_VERSION (version.js). Sans entrée pour la version courante, aucun popup.
 
 const CHANGELOG = {
   '1.11.134': [

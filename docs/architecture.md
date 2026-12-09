@@ -2,7 +2,7 @@
 
 ## Du premier chargement à l’écran
 
-[index.html](../src/index.html) redirige vers [mon-patrimoine.html](../src/mon-patrimoine.html). Cette page définit la structure de l’interface et charge les scripts classiques dans l’ordre de leurs dépendances. Par exemple, le registre `SCREEN_BIND` doit exister lorsqu’un écran y inscrit ses gestionnaires d’événements.
+[index.html](../src/index.html) redirige vers [mon-patrimoine.html](../src/mon-patrimoine.html). Cette page définit la structure de l’interface et charge les scripts classiques dans l’ordre de leurs dépendances. Vite les regroupe dans ce même ordre pour la publication. Par exemple, le registre `SCREEN_BIND` doit exister lorsqu’un écran y inscrit ses gestionnaires d’événements.
 
 Le dernier script, [mon-patrimoine.js](../src/mon-patrimoine.js), initialise l’état partagé `S`, charge les données du navigateur et applique les préférences. `S` réunit les comptes, la devise, l’écran actif et des caches temporaires. Seule une partie de cet état est persistée. Pour connaître le format des comptes et des préférences, lire [le code de stockage](../src/js/core/storage.js). Pour savoir ce qui est transféré lors d’un export, lire [le code de sauvegarde](../src/js/features/backup.js).
 
