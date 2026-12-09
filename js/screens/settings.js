@@ -450,6 +450,7 @@ SCREEN_BIND.settings = function (el, id) {
     el.querySelector('#js-restore-btn')?.addEventListener('click', () => document.getElementById('backup-file').click());
     el.querySelector('#js-reset-all')?.addEventListener('click',()=>{
       openConfirm('Supprimer tous les comptes et transactions ? Les réglages sont conservés.', ()=>{
+        localStorage.removeItem(STORE_LEGACY);
         localStorage.removeItem(STORE_ACCOUNTS);
         localStorage.removeItem(STORE_ACCOUNTS_DEMO);
         localStorage.removeItem(STORE_ACCOUNTS_REAL);

@@ -78,23 +78,35 @@ function saveSettings() {
 function saveData() { const a = saveAccounts(), r = saveSettings(); return a && r; }
 
 // ── Chargement avec migration automatique depuis l'ancien format ──
+function parseStoredRecord(raw) {
+  const record = JSON.parse(raw);
+  if (record === null || typeof record !== 'object' || Array.isArray(record)) {
+    throw new Error('Format de stockage illisible');
+  }
+  return record;
+}
+
 function loadData() {
   try {
-    // Migration : si l'ancienne clé existe, ventiler dans les deux nouvelles
-    const legacy = localStorage.getItem(STORE_LEGACY);
-    if (legacy) {
-      const d = JSON.parse(legacy);
-      if (!localStorage.getItem(STORE_ACCOUNTS)) {
-        localStorage.setItem(STORE_ACCOUNTS, JSON.stringify({
-          accounts:  d.accounts  || [],
+    const rawAccounts = localStorage.getItem(STORE_ACCOUNTS);
+    const rawSettings = localStorage.getItem(STORE_SETTINGS);
+    let a = rawAccounts === null ? null : parseStoredRecord(rawAccounts);
+    let s = rawSettings === null ? null : parseStoredRecord(rawSettings);
+    // Le format actuel est prioritaire. L'ancien sert à compléter les blocs absents.
+    const legacy = a && s ? null : localStorage.getItem(STORE_LEGACY);
+    if (legacy !== null) {
+      const d = parseStoredRecord(legacy);
+      if (!a) {
+        a = {
+          accounts:  d.accounts ?? [],
           isDemo:    d.isDemo    !== undefined ? d.isDemo : true,
           watchlist: d.watchlist || [],
           targets:   d.targets   || {},
           user:      d.user      || { name: 'Moi' },
-        }));
+        };
       }
-      if (!localStorage.getItem(STORE_SETTINGS)) {
-        localStorage.setItem(STORE_SETTINGS, JSON.stringify({
+      if (!s) {
+        s = {
           theme:       d.theme       || 'auto',
           currency:    d.currency    || 'EUR',
           privacy:     d.privacy     !== undefined ? d.privacy : false,
@@ -104,27 +116,17 @@ function loadData() {
           debug:       d.debug       !== undefined ? d.debug : false,
           autoRefresh: d.autoRefresh !== undefined ? d.autoRefresh : false,
           priceApiKey: d.priceApiKey || '',
-        }));
+        };
       }
-      localStorage.removeItem(STORE_LEGACY); // supprimer l'ancienne clé
     }
 
-    const rawA = localStorage.getItem(STORE_ACCOUNTS);
-    const rawS = localStorage.getItem(STORE_SETTINGS);
-    if (!rawA && !rawS) return false;
+    if (!a && !s) return 'empty';
 
-    // Charger les données financières
-    if (rawA) {
-      const a = JSON.parse(rawA);
-      if (a.accounts)             S.accounts  = a.accounts;
-      if (a.isDemo !== undefined) S.isDemo    = a.isDemo;
-      if (a.watchlist)            S.watchlist = a.watchlist;
-      if (a.targets)              S.targets   = a.targets;
-      if (a.user)                 S.user      = a.user;
-    }
+    // Lire les deux blocs avant d'exposer les comptes : les réglages contiennent le verrou.
+    if (a && 'accounts' in a && !Array.isArray(a.accounts)) return 'unreadable';
+
     // Charger les préférences
-    if (rawS) {
-      const s = JSON.parse(rawS);
+    if (s) {
       if (s.theme)                  S.theme       = s.theme;
       if (s.currency)               S.currency    = s.currency;
       if (s.privacy !== undefined)  S.privacy     = s.privacy;
@@ -150,8 +152,21 @@ function loadData() {
       if (s.lockUntil !== undefined)   S.lockUntil   = s.lockUntil;
       if (s.fmpApiKey)              S.fmpApiKey   = s.fmpApiKey;
     }
-    return true;
-  } catch(e) { return false; }
+    if (legacy !== null) {
+      if (rawAccounts === null) localStorage.setItem(STORE_ACCOUNTS, JSON.stringify(a));
+      if (rawSettings === null) localStorage.setItem(STORE_SETTINGS, JSON.stringify(s));
+      localStorage.removeItem(STORE_LEGACY);
+    }
+    // Les écrans et les synchronisations peuvent maintenant accéder aux comptes.
+    if (a) {
+      if (a.accounts)             S.accounts  = a.accounts;
+      if (a.isDemo !== undefined) S.isDemo    = a.isDemo;
+      if (a.watchlist)            S.watchlist = a.watchlist;
+      if (a.targets)              S.targets   = a.targets;
+      if (a.user)                 S.user      = a.user;
+    }
+    return 'loaded';
+  } catch(e) { return 'unreadable'; }
 }
 
 function savePrices(prices) {

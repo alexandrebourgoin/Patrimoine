@@ -100,9 +100,9 @@ describe("écriture refusée (quota plein)", () => {
 });
 
 describe('loadData', () => {
-  it('aucune donnée → false, S inchangé (1re ouverture)', () => {
+  it('aucune donnée → stockage vide, S inchangé (1re ouverture)', () => {
     const { api, S } = fresh();
-    expect(api.loadData()).toBe(false);
+    expect(api.loadData()).toBe('empty');
     expect(S.isDemo).toBe(true);
     expect(S.accounts).toEqual([]);
   });
@@ -112,7 +112,7 @@ describe('loadData', () => {
     a.api.saveData();
     const b = fresh();
     for (const [k, v] of a.store) b.store.set(k, v);
-    expect(b.api.loadData()).toBe(true);
+    expect(b.api.loadData()).toBe('loaded');
     expect(b.S).toMatchObject({ accounts: [{ id: 'a', name: 'PEA' }], isDemo: false, theme: 'dark', currency: 'USD', privacy: true, lockDelay: 0 });
   });
   it('une valeur « fausse » enregistrée (privacy:false, lockDelay:0) écrase bien le défaut', () => {
@@ -129,10 +129,10 @@ describe('loadData', () => {
     api.loadData();
     expect(S.navItems).toEqual(['SAN', 'comptes']);
   });
-  it('JSON corrompu → false, sans exception', () => {
+  it('JSON corrompu → stockage illisible, sans exception', () => {
     const { api, store } = fresh();
     store.set('patrimoine-accounts', '{pas du json');
-    expect(api.loadData()).toBe(false);
+    expect(api.loadData()).toBe('unreadable');
   });
 });
 
@@ -141,7 +141,7 @@ describe('migration depuis l\'ancien format (clé unique patrimoine-data)', () =
   it('ventile dans les deux clés, supprime l\'ancienne, charge les valeurs', () => {
     const { api, store, S } = fresh();
     store.set('patrimoine-data', JSON.stringify(legacy));
-    expect(api.loadData()).toBe(true);
+    expect(api.loadData()).toBe('loaded');
     expect(store.has('patrimoine-data')).toBe(false);
     expect(json(store, 'patrimoine-accounts')).toMatchObject({ accounts: [{ id: 'old' }], isDemo: false });
     expect(json(store, 'patrimoine-settings')).toMatchObject({ theme: 'dark', currency: 'USD', sort: 'name', histPeriod: '1M' });
@@ -153,6 +153,33 @@ describe('migration depuis l\'ancien format (clé unique patrimoine-data)', () =
     store.set('patrimoine-data', JSON.stringify(legacy));
     api.loadData();
     expect(S.accounts).toEqual([{ id: 'new' }]);
+  });
+  it.each(['', '{'])('charge le portefeuille et son verrou malgré un reliquat ancien illisible (%j)', raw => {
+    const { api, store, S } = fresh();
+    store.set('patrimoine-data', raw);
+    store.set('patrimoine-accounts', JSON.stringify({ accounts: [{ id: 'new' }], isDemo: false }));
+    store.set('patrimoine-settings', JSON.stringify({ lockEnabled: true, lockHash: 'hash-test' }));
+    expect(api.loadData()).toBe('loaded');
+    expect(S).toMatchObject({ accounts: [{ id: 'new' }], isDemo: false, lockEnabled: true, lockHash: 'hash-test' });
+    expect(store.get('patrimoine-data')).toBe(raw);
+  });
+  it('laisse la migration intacte en cas de corruption puis reprend après réparation', () => {
+    const { api, store, S } = fresh();
+    store.set('patrimoine-data', JSON.stringify({ ...legacy, accounts: 'illisible' }));
+    const before = new Map(store);
+    expect(api.loadData()).toBe('unreadable');
+    expect(store).toEqual(before);
+    store.set('patrimoine-data', JSON.stringify(legacy));
+    expect(api.loadData()).toBe('loaded');
+    expect(S.accounts).toEqual(legacy.accounts);
+  });
+  it('préserve la source ancienne et les réglages actuels illisibles pendant une migration partielle', () => {
+    const { api, store } = fresh();
+    store.set('patrimoine-data', JSON.stringify(legacy));
+    store.set('patrimoine-settings', '{');
+    const before = new Map(store);
+    expect(api.loadData()).toBe('unreadable');
+    expect(store).toEqual(before);
   });
 });
 
