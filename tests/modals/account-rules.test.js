@@ -7,7 +7,7 @@ const rules = loadClassic('js/features/account-rules.js', {
   exports: ['ACCOUNT_TYPES', 'ACCOUNT_TYPE_GROUPS', 'accountRulesProblems', 'allowedAssetTypes', 'assetTypeError', 'accTypeViolations', 'accCurrencyForType', 'assetTypeOptions', 'accJointAllowed', 'accTypeLimitError', 'accTypeLimitProblems', 'accDefaultName', 'accApplyTypeChange', 'accToReclassify', 'accTypeBlockReason'],
 });
 const wealthF = loadClassic('js/features/wealth.ts', { globals: { ...rules }, exports: ['accShare'] });
-const cashPockets = loadClassic('js/features/cash-pockets.js', { globals: { PU: globalThis.PU }, exports: ['cfStampCcy'] });
+const cashPockets = loadClassic('js/features/cash-pockets.ts', { globals: { PU: globalThis.PU }, exports: ['cfStampCcy'] });
 const taxEnv = loadClassic('js/features/tax-envelope.ts', { exports: ['TAX_ENVELOPES', 'taxEnvelopeProblems'] });
 const accPerf = loadClassic('js/features/account-perf.js', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
 const savings = loadClassic('js/features/savings.js', { globals: { ...taxEnv, ...accPerf },

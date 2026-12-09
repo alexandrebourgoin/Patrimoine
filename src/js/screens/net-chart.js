@@ -1,5 +1,5 @@
 // Carte « Évolution du patrimoine net » (Accueil et Analyse) : périodes 1M 3M 6M 1A YTD Tout, courbe, apports marqués,
-// et pour l'Accueil la variation de la période et ce qui l'explique. Calculs : netSeries (js/features/net-history.js).
+// et pour l'Accueil la variation de la période et ce qui l'explique. Calculs : netSeries (js/features/net-history.ts).
 // Dépend, À L'APPEL seulement, de S, loadWealth, totalWealth, imRead, crRead, toRefCcy, histSvg, _bindChartCursor, masked, fmtCur.
 
 // Série de la période courante (S.histPeriod, enregistrée avec les réglages)

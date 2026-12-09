@@ -36,11 +36,11 @@ beforeEach(() => {
   props = []; readWarnings = [];
 });
 
-// Courbe du patrimoine net : vrais calculs (js/features/net-history.js, js/screens/net-chart.js)
+// Courbe du patrimoine net : vrais calculs (js/features/net-history.ts, js/screens/net-chart.js)
 const netG = () => {
   const g = { ...globals(), wealthProperties: wealth.wealthProperties, accShare: wealth.accShare, creditTotals: () => ({ myRemaining: 0 }),
     accFlows: () => [], loadWealth: () => [], crRead: () => [], saveSettings: () => {} };
-  const nh = loadClassic('js/features/net-history.js', { globals: g, exports: ['netSeries', 'netPeriodOf', 'NET_PERIODS', 'NET_PERIOD_LABEL', '_nhDate'] });
+  const nh = loadClassic('js/features/net-history.ts', { globals: g, exports: ['netSeries', 'netPeriodOf', 'NET_PERIODS', 'NET_PERIOD_LABEL', '_nhDate'] });
   return { ...g, ...nh, ...loadClassic('js/screens/net-chart.js', { globals: { ...g, ...nh, _bindChartCursor: () => {} }, exports: ['netNow', 'netVarHTML', 'netCardHTML', 'netDecompHTML', 'bindNetCard'] }) };
 };
 describe('Analyse', () => {
@@ -175,7 +175,7 @@ describe('notes sous le camembert des grandes classes (Accueil et Analyse)', () 
 
 describe('Accueil', () => {
   // Tuiles cliquables et bloc « À surveiller » : vrais modules (js/features/home-watch.js, js/screens/home-links.js) ;
-  // courbe et « Ce qui a changé » : vrais calculs (js/features/net-history.js, js/screens/net-chart.js)
+  // courbe et « Ce qui a changé » : vrais calculs (js/features/net-history.ts, js/screens/net-chart.js)
   let HW;
   const links = () => {
     const hw = loadClassic('js/features/home-watch.js', { exports: ['HOME_WATCH', 'homeWatchItems'] });

@@ -1,5 +1,5 @@
 // DCA : calculs et validations, fonctions PURES (DCA, comptes, date du jour et tables de titres sont passés en paramètres ;
-// aucun accès à S, au DOM, au stockage ni à l'horloge). Chargé avant dca.js (stockage + écrans) et dca-isin.js (ISIN en ligne).
+// aucun accès à S, au DOM, au stockage ni à l'horloge). Chargé avant dca.js (stockage + écrans) et dca-isin.ts (ISIN en ligne).
 //
 // Données (v2, plusieurs DCA en parallèle) : { v:2, programs:[…], goals:[…], projection? }
 // DCA (« programme ») : { id, name, freq:'week'|'2weeks'|'month'|'quarter', day, from:'AAAA-MM-JJ', until?, pauses?:[{from,to?}],

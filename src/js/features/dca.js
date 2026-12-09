@@ -1,6 +1,6 @@
 // DCA & objectifs : stockage, écrans (liste, détail), formulaires (DCA, « C'est fait », objectif). La projection du patrimoine
 // (hypothèses enregistrées avec les données DCA) est affichée dans l'écran Analyse : renderDcaProjectionNow() + bindDcaProjection().
-// Calculs et validations : js/features/dca-calc.js (purs, testés seuls) ; résolution des ISIN : js/features/dca-isin.js.
+// Calculs et validations : js/features/dca-calc.js (purs, testés seuls) ; résolution des ISIN : js/features/dca-isin.ts.
 // Dépend, À L'APPEL seulement, de S, masked, toast, recalcHolding, accTotal, refreshMain… (mon-patrimoine.js).
 //
 // Données (v2) : S.dca = { v:2, programs:[…], goals:[{id,name,target,date,start,rate}], projection?:{rl,rr} } (DCA : voir dca-calc.js).

@@ -18,7 +18,11 @@ interface Oversell {
   held: number;
 }
 
-declare const PU: { oversells(transactions: readonly HoldingTransaction[]): Oversell[] };
+interface PortfolioUtils {
+  oversells(transactions: readonly HoldingTransaction[]): Oversell[];
+}
+
+declare const PU: PortfolioUtils;
 declare function fmtDate(date: string): string;
 
 const _txQty = (q: number) => (Math.round(q * 1e6) / 1e6).toString();

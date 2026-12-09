@@ -32,7 +32,13 @@ declare function accJointAllowed(type: WealthAccount['type']): boolean;
 declare function accCash(account: WealthAccount): number;
 declare function imRead(): RealEstateProperty[];
 declare function _dayKey(timestamp: number): string;
-declare const S: { accounts: WealthAccount[]; currency: string; isDemo: boolean; screen: string };
+declare const S: {
+  accounts: WealthAccount[];
+  currency: string;
+  isDemo: boolean;
+  screen: string;
+  dca: { programs: { lines: DcaIsinLine[] }[] };
+};
 
 // Part détenue d'un compte (0 à 1) : acc.share en % (compte joint à 50 %…), 100 % par défaut. Les montants du compte restent à 100 %.
 // Un type qui ne peut pas être détenu à plusieurs (PEA, livrets…) compte toujours à 100 % (accJointAllowed : account-rules.js)

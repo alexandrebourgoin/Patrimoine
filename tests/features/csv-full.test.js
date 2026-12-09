@@ -8,7 +8,7 @@ const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_T
 const txc = loadClassic('js/features/transaction-check.ts', { globals: { PU, fmtDate: d => d }, exports: ['txCheckAdd'] });
 const perf = loadClassic('js/features/account-perf.js', { globals: { PU }, exports: ['accFlows'] });
 const env = loadClassic('js/features/tax-envelope.ts', { globals: { PU, ...perf }, exports: ['envelopeDepositError'] });
-const cash = loadClassic('js/features/cash-pockets.js', { globals: { PU }, exports: ['cashAdjustApply', 'cashAdjustDateError'] });
+const cash = loadClassic('js/features/cash-pockets.ts', { globals: { PU }, exports: ['cashAdjustApply', 'cashAdjustDateError'] });
 const loan = loadClassic('js/features/loan-calc.ts', { exports: ['loanSchedule', 'loanAddMonths'] });
 const im = loadClassic('js/features/realestate-calc.ts', { globals: { ...loan }, exports: ['immoValid', 'immoLoans', 'IMMO_KINDS'] });
 const cr = loadClassic('js/features/credits.ts', { globals: { ...loan, S: {} }, exports: ['creditValid', 'CREDIT_KINDS'] });
