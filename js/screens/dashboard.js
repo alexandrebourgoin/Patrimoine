@@ -30,7 +30,7 @@ function renderDash() {
   ${ns?netDecompHTML(ns):''}
   ${homeTilesHTML(wl)}
   ${homeWatchHTML()}
-  ${hasAny?'<button class="home-more tap" data-wgo="analysis">Voir l\'analyse détaillée</button>':''}
+  ${hasAny?'<button class="home-more tap" data-wgo="analysis">Voir la synthèse détaillée</button>':''}
   ${renderWatchlistCard()}`;
 }
 

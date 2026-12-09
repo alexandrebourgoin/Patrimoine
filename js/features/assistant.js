@@ -72,7 +72,8 @@ function analyzePortfolio(S) {
   // 8. Allocation vs objectifs
   const byType = {};
   all.forEach(({ h }) => { const k = h.type || 'Autre'; byType[k] = (byType[k] || 0) + vOf(h); });
-  Object.entries(S.targets || {}).forEach(([type, target]) => {
+  // Types de titres seulement : les objectifs « Fonds euros », « Immobilier » et l'option immo (Synthèse) ont une autre base
+  Object.entries(S.targets || {}).filter(([type, target]) => ['Action', 'ETF', 'Obligation', 'Cash', 'Crypto'].includes(type) && typeof target === 'number').forEach(([type, target]) => {
     const cur = pct(byType[type] || 0);
     const d = cur - target;
     if (Math.abs(d) >= 15) recos.push({ sev: 1, icon: '🎯', title: `Allocation ${type} hors objectif`,

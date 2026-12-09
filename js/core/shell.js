@@ -63,7 +63,7 @@ const NAV_CATALOG = {
   dashboard: { label:'Accueil',    kind:'screen' },
   comptes:   { label:'Comptes',    kind:'screen' },
   recherche: { label:'Recherche',  kind:'screen' },
-  analysis:  { label:'Analyse',    kind:'screen' },
+  analysis:  { label:'Synthèse',   kind:'screen' },
   dca:       { label:'DCA',        kind:'screen' },
   orders:    { label:'Ordres',     kind:'screen' },
   immo:      { label:'Immo & crédits', kind:'screen' },   // biens, leurs crédits et les autres crédits (un seul module)
