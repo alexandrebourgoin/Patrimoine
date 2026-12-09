@@ -2,9 +2,6 @@
 // La clé doit correspondre à APP_VERSION (mon-patrimoine.js). Sans entrée pour la version courante, aucun popup.
 
 const CHANGELOG = {
-  '1.11.162': [
-    { type:'new', text:"Aperçu : identique à la version 1.11.133 d'Alexandre (tout est fusionné)." },
-  ],
   '1.11.133': [
     { type:'new', text:"Comptes : un bouton « Tout replier / Tout déplier » pour fermer ou ouvrir tous les groupes d'un coup." },
   ],
