@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Import CSV : les règles du compte de destination sont vérifiées mais ne bloquent plus (05/12) : on prévient, on importe, on signale.
-const { SECURITIES_DB } = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB'] });
+const { SECURITIES_DB, ISIN_MAP } = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB', 'ISIN_MAP'] });
+const { csvfDate } = loadClassic('js/features/csv-full.js', { exports: ['csvfDate'] });
 const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'allowedAssetTypes', 'csvRejectedTickers', 'accTypeLimitError', 'csvGuessSecurity', 'accRuleProblems'] });
 const PEA = "Plan d'Épargne en Actions (PEA)";
 const row = (ticker, over = {}) => ({ ticker, name: ticker, date: '2024-01-10', type: 'BUY', qty: 1, price: 10, ...over });
@@ -57,22 +58,71 @@ describe('confirmImport', () => {
     S = { accounts: [] }; toasts = []; calls = { confirm: null, saved: 0, main: 0 }; selected = '__new__';
     // Éléments de la fenêtre : la liste des comptes garde sa valeur (choix de l'utilisateur ou compte créé)
     const els = {};
-    const el = id => (els[id] ??= { value: '', innerHTML: '', classList: { on: new Set(), add(c) { this.on.add(c); }, remove(c) { this.on.delete(c); }, toggle(c, f) { f ? this.on.add(c) : this.on.delete(c); } }, addEventListener() {} });
+    const el = id => (els[id] ??= { value: '', innerHTML: '', classList: { on: new Set(), add(c) { this.on.add(c); }, remove(c) { this.on.delete(c); }, toggle(c, f) { f ? this.on.add(c) : this.on.delete(c); } }, addEventListener(type, fn) { this[type] = fn; } });
     dom = { getElementById: id => { const e = el(id); if (id === 'csv-acc-select' && selected !== undefined) { e.value = selected; } return e; }, els };
     calls.accModal = 0;
     api = loadClassic('js/services/csv-import.js', {
       globals: {
-        ...rules, S, SECURITIES_DB, ISIN_MAP: {}, document: { ...dom, querySelectorAll: () => [] }, toast: m => toasts.push(m), esc: s => String(s), registerModal() {},
+        ...rules, S, SECURITIES_DB, ISIN_MAP, csvfDate, document: { ...dom, querySelectorAll: () => [] }, toast: m => toasts.push(m), esc: s => String(s), registerModal() {},
         recalcHolding(h) { h.quantity = h.transactions.reduce((q, t) => (t.type === 'BUY' ? q + t.qty : t.type === 'SELL' ? q - t.qty : q), 0); },
         accTotal: () => 7, saveData() { calls.saved++; }, refreshMain() { calls.main++; }, haptic() {}, openConfirm: (m, cb, ok, onCancel) => { calls.confirm = { m, cb, ok, onCancel, sheetShown: dom.els['csv-modal-sheet']?.classList.on.has('show') }; },
         // Fenêtre de création de compte (js/modals/account.js) : simulée, elle crée le compte puis rend la main à l'import
         openAccModal(onDone, opts) { calls.accModal++; calls.accDone = onDone; calls.accOpts = opts; },
       },
-      exports: ['confirmImport', 'openImportPreview', 'closeCsvModal'],
+      exports: ['confirmImport', 'openImportPreview', 'closeCsvModal', 'parseCsvText'],
     });
   });
   // Charge les lignes en attente par le chemin réel : openImportPreview(rows, …) les mémorise
   const load = rows => { api.openImportPreview(rows, 'Générique', new Set()); };
+
+  it('réimporte un relevé DEGIRO avec deux achats identiques et un prix décimal', () => {
+    const target = acc({ type: 'Compte-Titres Ordinaire' });
+    S.accounts = [target]; selected = target.id;
+    const line = '10/01/2024;Apple;US0378331005;2;14,75';
+    const file = ['Date;Produit;ISIN;Quantité;Cours', line, line].join('\n');
+    const preview = () => {
+      const { rows, format, unknownTickers } = api.parseCsvText(file);
+      api.openImportPreview(rows, format, unknownTickers);
+    };
+    preview(); api.confirmImport();
+    expect(target.holdings[0].transactions).toHaveLength(2);
+    preview(); api.confirmImport();
+    expect(dom.els['csv-duplicate-count'].textContent).toBe('2 déjà en compte · 0 à importer');
+    expect(target.holdings[0].transactions).toHaveLength(2);
+  });
+
+  it('compte les occurrences par compte, y compris après un réimport complet', () => {
+    const first = row(FR);
+    const other = acc({ id: 'a2', holdings: [{ ticker: FR, transactions: [first, first] }] });
+    const target = acc({ holdings: [{ ticker: FR, transactions: [first] }] });
+    S.accounts = [target, other]; selected = target.id;
+    const rows = [first, first, row(FR, { price: 11 })];
+    load(rows);
+    expect(dom.els['csv-duplicate-count'].textContent).toBe('1 déjà en compte · 2 à importer');
+    api.confirmImport();
+    expect(target.holdings[0].transactions.map(t => t.price)).toEqual([10, 10, 11]);
+    load(rows);
+    expect(dom.els['csv-import-btn'].disabled).toBe(true);
+    api.confirmImport();
+    expect(calls.saved).toBe(1);
+    expect(other.holdings[0].transactions).toHaveLength(2);
+  });
+
+  it('permet de reconnaître une opération distincte aux mêmes caractéristiques', () => {
+    const target = acc({ holdings: [{ ticker: FR.toLowerCase(), transactions: [row(FR)] }] });
+    S.accounts = [target, acc({ id: 'vide' })]; selected = target.id;
+    load([row(FR), row(FR, { price: 0 })]);
+    dom.els['csv-include-duplicates'].checked = true;
+    dom.els['csv-include-duplicates'].change();
+    expect(dom.els['csv-duplicate-count'].textContent).toBe('1 à importer, opérations identiques comprises');
+    api.confirmImport();
+    expect(target.holdings[0].transactions).toHaveLength(2);
+    dom.els['csv-acc-select'].value = 'vide';
+    dom.els['csv-acc-select'].change();
+    expect(dom.els['csv-include-duplicates'].checked).toBe(false);
+    expect(dom.els['csv-import-btn'].disabled).toBe(false);
+    expect(dom.els['csv-duplicate-choice'].hidden).toBe(true);
+  });
 
   it('compte existant : un titre non conforme est importé quand même, après avoir prévenu (jamais bloquant)', () => {
     const a = acc(); S.accounts = [a]; selected = 'a1';

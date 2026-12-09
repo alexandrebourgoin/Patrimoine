@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../src/utils.js';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 import { El } from '../helpers/mini-dom.js';
@@ -17,16 +17,18 @@ function makeDom() {
 }
 
 describe('Apports / retraits : devise par mouvement', () => {
-  let S, dom, toasts, api, acc;
+  let S, dom, toasts, api, acc, confirmation, dgClean;
   beforeEach(() => {
     acc = { id: 'a1', currency: 'EUR', cashflows: [], holdings: [], value: 0 };
     S = { currency: 'EUR', accounts: [acc] };
-    dom = makeDom(); toasts = [];
+    dom = makeDom(); toasts = []; dgClean = vi.fn();
+    for (const id of ['cf-modal-sheet', 'cf-modal-bg']) dom.document.getElementById(id).style = {};
     api = loadClassic('js/modals/cashflow.js', {
       globals: {
         S, document: dom.document, PU: globalThis.PU, FX_RATES: { EUR: 1, USD: 1.08, GBP: 1.16 }, _dayKey: () => '2026-11-24', esc: s => String(s), fmtDate: d => d,
-        maskedNative: (v, c) => `${v} ${c}`, toast: m => toasts.push(m), accTotal: () => 42, renderScreen() {}, refreshMain() {}, registerModal() {},
+        maskedNative: (v, c) => `${v} ${c}`, fmtNative: (v, c) => `${v} ${c}`, toast: m => toasts.push(m), accTotal: () => 42, renderScreen() {}, refreshMain() {}, registerModal() {},
         ...SAV, ...taxEnv, toRefCcy: v => v, masked: v => String(v),
+        dgClean, openConfirm(message, confirm, label, cancel) { confirmation = { message, confirm, label, cancel }; },
       },
       exports: ['openCfModal', 'renderCfList', 'cfEdit'],
     });
@@ -143,8 +145,48 @@ describe('Apports / retraits : devise par mouvement', () => {
     list.querySelector('[data-cfedit]').click();
     expect(dom.els['cf-amount'].value).toBe('20');
     list.querySelector('[data-cfdel]').click();
+    expect(confirmation.message).toContain('Retrait · 20 EUR · 2024-02-01');
+    expect(acc.cashflows).toHaveLength(2);
+    expect(dom.els['cf-modal-sheet'].style.visibility).toBe('hidden');
+    confirmation.cancel();
+    expect(dom.els['cf-modal-sheet'].style.visibility).toBe('');
+    expect(dom.els['cf-amount'].value).toBe('20');
+    expect(acc.cashflows).toHaveLength(2);
+    S.privacy = true;
+    list.querySelector('[data-cfdel]').click();
+    expect(confirmation.message).toBe('Supprimer ce mouvement ? Retrait · ● ● ● · 2024-02-01');
+    confirmation.confirm();
     expect(acc.cashflows).toEqual([older]);
+    expect(dgClean).toHaveBeenCalledWith(dom.els['cf-modal-sheet']);
     expect(dom.els['cf-submit'].textContent).toBe('Enregistrer');
+  });
+  it('actualise le plafond du livret en conservant le brouillon sur une autre ligne', () => {
+    acc.type = 'LDDS';
+    const first = { type: 'DEP', date: '2026-01-01', amount: 20 };
+    const other = { type: 'DEP', date: '2026-02-01', amount: 50 };
+    acc.cashflows = [first, other];
+    const list = dom.els['cf-list'] = new El('div');
+    api.openCfModal('a1', other);
+    dom.els['cf-amount'].value = '60';
+    list.querySelectorAll('[data-cfdel]')[1].click();
+    confirmation.confirm();
+    expect(acc.cashflows).toEqual([other]);
+    expect(dom.els['cf-cap'].textContent).toContain('encore 11950');
+    expect(dom.els['cf-amount'].value).toBe('60');
+    expect(dgClean).not.toHaveBeenCalled();
+  });
+  it('ne supprime pas un mouvement qui a remplacé la ligne pendant la confirmation', () => {
+    const original = { type: 'DEP', date: '2026-01-01', amount: 20 };
+    acc.cashflows = [original];
+    const list = dom.els['cf-list'] = new El('div');
+    api.openCfModal('a1');
+    list.querySelector('[data-cfdel]').click();
+    const replacement = { ...original };
+    acc.cashflows = [replacement];
+    confirmation.confirm();
+    expect(acc.cashflows[0]).toBe(replacement);
+    expect(toasts.at(-1)).toBe('Mouvement introuvable');
+    expect(dom.els['cf-modal-sheet'].style.visibility).toBe('');
   });
   it('« Annuler la modification » et la réouverture repartent sur un nouveau mouvement', () => {
     acc.cashflows = [{ id: 'c1', date: '2024-03-04', type: 'DEP', amount: 15000, ccy: 'EUR' }];

@@ -350,9 +350,9 @@ function collectAccountMoves(acc) {
       });
     });
   });
-  (acc.cashflows||[]).forEach(c => {
+  (acc.cashflows||[]).forEach((c, cashflowIndex) => {
     mv.push({
-      date: c.date, kind: c.type, cashflow: c,
+      date: c.date, kind: c.type, cashflow: c, cashflowIndex,
       label: c.type==='WIT' ? 'Retrait' : c.type==='INT' ? 'Intérêts' : isSavingsAccount(acc) ? 'Versement' : 'Apport',
       detail: c.note || '', amount: +c.amount||0, ccy: PU.cfCcy(acc, c),
     });

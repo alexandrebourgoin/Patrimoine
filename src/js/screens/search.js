@@ -96,7 +96,8 @@ function srchTxResults(q) {
   const rows = filtered.map(m => {
     const st = MOVE_STYLE[m.kind] || MOVE_STYLE.BUY;
     const title = m.ticker ? m.ticker + ' · ' + m.label : m.label;
-    return `<div class="hold-item" ${m.holdId ? `data-hid="${esc(m.holdId)}"` : ''} data-accid="${esc(m.acc.id)}">
+    const cashflowAttr = m.cashflow && !m.acc.sync ? `data-cashflow="${m.cashflowIndex}"` : '';
+    return `<div class="hold-item" ${m.holdId ? `data-hid="${esc(m.holdId)}"` : ''} ${cashflowAttr} data-accid="${esc(m.acc.id)}">
       <div class="tx-dot ${st.cls}" style="flex-shrink:0">${st.dot}</div>
       <div class="hold-item-body">
         <div class="hold-item-top">
@@ -126,8 +127,16 @@ SCREEN_BIND.recherche = function (el, id) {
 
     function bindResultClicks() {
       results.querySelectorAll('.hold-item[data-accid]').forEach(item=>{
+        // Capturer la ligne au rendu : deux mouvements anciens peuvent être identiques et sans identifiant.
+        const index = item.dataset.cashflow;
+        const movement = index === undefined ? null : S.accounts.find(a => a.id === item.dataset.accid)?.cashflows?.[index];
         item.addEventListener('click',()=>{
           S.accountId=item.dataset.accid;
+          if (index !== undefined) {
+            if (movement) openCfModal(S.accountId, movement);
+            else toast('Mouvement introuvable');
+            return;
+          }
           if (!item.dataset.hid) { go('account'); return; }
           S.holdingId=item.dataset.hid;
           go('stock');
