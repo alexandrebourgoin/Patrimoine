@@ -39,6 +39,7 @@ const S = {
   debug: false,
   autoRefresh: false, // auto-refresh au démarrage (désactivé par défaut)
   accountsView: 'list', // 'list' | 'grid' — affichage de l'écran Comptes
+  accountsGroupBy: 'type', // 'type' | 'bank' — regroupement de l'écran Comptes
   assistantEnabled: true, // affiche le menu Assistant IA (recos locales)
   navItems: ['dashboard','comptes','recherche','analysis'], // raccourcis de la barre du bas (3 à 5)
   bgPrivacy: true,    // masque l'écran quand l'appli passe en arrière-plan
@@ -63,7 +64,7 @@ const S = {
 // Le 3e chiffre EST la version du cache du service worker : 1.10.NN ↔ patrimoine-vNN.
 // Toute modif de fichier impose de bumper les deux (sw.js + ici) — un écart est signalé
 // dans Réglages → À propos, qui affiche le cache réellement servi.
-const APP_VERSION = '1.11.136';
+const APP_VERSION = '1.11.137';
 const CACHE_NAME  = 'patrimoine-v' + APP_VERSION.split('.')[2];
 
 
