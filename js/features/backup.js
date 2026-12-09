@@ -119,9 +119,9 @@ function _bkPruneLinkedKeys(storage) {
 // de l'appareil sont conservés. Renvoie le nombre de clés restaurées.
 function restoreBackup(storage, backup) {
   backup = validateBackup(backup).backup;
+  // Même un fichier sans préférences doit passer par la conservation des champs privés.
+  if (!(_BK_SETTINGS in backup.data) && storage.getItem(_BK_SETTINGS) !== null) backup.data[_BK_SETTINGS] = '{}';
   const current = _bkJson(storage.getItem(_BK_SETTINGS)) || {};
-  // Même un fichier sans préférences doit conserver le verrou de cet appareil.
-  if (!(_BK_SETTINGS in backup.data) && SETTINGS_PRIVATE_FIELDS.some(f => Object.hasOwn(current, f))) backup.data[_BK_SETTINGS] = '{}';
   _bkKeys(storage).forEach(k => storage.removeItem(k));
   Object.entries(backup.data).forEach(([k, raw]) => {
     if (k in BACKUP_EXCLUDE) return;
