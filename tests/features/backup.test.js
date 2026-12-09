@@ -71,6 +71,22 @@ describe('restauration', () => {
     const b = JSON.parse(file).data;
     Object.entries(b).forEach(([k, v]) => expect(dst.getItem(k)).toBe(v));
   });
+  it('un quota atteint après plusieurs écritures rétablit exactement les données initiales', () => {
+    const dst = device();
+    const before = dst.dump();
+    const setItem = dst.setItem;
+    dst.setItem = (key, value) => {
+      if (key === 'patrimoine-immo-real' && value === '[]') throw new Error('quota');
+      setItem(key, value);
+    };
+    const data = {
+      'patrimoine-accounts': '{"accounts":[]}',
+      'patrimoine-nouveau': 'nouvelle clé',
+      'patrimoine-immo-real': '[]',
+    };
+    expect(() => bk.restoreBackup(dst, { data })).toThrow('quota');
+    expect(dst.dump()).toEqual(before);
+  });
   it('remplace les données existantes, garde caches et secrets de l\'appareil', () => {
     const file = bk.buildBackup(fakeStorage({ 'patrimoine-accounts': '{"accounts":[{"id":"old"}]}', 'patrimoine-settings': '{"theme":"light"}' }), NOW);
     const dst = device();

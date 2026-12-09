@@ -63,12 +63,12 @@ describe('installation : précache atomique du SHELL', () => {
 });
 
 describe('activation', () => {
-  it('supprime les caches des anciennes versions, garde le courant, prend le contrôle des pages', async () => {
+  it('supprime les anciennes versions de Patrimoine, conserve le cache courant et les caches étrangers', async () => {
     const e = env();
     await e.install();
     e.stores.set('patrimoine-v1', new Map()); e.stores.set('autre', new Map());
     await e.activate();
-    expect([...e.stores.keys()]).toEqual([e.sw.CACHE]);
+    expect([...e.stores.keys()].sort()).toEqual([e.sw.CACHE, 'autre'].sort());
     expect(e.self.clients.claim).toHaveBeenCalled();
   });
 });
