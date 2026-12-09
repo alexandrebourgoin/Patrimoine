@@ -177,18 +177,18 @@ describe('Comptes : interactions', () => {
   it('bouton « Tout replier » : replie tous les groupes affichés ; puis « Tout déplier » les rouvre ; absent avec un seul groupe', () => {
     const t = make().mount(); t.calls.length = 0;
     const btn = () => t.el.querySelector('#js-acc-toggle-all');
-    expect(btn().textContent).toBe('Tout replier');
+    expect(btn().getAttribute('title')).toBe('Tout replier');
     btn().click();
     expect(t.S.accGroupsClosed.sort()).toEqual(['bourse', 'courant']);
     expect(t.calls).toEqual([['saveSettings'], ['renderScreen', 'comptes']]);
     expect(t.getSkip()).toBe(true);
     // rendu avec tout replié → le bouton propose de tout déplier
     const closed = make({ S: { accGroupsClosed: ['bourse', 'courant'] } }).mount();
-    expect(closed.el.querySelector('#js-acc-toggle-all').textContent).toBe('Tout déplier');
+    expect(closed.el.querySelector('#js-acc-toggle-all').getAttribute('title')).toBe('Tout déplier');
     closed.el.querySelector('#js-acc-toggle-all').click();
     expect(closed.S.accGroupsClosed).toEqual([]);
     // un groupe encore ouvert → « Tout replier »
-    expect(parseHTML(make({ S: { accGroupsClosed: ['bourse'] } }).renderComptes()).querySelector('#js-acc-toggle-all').textContent).toBe('Tout replier');
+    expect(parseHTML(make({ S: { accGroupsClosed: ['bourse'] } }).renderComptes()).querySelector('#js-acc-toggle-all').getAttribute('title')).toBe('Tout replier');
     // un seul groupe : pas de bouton (l'en-tête du groupe suffit)
     expect(parseHTML(make({ accounts: [acc()] }).renderComptes()).querySelector('#js-acc-toggle-all')).toBeNull();
   });
@@ -206,5 +206,33 @@ describe('Comptes : interactions', () => {
     expect(t.calls).toEqual([['saveSettings'], ['renderScreen', 'comptes']]);
     t.el.querySelector('#js-acc-view').click();
     expect(t.S.accountsView).toBe('list');
+  });
+  it('bouton de regroupement : propose l\'autre regroupement, mémorisé et redessiné ; absent sans compte', () => {
+    const t = make().mount(); t.calls.length = 0;
+    const btn = () => t.el.querySelector('#js-acc-groupby');
+    expect(btn().getAttribute('title')).toBe('Regrouper par établissement');
+    btn().click();
+    expect(t.S.accountsGroupBy).toBe('bank');
+    expect(t.calls).toEqual([['saveSettings'], ['renderScreen', 'comptes']]);
+    t.mount();
+    expect(btn().getAttribute('title')).toBe('Regrouper par type');
+    btn().click();
+    expect(t.S.accountsGroupBy).toBe('type');
+    expect(parseHTML(make({ accounts: [] }).renderComptes()).querySelector('#js-acc-groupby')).toBeNull();
+  });
+  it('par établissement : nom échappé en titre de groupe, non répété sous les comptes', () => {
+    const t = make({ S: { accountsGroupBy: 'bank' }, accounts: [acc({ id: 'a', bank: 'A"<b>' })] });
+    const dom = parseHTML(t.renderComptes());
+    expect(dom.querySelector('.accg-head b').textContent).toBe('A"<b>');
+    expect(dom.querySelector('.acc-sub').textContent).toBe('1 valeur');
+    expect(t.renderComptes()).not.toContain('A"<b>');
+  });
+  it('tout replier / déplier : les replis de l\'autre regroupement sont conservés', () => {
+    const accounts = [acc({ id: 'a', bank: 'X' }), acc({ id: 'b', bank: 'Y' })];
+    const t = make({ accounts, S: { accountsGroupBy: 'bank', accGroupsClosed: ['courant'] } }).mount();
+    t.el.querySelector('#js-acc-toggle-all').click();
+    expect(t.S.accGroupsClosed).toEqual(['courant', 'bank:x', 'bank:y']);
+    t.mount().el.querySelector('#js-acc-toggle-all').click();
+    expect(t.S.accGroupsClosed).toEqual(['courant']);
   });
 });
