@@ -212,7 +212,7 @@ describe('restoreBackupFromFile : restauration depuis un fichier', () => {
     const t = make();
     t.restoreBackupFromFile(asFile(goodFile()));
     await vi.waitFor(() => expect(t.openConfirm).toHaveBeenCalled());
-    expect(t.hold.msg).toContain('Portefeuille actif : 1 compte.');
+    expect(t.hold.msg).toContain('Mode démo : 1 compte.');
     expect(t.storage.dump()['patrimoine-accounts']).toContain('ancien');
     expect(t.location.reload).not.toHaveBeenCalled();
   });
@@ -275,12 +275,24 @@ describe('restoreBackupFromFile : restauration depuis un fichier', () => {
       'patrimoine-accounts-real': '{}',
     } })));
     await vi.waitFor(() => expect(t.hold.confirm).toBeTypeOf('function'));
-    expect(t.hold.msg).toContain('Portefeuille actif : 2 comptes');
+    expect(t.hold.msg).toContain('Mode réel : 0 compte. Mode démo : 2 comptes.');
     vi.useFakeTimers();
     t.hold.confirm();
     expect(linkedKeysPrune).toHaveBeenCalledTimes(1);
     expect(linkedKeysPrune.mock.calls[0][0].sort()).toEqual(['a1', 'a2', 'd1']);
     expect(linkedKeysPrune.mock.calls[0][1]).toBe(t.storage);
+  });
+
+  it.each([
+    [{ 'patrimoine-accounts': '{"accounts":[{},{}],"isDemo":true}', 'patrimoine-accounts-real': '[]' }, 0, 2],
+    [{ 'patrimoine-accounts-real': '[{}]', 'patrimoine-accounts-demo': '[{},{}]' }, 1, 2],
+    [{ 'patrimoine-accounts': '{"accounts":[],"isDemo":false}', 'patrimoine-data': '{"accounts":[{},{}],"isDemo":true}', 'patrimoine-accounts-real': '[{}]' }, 0, 0],
+  ])('compte chaque mode une fois, même pour les anciens fichiers (%#)', async (data, real, demo) => {
+    const t = make();
+    t.restoreBackupFromFile(asFile(goodFile({ data })));
+    await vi.waitFor(() => expect(t.openConfirm).toHaveBeenCalled());
+    expect(t.hold.msg).toContain(`Mode réel : ${real} compte`);
+    expect(t.hold.msg).toContain(`Mode démo : ${demo} compte`);
   });
 
   it('un nettoyage qui échoue ne fait pas échouer la restauration', async () => {

@@ -53,8 +53,7 @@ function buildBackup(storage, now = Date.now(), appVersion = '') {
   return { app: BACKUP_APP, format: BACKUP_FORMAT, appVersion, exportedAt: new Date(now).toISOString(), data };
 }
 
-// Retourne le nombre de comptes du portefeuille actif. Les copies réel/démo
-// sont vérifiées séparément, sans compter deux fois les mêmes comptes.
+// Présente les comptes du fichier par mode avant la confirmation.
 function readBackupFile(text) {
   const b = _bkJson(text);
   if (!b || typeof b !== 'object') throw new Error('Fichier illisible : ce n\'est pas une sauvegarde JSON');
@@ -64,8 +63,8 @@ function readBackupFile(text) {
   }
   if (b.format > BACKUP_FORMAT) throw new Error('Sauvegarde faite par une version plus récente de l\'application : mettez-la à jour');
   if (!Number.isInteger(b.format) || b.format < 1 || Array.isArray(b.data)) throw new Error('Format de sauvegarde invalide');
-  const { data, activeCount } = validateBackupData(b.data);
-  return { backup: { ...b, data }, activeCount };
+  const { data, counts } = validateBackupData(b.data);
+  return { backup: { ...b, data }, counts };
 }
 
 function validateBackupData(rawData) {
@@ -77,8 +76,9 @@ function validateBackupData(rawData) {
   const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const recordList = value => Array.isArray(value) && value.every(isRecord);
   const data = { ...rawData };
-  let activeCount = 0;
-  for (const key of ['patrimoine-data', 'patrimoine-accounts', 'patrimoine-accounts-real', 'patrimoine-accounts-demo', _BK_SETTINGS]) {
+  const counts = { real: 0, demo: 0 };
+  // Quand un mode est actif, sa valeur remplace son ancienne copie.
+  for (const key of ['patrimoine-accounts-real', 'patrimoine-accounts-demo', 'patrimoine-data', 'patrimoine-accounts', _BK_SETTINGS]) {
     if (!(key in data)) continue;
     const value = _bkJson(data[key]);
     const invalid = () => { throw new Error('Bloc de sauvegarde illisible (' + key + ')'); };
@@ -87,6 +87,7 @@ function validateBackupData(rawData) {
     const bareAccounts = (slot || key === 'patrimoine-accounts') && Array.isArray(value);
     if (!isRecord(value) && !bareAccounts) invalid();
     if (key === _BK_SETTINGS) continue;
+    if ('isDemo' in value && typeof value.isDemo !== 'boolean') invalid();
     // L'ancien bloc mixte pouvait ne contenir que les préférences.
     const emptyRecord = isRecord(value) && !('accounts' in value) && (legacy || !Object.keys(value).length);
     const accounts = bareAccounts ? value : emptyRecord ? [] : value.accounts;
@@ -100,9 +101,12 @@ function validateBackupData(rawData) {
         if (h.transactions !== undefined && !recordList(h.transactions)) invalid();
       }
     }
-    if (!slot) activeCount = accounts.length;
+    if (legacy && 'patrimoine-accounts' in data) continue;
+    // Sans indicateur, le démarrage historique utilise le mode démo.
+    const demo = slot ? key === 'patrimoine-accounts-demo' : !bareAccounts && value.isDemo !== false;
+    counts[demo ? 'demo' : 'real'] = accounts.length;
   }
-  return { data, activeCount };
+  return { data, counts };
 }
 
 function parseBackup(text) {
@@ -251,11 +255,12 @@ function restoreBackupFromFile(file) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
-    let b, count;
-    try { ({ backup: b, activeCount: count } = readBackupFile(String(reader.result))); }
+    let b, counts;
+    try { ({ backup: b, counts } = readBackupFile(String(reader.result))); }
     catch (e) { toast(e.message); return; }
     const when = b.exportedAt ? new Date(b.exportedAt).toLocaleDateString('fr-FR') : 'date inconnue';
-    openConfirm(`Remplacer toutes les données de cet appareil par la sauvegarde du ${when} ? Portefeuille actif : ${count} compte${count > 1 ? 's' : ''}. Faites d'abord une sauvegarde si vous voulez garder les données actuelles.`, () => {
+    const n = count => `${count} compte${count > 1 ? 's' : ''}`;
+    openConfirm(`Remplacer toutes les données de cet appareil par la sauvegarde du ${when} ? Mode réel : ${n(counts.real)}. Mode démo : ${n(counts.demo)}. Faites d'abord une sauvegarde si vous voulez garder les données actuelles.`, () => {
       try { restoreBackup(localStorage, b); }
       catch (e) { toast('Restauration impossible : ' + (e?.message || e)); return; }
       toast('Sauvegarde restaurée ✓ — rechargement…');
