@@ -272,17 +272,21 @@ function csvNewRows(account, rows) {
   });
 }
 
-function updateCsvDuplicates() {
+const csvUsable = row => !row._skip && row.ticker && row.qty && row.price;
+
+function updateCsvDuplicates(resetChoice = true) {
   const account = S.accounts.find(a => a.id === _csvAccPrev);
-  const valid = _csvPendingRows.filter(r => !r._skip && r.ticker && r.qty && r.price);
+  const valid = _csvPendingRows.filter(csvUsable);
   const fresh = csvNewRows(account, valid);
   const duplicates = valid.length - fresh.length;
   const override = document.getElementById('csv-include-duplicates');
-  override.checked = false;
+  if (resetChoice || !duplicates) override.checked = false;
   document.getElementById('csv-duplicate-choice').hidden = !duplicates;
-  document.getElementById('csv-duplicate-count').textContent = duplicates
+  const status = document.getElementById('csv-duplicate-count');
+  status.textContent = duplicates
     ? `${duplicates} déjà en compte · ${fresh.length} à importer` : '';
-  document.getElementById('csv-import-btn').disabled = !fresh.length;
+  if (override.checked) status.textContent = `${valid.length} à importer, opérations identiques comprises`;
+  document.getElementById('csv-import-btn').disabled = !fresh.length && !override.checked;
 }
 
 function openImportPreview(rows, format, unknownTickers) {
@@ -346,11 +350,7 @@ function openImportPreview(rows, format, unknownTickers) {
   sel.value = _csvAccPrev;
   sel.disabled = !valid.length;
   updateCsvDuplicates();
-  document.getElementById('csv-include-duplicates').addEventListener('change', e => {
-    if (!e.target.checked) { updateCsvDuplicates(); return; }
-    document.getElementById('csv-import-btn').disabled = false;
-    document.getElementById('csv-duplicate-count').textContent = `${valid.length} à importer, opérations identiques comprises`;
-  });
+  document.getElementById('csv-include-duplicates').addEventListener('change', () => updateCsvDuplicates(false));
   sel.addEventListener('change', () => {
     if (sel.value === '__new__') { csvCreateAccount(); return; }
     _csvAccPrev = sel.value;
@@ -384,6 +384,7 @@ function csvCreateAccount() {
     if (acc) { _csvNewAcc = acc; _csvAccPrev = acc.id; }
     sel.innerHTML = csvAccountOptionsHTML(S.accounts, _csvNewAcc);
     sel.value = (S.accounts.some(a => a.id === _csvAccPrev && !a.sync && !(a.wallets || []).length) || (_csvNewAcc && _csvNewAcc.id === _csvAccPrev)) ? _csvAccPrev : '__new__';
+    _csvAccPrev = sel.value;
     updateCsvDuplicates();
     _csvShow(true);
   }, { draft: true });
@@ -408,7 +409,7 @@ function confirmImport() {
   const targetAcc = pending || S.accounts.find(a => a.id === accIdVal);
   if (!targetAcc) { toast('Compte introuvable'); return; }
 
-  const usable = _csvPendingRows.filter(r => !r._skip && r.ticker && r.qty && r.price);
+  const usable = _csvPendingRows.filter(csvUsable);
   // Compte lié à un service (lecture seule, js/services/linked.js) : ses positions viennent de la source, pas d'un fichier
   if (targetAcc.sync) { toast('Compte synchronisé (lecture seule) : ses positions viennent de la source, pas d\'un import'); return; }
   // Règles du compte (types d'actifs, PEA européen…) : jamais bloquantes à l'import (05/12). Les titres concernés sont importés
@@ -426,7 +427,7 @@ function confirmImport() {
     }
     let added = 0;
     rows.forEach(r => {
-      let h = targetAcc.holdings.find(h => h.ticker === r.ticker);
+      let h = targetAcc.holdings.find(h => h.ticker?.toUpperCase() === r.ticker.toUpperCase());
       if (!h) {
         const sec = SECURITIES_DB[r.ticker] || csvGuessSecurity(r.ticker, r.name);   // titre inconnu : type et pays déduits du nom et de la place
         h = {
