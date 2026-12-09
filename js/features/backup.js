@@ -182,7 +182,9 @@ function backupSheetHTML(targets) {
 }
 function runBackup() {
   document.getElementById('bk-list').innerHTML = backupSheetHTML(backupTargets());
-  document.getElementById('bk-age').textContent = backupAgeLabel(localStorage);
+  document.getElementById('bk-age').textContent = S.accountsSavePending
+    ? 'Sauvegarde de secours : le fichier inclura les modifications des comptes encore en mémoire.'
+    : backupAgeLabel(localStorage);
   document.getElementById('bk-bg').classList.add('show');
   document.getElementById('bk-sheet').classList.add('show');
 }
@@ -192,7 +194,12 @@ function closeBackupSheet() {
 }
 async function backupTo(target) {
   const now = Date.now();
-  const json = JSON.stringify(buildBackup(localStorage, now, APP_VERSION), null, 2);
+  let json;
+  try {
+    const backup = buildBackup(localStorage, now, APP_VERSION);
+    if (S.accountsSavePending) backup.data[STORE_ACCOUNTS] = JSON.stringify(activeAccountsRecord());
+    json = JSON.stringify(backup, null, 2);
+  } catch (e) { toast('Préparation de la sauvegarde impossible : ' + (e?.message || e)); return false; }
   let ok;
   try { ok = await saveBackupFile(json, now, target); }
   catch (e) { toast('Enregistrement impossible : ' + (e?.message || e) + '. Essayez « Télécharger ».'); return false; }

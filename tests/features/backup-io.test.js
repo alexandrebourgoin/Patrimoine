@@ -66,6 +66,29 @@ function make({ storage = fakeStorage({ 'patrimoine-accounts': '{"accounts":[{"i
 const abort = () => Object.assign(new Error('annulé'), { name: 'AbortError' });
 const readBlob = async blob => blob.text();
 
+it('exporte le mouvement encore en mémoire après un refus du stockage', async () => {
+  const storage = fakeStorage({ 'patrimoine-accounts': '{"accounts":[]}', 'patrimoine-immo-real': '[]' });
+  let file;
+  const t = make({ storage, navigatorOverrides: { share: async data => { [file] = data.files; } },
+    extra: { STORE_ACCOUNTS: 'patrimoine-accounts', activeAccountsRecord: () => api.activeAccountsRecord() } });
+  const api = loadClassic('js/core/storage.js', {
+    globals: { S: t.S, localStorage: storage, toast: t.toast }, exports: ['saveAccounts', 'activeAccountsRecord'],
+  });
+  t.S.accounts = [{ id: 'a', cashflows: [{ id: 'virement', amount: 25 }] }];
+  storage.setItem.mockImplementationOnce(() => { throw new Error('quota'); });
+  expect(api.saveAccounts()).toBe(false);
+  t.runBackup();
+  expect(t.els['bk-age'].textContent).toContain('secours');
+  expect(await t.backupTo('share')).toBe(true);
+  const { data } = JSON.parse(await file.text());
+  expect(JSON.parse(data['patrimoine-accounts']).accounts).toEqual(t.S.accounts);
+  expect(data['patrimoine-immo-real']).toBe('[]');
+  expect(storage.getItem('patrimoine-accounts')).toBe('{"accounts":[]}');
+  expect(t.S.accountsSavePending).toBe(true);
+  expect(api.saveAccounts()).toBe(true);
+  expect(t.S.accountsSavePending).toBe(false);
+});
+
 afterEach(() => { vi.useRealTimers(); });
 
 // ═══════════════════════════════════════════════

@@ -28,17 +28,24 @@ function _saveFailed(what) {
 }
 
 // ── Sauvegarde données financières ──
+function activeAccountsRecord() {
+  return {
+    accounts:  S.accounts,
+    isDemo:    S.isDemo,
+    watchlist: S.watchlist,
+    targets:   S.targets,
+    user:      S.user,
+  };
+}
 function saveAccounts() {
   try {
-    localStorage.setItem(STORE_ACCOUNTS, JSON.stringify({
-      accounts:  S.accounts,
-      isDemo:    S.isDemo,
-      watchlist: S.watchlist,
-      targets:   S.targets,
-      user:      S.user,
-    }));
+    localStorage.setItem(STORE_ACCOUNTS, JSON.stringify(activeAccountsRecord()));
+    S.accountsSavePending = false;
     return true;
-  } catch(e) { return _saveFailed('Comptes'); }
+  } catch(e) {
+    S.accountsSavePending = true;
+    return _saveFailed('Comptes');
+  }
 }
 
 // ── Sauvegarde préférences ──

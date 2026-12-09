@@ -376,6 +376,10 @@ SCREEN_BIND.settings = function (el, id) {
       toast('Nom mis à jour');
     });
     el.querySelector('#js-demo-tog')?.addEventListener('click',()=>{
+      if (S.accountsSavePending && !saveAccounts()) {
+        runBackup();
+        return;
+      }
       if(S.isDemo){
         // Démo → réel : sauvegarde le slot démo, charge le slot réel
         localStorage.setItem(STORE_ACCOUNTS_DEMO, localStorage.getItem(STORE_ACCOUNTS)||'{}');
