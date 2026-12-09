@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.js';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Modales de position (js/modals/position.js) : autocomplete ticker / ISIN / recherche en ligne, ajout d'un titre, reprise d'un

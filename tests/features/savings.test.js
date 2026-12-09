@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.js';
 import { loadClassic } from '../helpers/load-classic.js';
 
 const taxEnv = loadClassic('js/features/tax-envelope.js', { exports: ['TAX_ENVELOPES'] });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.js';
 import { loadClassic } from '../helpers/load-classic.js';
 import { LOAN } from '../helpers/loan.js';
 

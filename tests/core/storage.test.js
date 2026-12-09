@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import '../../utils.js';                         // expose globalThis.PU
+import '../../src/utils.js';                         // expose globalThis.PU
 import { loadClassic } from '../helpers/load-classic.js';
 
 // localStorage factice (Map) : chaque test repart d'une instance neuve du vrai js/core/storage.js,

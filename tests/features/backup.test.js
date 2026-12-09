@@ -159,7 +159,7 @@ describe('date de dernière sauvegarde et rappel à 10 jours', () => {
 describe('garde-fou : chaque clé de stockage du code est sauvegardée ou exclue explicitement', () => {
   const files = (function walk(d) {
     return readdirSync(d).flatMap(n => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : p.endsWith('.js') ? [p] : []; });
-  })('js').concat(['mon-patrimoine.js']);
+  })('src/js').concat(['src/mon-patrimoine.js']);
   const keys = new Set(files.flatMap(f => [...readFileSync(f, 'utf8').matchAll(/'(patrimoine-[a-z0-9-]*)'/g)].map(m => m[1])));
   it('les clés trouvées commencent par le préfixe sauvegardé, ou figurent dans BACKUP_EXCLUDE', () => {
     expect(keys.size).toBeGreaterThan(8);
@@ -219,7 +219,7 @@ describe('date de dernière sauvegarde visible dans le menu ☰', () => {
     expect(m.drawerBackupRow()).not.toContain(' due');
   });
   it('le menu affiche la ligne et un toucher lance la sauvegarde', () => {
-    const src = readFileSync('js/core/shell.js', 'utf8');
+    const src = readFileSync('src/js/core/shell.js', 'utf8');
     expect(src).toContain('drawerBackupRow()');
     expect(src).toContain("if (e.target.closest('#js-drawer-backup')) { closeDrawer(); runBackup(); return; }");
   });

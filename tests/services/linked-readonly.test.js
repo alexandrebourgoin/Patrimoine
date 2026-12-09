@@ -38,7 +38,7 @@ describe('clés des comptes liés', () => {
     expect(L.linkedMask('')).toBe('');
   });
   it('« Supprimer tous les comptes » efface aussi les clés', () => {
-    const src = readFileSync('js/screens/settings.js', 'utf8');
+    const src = readFileSync('src/js/screens/settings.js', 'utf8');
     const reset = src.slice(src.indexOf("#js-reset-all"), src.indexOf('location.reload()', src.indexOf("#js-reset-all")));
     expect(reset).toContain('linkedKeysPrune([])');
   });
@@ -80,15 +80,15 @@ describe('compte lié : lecture seule côté données', () => {
       'js/modals/position.js': 'function openEditHolding',
     };   // l'import CSV a son propre refus (csv-import.js, testé dans csv-import-linked.test.js)
     for (const [f, sig] of Object.entries(entries)) {
-      const src = readFileSync(f, 'utf8'), i = src.indexOf(sig);
+      const src = readFileSync('src/' + f, 'utf8'), i = src.indexOf(sig);
       expect(i, f).toBeGreaterThan(-1);
       expect(src.slice(i, i + 700), f).toContain('linkedGuard');
     }
-    const order = readFileSync('js/modals/order.js', 'utf8');
+    const order = readFileSync('src/js/modals/order.js', 'utf8');
     expect(order.slice(order.indexOf('function openAddOrder'), order.indexOf('function openAddOrder') + 300)).toContain('linkedGuard');
   });
   it('l\'import CSV ne propose pas les comptes synchronisés', () => {
-    const src = readFileSync('js/services/csv-import.js', 'utf8');
+    const src = readFileSync('src/js/services/csv-import.js', 'utf8');
     const m = loadClassic('js/services/csv-import.js', { globals: { S: { accounts: [] }, esc: s => String(s) }, exports: ['csvAccountOptionsHTML'] });
     const html = m.csvAccountOptionsHTML([{ id: 'a', name: 'PEA' }, { id: 'e', name: 'eToro', sync: { provider: 'etoro' } }], null);
     expect(html).toContain('PEA');
@@ -96,7 +96,7 @@ describe('compte lié : lecture seule côté données', () => {
     expect(html).toContain('__new__');
   });
   it('la création d\'un compte lié est annulée si la fiche est fermée pendant la connexion', () => {
-    const src = readFileSync('js/screens/linked.js', 'utf8');
+    const src = readFileSync('src/js/screens/linked.js', 'utf8');
     const i = src.indexOf('await svc.sync(acc, { keys: _accLink.keys');
     expect(src.slice(i, i + 500)).toContain("classList.contains('show')");
   });

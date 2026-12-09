@@ -8,7 +8,7 @@ const sh = loadClassic('js/core/shell.js', {
   globals: { S, assistantAlertCount: () => 0, NAV_SCREENS: ['dashboard', 'comptes', 'recherche', 'analysis'] },
   exports: ['NAV_CATALOG', 'drawerRow', 'navLabel', 'moduleBarHTML'],
 });
-const titleOf = file => (readFileSync(file, 'utf8').match(/<div class="t-title">([^<]*)<\/div>/) || [])[1];
+const titleOf = file => (readFileSync('src/' + file, 'utf8').match(/<div class="t-title">([^<]*)<\/div>/) || [])[1];
 
 describe('libellés des modules', () => {
   it('le menu affiche exactement le libellé de la barre du bas, pour chaque raccourci', () => {
@@ -29,7 +29,7 @@ describe('libellés des modules', () => {
     ['immo', 'js/screens/immo.js'],
     ['stale', 'js/screens/stale.js'],
   ])('le titre de l\'écran %s vient de moduleBarHTML(clé) → navLabel : aucun nom écrit en dur', (key, file) => {
-    const src = readFileSync(file, 'utf8');
+    const src = readFileSync('src/' + file, 'utf8');
     expect(src).toContain(`moduleBarHTML('${key}'`);
     expect(src).not.toMatch(/<div class="t-title">/);
   });
@@ -37,7 +37,7 @@ describe('libellés des modules', () => {
     expect(sh.moduleBarHTML('orders')).toContain('<div class="top-bar-title">Ordres</div>');
   });
   it('aucun alias de libellé dans le menu (drawerRow passe par navLabel)', () => {
-    const src = readFileSync('js/core/shell.js', 'utf8');
+    const src = readFileSync('src/js/core/shell.js', 'utf8');
     const row = src.slice(src.indexOf('function drawerRow'), src.indexOf('function renderDrawer'));
     expect(row).toContain('navLabel(key)');
     expect(row).not.toMatch(/'(Ordres et alertes|DCA & objectifs|Assistant IA|Actualiser les cours|Masquer les montants)'/);
@@ -49,9 +49,9 @@ describe('titres des écrans principaux', () => {
     const shell = loadClassic('js/core/shell.js', { globals: { S, assistantAlertCount: () => 0 }, exports: ['renderTopBar'] });
     expect(shell.renderTopBar()).toContain('<div class="top-bar-title">Mon patrimoine</div>');
     expect(shell.renderTopBar('', 'Synthèse')).toContain('<div class="top-bar-title">Synthèse</div>');
-    expect(readFileSync('js/screens/accounts.js', 'utf8')).toContain("navLabel('comptes'))");
-    expect(readFileSync('js/screens/search.js', 'utf8')).toContain("renderTopBar('', navLabel('recherche'))");
-    expect(readFileSync('js/screens/analysis.js', 'utf8')).toContain("renderTopBar('', navLabel('analysis'))");
-    expect(readFileSync('js/screens/dashboard.js', 'utf8')).not.toContain('navLabel(\'dashboard\')');
+    expect(readFileSync('src/js/screens/accounts.js', 'utf8')).toContain("navLabel('comptes'))");
+    expect(readFileSync('src/js/screens/search.js', 'utf8')).toContain("renderTopBar('', navLabel('recherche'))");
+    expect(readFileSync('src/js/screens/analysis.js', 'utf8')).toContain("renderTopBar('', navLabel('analysis'))");
+    expect(readFileSync('src/js/screens/dashboard.js', 'utf8')).not.toContain('navLabel(\'dashboard\')');
   });
 });

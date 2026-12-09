@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 // utils.js est un script classique (pas d'exports ES) : il expose globalThis.PU,
 // exactement comme dans le navigateur — les tests testent donc le VRAI code de prod.
-import './utils.js';
+import '../src/utils.js';
 const {
   toRefCcy, accSum, accCash, accTotal, recalcHolding, computeRealizedPnL,
   fmtPct, pctClass, timeSince, initials, mkTx, fxSubText, esc, dayKey,

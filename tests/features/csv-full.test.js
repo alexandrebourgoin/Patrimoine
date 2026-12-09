@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.js';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Import / export CSV « Mon Patrimoine » (js/features/csv-full.js), avec les VRAIES règles de l'application

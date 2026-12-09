@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.js';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Blocs d'affichage de la performance sur l'écran du compte, avec les VRAIS modules de calcul.

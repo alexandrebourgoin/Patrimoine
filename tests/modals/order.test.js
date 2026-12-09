@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.js';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 
 // Modale d'ajout / modification d'un mouvement (js/modals/order.js), avec le VRAI contrôle chronologique.

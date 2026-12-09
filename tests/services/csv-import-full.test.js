@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.js';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Import / export CSV au format « Mon Patrimoine » côté application (js/services/csv-import.js) : aperçu, confirmation,

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 // js/data/securities.js est un script classique (const globales, pas d'exports).
 // On l'évalue tel quel pour tester le VRAI fichier livré dans la PWA.
-const SRC = readFileSync(new URL('../../js/data/securities.js', import.meta.url), 'utf8');
+const SRC = readFileSync(new URL('../../src/js/data/securities.js', import.meta.url), 'utf8');
 const { SECURITIES_DB, YAHOO_MAP, CG_IDS, ISIN_MAP, yahooSymbolFor } =
   new Function(`${SRC}; return { SECURITIES_DB, YAHOO_MAP, CG_IDS, ISIN_MAP, yahooSymbolFor };`)();
 

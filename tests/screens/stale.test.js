@@ -104,16 +104,16 @@ describe('écran « Non synchro »', () => {
 });
 
 describe('raccordement', () => {
-  const html = readFileSync('mon-patrimoine.html', 'utf8');
+  const html = readFileSync('src/mon-patrimoine.html', 'utf8');
   it('écran déclaré, script chargé après shell.js et prices.js, précaché', () => {
     expect(html).toContain('<div id="s-stale"');
     const i = html.indexOf('js/screens/stale.js');
     expect(i).toBeGreaterThan(html.indexOf('js/core/shell.js'));
     expect(i).toBeGreaterThan(html.indexOf('js/services/prices.js'));
-    expect(readFileSync('sw.js', 'utf8')).toContain("'./js/screens/stale.js'");
+    expect(readFileSync('src/sw.js', 'utf8')).toContain("'./js/screens/stale.js'");
   });
   it('le cache local (applyPrices) ne rafraîchit ni priceAt ni quoteAt', () => {
-    const src = readFileSync('js/services/prices.js', 'utf8');
+    const src = readFileSync('src/js/services/prices.js', 'utf8');
     const apply = src.slice(src.indexOf('function applyPrices'), src.indexOf('function applyPrices') + 400);
     expect(apply).not.toContain('priceAt');
     expect(apply).not.toContain('quoteAt');
@@ -121,7 +121,7 @@ describe('raccordement', () => {
     expect((src.match(/quoteAt ?= ?quote(Time\(|At)/g) || []).length).toBe(3);
   });
   it('écran Compte : la ligne d\'une position non synchro est marquée « ⚠ cours obsolète »', () => {
-    const src = readFileSync('js/screens/account.js', 'utf8');
+    const src = readFileSync('src/js/screens/account.js', 'utf8');
     expect(src).toContain('const stale   = priceStale(h);');
     expect(src).toContain("⚠ cours obsolète");
   });
@@ -168,14 +168,14 @@ describe('cours saisi à la main (h.manualPrice)', () => {
     expect(btcEur.currentPrice).toBe(1);
   });
   it('l\'actualisation en ligne ignore les cours saisis à la main (globale et titre seul)', () => {
-    const src = readFileSync('js/services/prices.js', 'utf8');
+    const src = readFileSync('src/js/services/prices.js', 'utf8');
     expect(src).toContain('const allH = S.accounts.flatMap(a => a.holdings).filter(h => !priceLocked(h));');
     const single = src.slice(src.indexOf('async function fetchTickerPrice'), src.indexOf('await _fetchSinglePrice(yhSym, cgId,'));
     expect(single).toContain('if (isManualPrice(h))');
   });
   it('se règle dans la fiche « Modifier » d\'une position, et se retire', () => {
-    expect(readFileSync('mon-patrimoine.html', 'utf8')).toContain('id="eh-manual-tog"');
-    const src = readFileSync('js/modals/position.js', 'utf8');
+    expect(readFileSync('src/mon-patrimoine.html', 'utf8')).toContain('id="eh-manual-tog"');
+    const src = readFileSync('src/js/modals/position.js', 'utf8');
     expect(src).toContain("_ehManual=h.manualPrice===true;");
     expect(src).toContain('h.manualPrice=true; }');
     expect(src).toContain('else { delete h.manualPrice; delete h.manualAt; }');
@@ -184,7 +184,7 @@ describe('cours saisi à la main (h.manualPrice)', () => {
 
 describe('finitions SPEC-01b', () => {
   it('écran Compte : l\'âge affiché est celui de la cotation (quoteAt), pas de la réception', () => {
-    const src = readFileSync('js/screens/account.js', 'utf8');
+    const src = readFileSync('src/js/screens/account.js', 'utf8');
     expect(src).toContain('priceAgeLabel(h.quoteAt)');
     expect(src).not.toContain('priceAgeLabel(h.priceAt)');
   });

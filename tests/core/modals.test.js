@@ -37,7 +37,7 @@ describe('registre de modales', () => {
 
 // ── Garde-fou sur le code réel : plus d'oubli possible ──
 // (cas déjà arrivé : edit-holding-sheet n'était dans aucune des deux listes → le retour Android ne la fermait pas)
-const root = fileURLToPath(new URL('../../', import.meta.url));
+const root = fileURLToPath(new URL('../../src/', import.meta.url));
 const read = f => readFileSync(join(root, f), 'utf8');
 const walk = d => readdirSync(join(root, d)).flatMap(n => {
   const rel = `${d}/${n}`;

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 // (fichier absent de SHELL = app cassée hors-ligne ; chemin faux = installation du SW échouée ;
 //  version et cache désalignés = « la mise à jour ne prend pas »).
 // fileURLToPath : URL.pathname garderait les espaces encodés (%20) du chemin Windows.
-const root = fileURLToPath(new URL('../../', import.meta.url));
+const root = fileURLToPath(new URL('../../src/', import.meta.url));
 const read = f => readFileSync(join(root, f), 'utf8');
 
 const sw = read('sw.js');

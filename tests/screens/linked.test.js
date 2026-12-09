@@ -35,7 +35,7 @@ describe('compte lié : écran', () => {
 describe('compte lié : saisie de la clé', () => {
   it('l utilisateur est prévenu que la clé passe par le proxy des cours, sans y être gardée', async () => {
     const { readFileSync } = await import('node:fs');
-    const html = readFileSync('mon-patrimoine.html', 'utf8');
+    const html = readFileSync('src/mon-patrimoine.html', 'utf8');
     const sheet = html.slice(html.indexOf('id="ls-key"'), html.indexOf('id="ls-ok"'));
     expect(sheet).toContain('passe par le proxy des cours');
     expect(sheet).toContain('sans la garder');

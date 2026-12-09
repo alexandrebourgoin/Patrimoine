@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const src = readFileSync('js/screens/account.js', 'utf8');
+const src = readFileSync('src/js/screens/account.js', 'utf8');
 const fns = src.slice(src.indexOf('function pendingOrdersByHolding'), src.indexOf('function renderHoldsHTML'));
 const load = oaRead => new Function('oaRead', 'esc', 'fmtNative', fns + '\nreturn { pendingOrdersByHolding, pendingOrderChipHTML };')(
   oaRead, s => String(s), (v, c) => `${v} ${c}`);

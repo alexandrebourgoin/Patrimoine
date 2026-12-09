@@ -125,10 +125,10 @@ describe('fiche du titre : source du cours et accès direct à « Trouver le cou
     expect(X.symbolSourceInfo({ ticker: 'EUR', type: 'Cash' }, deps())).toBe(null);
   });
   it('branché sur la fiche du titre ; un choix rafraîchit la fiche', () => {
-    const stock = readFileSync('js/screens/stock.js', 'utf8');
+    const stock = readFileSync('src/js/screens/stock.js', 'utf8');
     expect(stock).toContain('symbolSourceInfo(h)');
     expect(stock).toContain('openSymbolSheet(a,hh,');
-    const stale = readFileSync('js/screens/stale.js', 'utf8');
+    const stale = readFileSync('src/js/screens/stale.js', 'utf8');
     expect(stale.match(/S\.screen === 'stock'\) renderScreen\(S\.screen\)/g).length).toBe(2);   // changer de titre, cours saisi
     expect(stale).toContain("if (!done && ['stale', 'stock', 'account'].includes(S.screen))");   // choisir une cotation (_symRerender)
   });
@@ -162,8 +162,8 @@ describe('changer de titre : toute la position change, pas la cotation de l\'anc
       .toBe('PEA : actions européennes uniquement');
   });
   it('branché : fiche du titre synchronisé → mode « retitle » ; seule la cotation du NOUVEAU ticker est mémorisée', () => {
-    expect(readFileSync('js/screens/stock.js', 'utf8')).toContain("openSymbolSheet(a,hh,symbolSourceInfo(hh)?.state==='live'?'retitle':'')");
-    const st = readFileSync('js/screens/stale.js', 'utf8');
+    expect(readFileSync('src/js/screens/stock.js', 'utf8')).toContain("openSymbolSheet(a,hh,symbolSourceInfo(hh)?.state==='live'?'retitle':'')");
+    const st = readFileSync('src/js/screens/stale.js', 'utf8');
     const fn = st.slice(st.indexOf('function symbolSheetRetitle'), st.indexOf('function symbolSheetManual'));
     expect(fn).toContain('symbolSet(h.ticker, symbolEntry(c));');
     expect(fn.indexOf('Object.assign(h, r.fields)')).toBeLessThan(fn.indexOf('symbolSet(h.ticker'));
@@ -173,7 +173,7 @@ describe('changer de titre : toute la position change, pas la cotation de l\'anc
 
 describe('ajout de position : la cotation choisie remplit aussi le pays', () => {
   it('base des titres, sinon place de cotation', () => {
-    const pos = readFileSync('js/modals/position.js', 'utf8');
+    const pos = readFileSync('src/js/modals/position.js', 'utf8');
     const fn = pos.slice(pos.indexOf('function pickCandidate'), pos.indexOf("tickerInp.addEventListener('input'"));
     expect(fn).toContain('(db&&db.country)||symbolCountryOf(c)');
     expect(fn).toContain("document.getElementById('pos-country').value=ctry");
@@ -200,7 +200,7 @@ describe('« Changer de titre » vers une autre devise : la confirmation passe d
     c.click('confirm-cancel'); expect([ok, ko]).toEqual([1, 2]);
   });
   it('la fenêtre « Trouver le cours » se masque avant la confirmation et revient si on annule', () => {
-    const st = readFileSync('js/screens/stale.js', 'utf8');
+    const st = readFileSync('src/js/screens/stale.js', 'utf8');
     const fn = st.slice(st.indexOf('function symbolSheetRetitle'), st.indexOf('function symbolSheetManual'));
     const acc = { id: 'a1', holdings: [{ id: 'h1', ticker: 'TTE', name: 'Total', currency: 'EUR' }] };
     const shown = [], confirms = [];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.js';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Les données de démonstration doivent respecter les règles des comptes (sinon elles les contournent en silence :

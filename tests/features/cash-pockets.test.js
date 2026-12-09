@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.js';
 import { loadClassic } from '../helpers/load-classic.js';
 
 const C = loadClassic('js/features/cash-pockets.js', {

@@ -50,7 +50,7 @@ describe('rendu avec des valeurs hostiles', () => {
 
 // Garde-fou sur le source : ces motifs ne doivent pas revenir sans esc().
 describe('garde-fou source', () => {
-  const read = f => readFileSync(f, 'utf8');
+  const read = f => readFileSync('src/' + f, 'utf8');
   const files = ['js/screens/account.js', 'js/screens/search.js', 'js/screens/dashboard.js', 'js/screens/stock.js', 'js/screens/settings.js'];
 
   it('aucun ticker tronqué ni data-ticker brut dans un gabarit', () => {

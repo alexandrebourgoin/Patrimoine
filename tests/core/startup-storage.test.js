@@ -22,7 +22,7 @@ function startApp(store) {
     lockArmed: () => false, setTimeout() {}, maybeRemindBackup() {}, CHANGELOG: {},
   });
   for (const file of ['utils.js', 'js/features/account-rules.js', 'js/features/wealth.js', 'js/core/storage.js', 'mon-patrimoine.js']) {
-    runInContext(readFileSync(new URL('../../' + file, import.meta.url), 'utf8'), context, { filename: file });
+    runInContext(readFileSync(new URL('../../src/' + file, import.meta.url), 'utf8'), context, { filename: file });
   }
   return context;
 }

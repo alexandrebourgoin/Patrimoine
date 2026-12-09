@@ -465,7 +465,7 @@ describe('DCA : écrans, accueil, projection', () => {
     expect(html).toContain('js-goal-add');
   });
   it('objectif enregistré ou supprimé : l écran affiché est redessiné sans remonter en haut (Synthèse : section tout en bas)', () => {
-    const src = readFileSync('js/features/dca.js', 'utf8');
+    const src = readFileSync('src/js/features/dca.js', 'utf8');
     expect(src.match(/_dcaRerender\(\)/g).length).toBeGreaterThanOrEqual(2);
     expect(src).toContain("renderKeepScroll(S.screen)");
   });

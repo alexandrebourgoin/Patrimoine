@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.js';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Réponses d'exemple au format de la documentation eToro (api-portal.etoro.com, 26/11/2026), sans réseau.

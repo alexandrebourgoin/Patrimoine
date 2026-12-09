@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import '../../utils.js';   // expose PU (PU.dayKey : date locale)
+import '../../src/utils.js';   // expose PU (PU.dayKey : date locale)
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Tables de référence réelles (ISIN → ticker, base de titres) injectées comme dans le navigateur.

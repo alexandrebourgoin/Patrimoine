@@ -33,7 +33,7 @@ describe('barre « Retour » des écrans secondaires', () => {
   it.each([
     'js/screens/account.js', 'js/screens/stock.js', 'js/screens/watch.js', 'js/screens/immo.js',
   ])('écran de détail %s : barre « Retour » + burger (backBarHTML)', (f) => {
-    const src = readFileSync(f, 'utf8');
+    const src = readFileSync('src/' + f, 'utf8');
     expect(src).toContain('backBarHTML(');
     expect(src).not.toContain('class="back tap"');
   });
@@ -41,7 +41,7 @@ describe('barre « Retour » des écrans secondaires', () => {
     ['orders', 'js/screens/orders.js'], ['immo', 'js/screens/immo.js'], ['dca', 'js/features/dca.js'],
     ['assistant', 'js/screens/assistant.js'], ['settings', 'js/screens/settings.js'], ['stale', 'js/screens/stale.js'],
   ])('écran de module %s : nom du module + burger, sans « Retour » (moduleBarHTML)', (key, f) => {
-    const src = readFileSync(f, 'utf8');
+    const src = readFileSync('src/' + f, 'utf8');
     expect(src).toContain(`moduleBarHTML('${key}'`);
     expect(src).not.toContain('class="back tap"');
   });

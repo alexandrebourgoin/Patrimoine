@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const css = readFileSync('mon-patrimoine.css', 'utf8');
+const css = readFileSync('src/mon-patrimoine.css', 'utf8');
 describe('fenêtres défilantes', () => {
   it('toutes les fenêtres du bas : hauteur limitée à l\'écran visible et défilement', () => {
     expect(css).toContain('.add-modal-sheet,.modal-sheet,.confirm-sheet,.acc-action-sheet,.rename-sheet{max-height:92vh;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain');

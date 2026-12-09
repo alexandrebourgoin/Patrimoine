@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.js';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Réseau de js/services/prices.js : taux de change, rafraîchissement en masse (fetchLivePrices), cours d'un titre,

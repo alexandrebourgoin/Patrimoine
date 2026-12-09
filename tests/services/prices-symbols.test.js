@@ -11,7 +11,7 @@ describe('liste de symboles pour une URL', () => {
     expect(symbolsParam([])).toBe('');
   });
   it('plus aucune liste de symboles jointe sans encodage dans une URL', () => {
-    const src = readFileSync('js/services/prices.js', 'utf8');
+    const src = readFileSync('src/js/services/prices.js', 'utf8');
     expect(src).not.toMatch(/'\?symbols=' \+ yahooSymbols\.join/);
     expect(src).not.toMatch(/quote\/\$\{yahooSymbols\.join/);
   });

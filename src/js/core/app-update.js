@@ -152,7 +152,7 @@ async function forceAppUpdate() {
 // ═══════════════════════════════════════════════
 // SERVICE WORKER (PWA)
 // ═══════════════════════════════════════════════
-if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !window.PATRIMOINE_DEV) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (_swHadController || _updating) _reloadForNewVersion();
   });

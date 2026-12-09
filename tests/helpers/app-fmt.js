@@ -1,4 +1,4 @@
-import '../../utils.js';
+import '../../src/utils.js';
 
 // Helpers d'affichage et de calcul identiques à ceux de mon-patrimoine.js (même PU, mêmes taux), pour les tests d'écrans.
 // `S` est lu à l'appel (devise, confidentialité) : le test le modifie librement.

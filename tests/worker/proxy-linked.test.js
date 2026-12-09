@@ -1,6 +1,6 @@
 // Route ?api= du proxy des cours (proxy-worker.js) : seuls les appels déclarés relayés, clés transmises sans cache
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import worker from '../../proxy-worker.js';
+import worker from '../../worker/proxy-worker.js';
 
 const req = (q, headers = {}, method = 'GET') => new Request('https://prix.dev/?' + q, { method, headers });
 afterEach(() => vi.unstubAllGlobals());

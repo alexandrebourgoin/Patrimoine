@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import '../../utils.js';                         // expose globalThis.PU (comme dans le navigateur)
+import '../../src/utils.js';                         // expose globalThis.PU (comme dans le navigateur)
 import { loadClassic } from '../helpers/load-classic.js';
 
 const S = { isDemo: false, _histCache: {}, total: 0, wealth: [] };
