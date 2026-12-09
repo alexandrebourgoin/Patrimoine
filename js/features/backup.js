@@ -55,7 +55,8 @@ function buildBackup(storage, now = Date.now(), appVersion = '') {
 
 // Retourne le nombre de comptes du portefeuille actif. Les copies réel/démo
 // sont vérifiées séparément, sans compter deux fois les mêmes comptes.
-function validateBackup(b) {
+function readBackupFile(text) {
+  const b = _bkJson(text);
   if (!b || typeof b !== 'object') throw new Error('Fichier illisible : ce n\'est pas une sauvegarde JSON');
   if (b.app !== BACKUP_APP || typeof b.data !== 'object' || b.data === null) {
     if (Array.isArray(b.accounts)) throw new Error('Ancien format d\'export (avant la version 1.11.114) : restauration non prise en charge');
@@ -63,18 +64,23 @@ function validateBackup(b) {
   }
   if (b.format > BACKUP_FORMAT) throw new Error('Sauvegarde faite par une version plus récente de l\'application : mettez-la à jour');
   if (!Number.isInteger(b.format) || b.format < 1 || Array.isArray(b.data)) throw new Error('Format de sauvegarde invalide');
-  const keys = Object.keys(b.data);
+  const { data, activeCount } = validateBackupData(b.data);
+  return { backup: { ...b, data }, activeCount };
+}
+
+function validateBackupData(rawData) {
+  const keys = Object.keys(rawData);
   if (!keys.length) throw new Error('Sauvegarde vide');
   for (const k of keys) {
-    if (!k.startsWith(BACKUP_PREFIX) || typeof b.data[k] !== 'string') throw new Error('Sauvegarde corrompue (' + k + ')');
+    if (!k.startsWith(BACKUP_PREFIX) || typeof rawData[k] !== 'string') throw new Error('Sauvegarde corrompue (' + k + ')');
   }
   const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const recordList = value => Array.isArray(value) && value.every(isRecord);
-  const data = { ...b.data };
+  const data = { ...rawData };
   let activeCount = 0;
   for (const key of ['patrimoine-data', 'patrimoine-accounts', 'patrimoine-accounts-real', 'patrimoine-accounts-demo', _BK_SETTINGS]) {
-    if (!(key in b.data)) continue;
-    const value = _bkJson(b.data[key]);
+    if (!(key in data)) continue;
+    const value = _bkJson(data[key]);
     const invalid = () => { throw new Error('Bloc de sauvegarde illisible (' + key + ')'); };
     const slot = key === 'patrimoine-accounts-real' || key === 'patrimoine-accounts-demo';
     const legacy = key === 'patrimoine-data';
@@ -96,11 +102,11 @@ function validateBackup(b) {
     }
     if (!slot) activeCount = accounts.length;
   }
-  return { backup: { ...b, data }, activeCount };
+  return { data, activeCount };
 }
 
 function parseBackup(text) {
-  return validateBackup(_bkJson(text)).backup;
+  return readBackupFile(text).backup;
 }
 
 // Après une restauration : les clés des comptes liés (js/services/linked.js, hors sauvegarde) ne sont gardées que pour
@@ -118,7 +124,7 @@ function _bkPruneLinkedKeys(storage) {
 // Remplace les données de l'appareil par celles de la sauvegarde. Les clés exclues (caches…) et les réglages privés
 // de l'appareil sont conservés. Renvoie le nombre de clés restaurées.
 function restoreBackup(storage, backup) {
-  backup = validateBackup(backup).backup;
+  backup = { data: validateBackupData(backup.data).data };
   // Même un fichier sans préférences doit passer par la conservation des champs privés.
   if (!(_BK_SETTINGS in backup.data) && storage.getItem(_BK_SETTINGS) !== null) backup.data[_BK_SETTINGS] = '{}';
   const current = _bkJson(storage.getItem(_BK_SETTINGS)) || {};
@@ -246,7 +252,7 @@ function restoreBackupFromFile(file) {
   const reader = new FileReader();
   reader.onload = () => {
     let b, count;
-    try { ({ backup: b, activeCount: count } = validateBackup(_bkJson(String(reader.result)))); }
+    try { ({ backup: b, activeCount: count } = readBackupFile(String(reader.result))); }
     catch (e) { toast(e.message); return; }
     const when = b.exportedAt ? new Date(b.exportedAt).toLocaleDateString('fr-FR') : 'date inconnue';
     openConfirm(`Remplacer toutes les données de cet appareil par la sauvegarde du ${when} ? Portefeuille actif : ${count} compte${count > 1 ? 's' : ''}. Faites d'abord une sauvegarde si vous voulez garder les données actuelles.`, () => {
