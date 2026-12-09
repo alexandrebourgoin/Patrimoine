@@ -270,9 +270,10 @@ describe('restoreBackupFromFile : restauration depuis un fichier', () => {
     t.restoreBackupFromFile(asFile(goodFile({ data: {
       'patrimoine-accounts': '{"accounts":[{"id":"a1"},{"id":"a2"}]}',
       'patrimoine-accounts-demo': '[{"id":"d1"}]',
-      'patrimoine-accounts-real': 'illisible',
+      'patrimoine-accounts-real': '{}',
     } })));
     await vi.waitFor(() => expect(t.hold.confirm).toBeTypeOf('function'));
+    expect(t.hold.msg).toContain('Portefeuille actif : 2 comptes');
     vi.useFakeTimers();
     t.hold.confirm();
     expect(linkedKeysPrune).toHaveBeenCalledTimes(1);

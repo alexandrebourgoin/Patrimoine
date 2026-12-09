@@ -53,20 +53,50 @@ function buildBackup(storage, now = Date.now(), appVersion = '') {
   return { app: BACKUP_APP, format: BACKUP_FORMAT, appVersion, exportedAt: new Date(now).toISOString(), data };
 }
 
-// Lit le texte d'un fichier de sauvegarde ; lève une Error au message lisible s'il n'est pas utilisable.
-function parseBackup(text) {
-  const b = _bkJson(text);
+// Retourne le nombre de comptes du portefeuille actif. Les copies réel/démo
+// sont vérifiées séparément, sans compter deux fois les mêmes comptes.
+function validateBackup(b) {
   if (!b || typeof b !== 'object') throw new Error('Fichier illisible : ce n\'est pas une sauvegarde JSON');
   if (b.app !== BACKUP_APP || typeof b.data !== 'object' || b.data === null) {
     if (Array.isArray(b.accounts)) throw new Error('Ancien format d\'export (avant la version 1.11.114) : restauration non prise en charge');
     throw new Error('Ce fichier n\'est pas une sauvegarde de Mon patrimoine');
   }
   if (b.format > BACKUP_FORMAT) throw new Error('Sauvegarde faite par une version plus récente de l\'application : mettez-la à jour');
+  if (!Number.isInteger(b.format) || b.format < 1 || Array.isArray(b.data)) throw new Error('Format de sauvegarde invalide');
   const keys = Object.keys(b.data);
   if (!keys.length) throw new Error('Sauvegarde vide');
   for (const k of keys) {
     if (!k.startsWith(BACKUP_PREFIX) || typeof b.data[k] !== 'string') throw new Error('Sauvegarde corrompue (' + k + ')');
   }
+  const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const recordList = value => Array.isArray(value) && value.every(isRecord);
+  let activeCount = 0;
+  for (const key of ['patrimoine-data', 'patrimoine-accounts', 'patrimoine-accounts-real', 'patrimoine-accounts-demo', _BK_SETTINGS]) {
+    if (!(key in b.data)) continue;
+    const value = _bkJson(b.data[key]);
+    const invalid = () => { throw new Error('Bloc de sauvegarde illisible (' + key + ')'); };
+    const slot = key === 'patrimoine-accounts-real' || key === 'patrimoine-accounts-demo';
+    if (!isRecord(value) && !(slot && Array.isArray(value))) invalid();
+    if (key === _BK_SETTINGS) continue;
+    // Un ancien emplacement inactif jamais utilisé peut contenir « {} ».
+    if (slot && isRecord(value) && !Object.keys(value).length) continue;
+    const accounts = Array.isArray(value) ? value : value.accounts;
+    if (!recordList(accounts)) invalid();
+    for (const a of accounts) {
+      if (a.holdings !== undefined && !recordList(a.holdings)) invalid();
+      if (a.cashflows !== undefined && !recordList(a.cashflows)) invalid();
+      for (const h of a.holdings || []) {
+        if (h.transactions !== undefined && !recordList(h.transactions)) invalid();
+      }
+    }
+    if (!slot) activeCount = accounts.length;
+  }
+  return activeCount;
+}
+
+function parseBackup(text) {
+  const b = _bkJson(text);
+  validateBackup(b);
   return b;
 }
 
@@ -85,6 +115,7 @@ function _bkPruneLinkedKeys(storage) {
 // Remplace les données de l'appareil par celles de la sauvegarde. Les clés exclues (caches…) et les réglages privés
 // de l'appareil sont conservés. Renvoie le nombre de clés restaurées.
 function restoreBackup(storage, backup) {
+  validateBackup(backup);
   const current = _bkJson(storage.getItem(_BK_SETTINGS)) || {};
   _bkKeys(storage).forEach(k => storage.removeItem(k));
   Object.entries(backup.data).forEach(([k, raw]) => {
@@ -209,11 +240,11 @@ function restoreBackupFromFile(file) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
-    let b;
-    try { b = parseBackup(String(reader.result)); }
+    let b, count;
+    try { b = _bkJson(String(reader.result)); count = validateBackup(b); }
     catch (e) { toast(e.message); return; }
     const when = b.exportedAt ? new Date(b.exportedAt).toLocaleDateString('fr-FR') : 'date inconnue';
-    openConfirm(`Remplacer toutes les données de cet appareil par la sauvegarde du ${when} ? Faites d'abord une sauvegarde si vous voulez garder les données actuelles.`, () => {
+    openConfirm(`Remplacer toutes les données de cet appareil par la sauvegarde du ${when} ? Portefeuille actif : ${count} compte${count > 1 ? 's' : ''}. Faites d'abord une sauvegarde si vous voulez garder les données actuelles.`, () => {
       try { restoreBackup(localStorage, b); }
       catch (e) { toast('Restauration impossible : ' + (e?.message || e)); return; }
       toast('Sauvegarde restaurée ✓ — rechargement…');

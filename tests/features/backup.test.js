@@ -63,6 +63,19 @@ describe('export', () => {
 });
 
 describe('restauration', () => {
+  it.each([
+    ['patrimoine-accounts', 'incomplet'],
+    ['patrimoine-accounts', '{"accounts":[{"holdings":[{"transactions":{}}]}]}'],
+    ['patrimoine-accounts-real', '{"accounts":null}'],
+    ['patrimoine-settings', '[]'],
+  ])('refuse le bloc %s avant toute écriture', (key, raw) => {
+    const dst = device(), before = dst.dump();
+    const backup = bk.buildBackup(dst, NOW);
+    backup.data[key] = raw;
+    expect(() => bk.parseBackup(JSON.stringify(backup))).toThrow(key);
+    expect(() => bk.restoreBackup(dst, backup)).toThrow(key);
+    expect(dst.dump()).toEqual(before);
+  });
   it('aller-retour : un appareil vide retrouve exactement les mêmes données', () => {
     const src = device();
     const file = JSON.stringify(bk.buildBackup(src, NOW));
