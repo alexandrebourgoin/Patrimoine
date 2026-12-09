@@ -17,16 +17,18 @@ function makeDom() {
 }
 
 describe('Apports / retraits : devise par mouvement', () => {
-  let S, dom, toasts, api, acc;
+  let S, dom, toasts, api, acc, confirmation;
   beforeEach(() => {
     acc = { id: 'a1', currency: 'EUR', cashflows: [], holdings: [], value: 0 };
     S = { currency: 'EUR', accounts: [acc] };
     dom = makeDom(); toasts = [];
+    for (const id of ['cf-modal-sheet', 'cf-modal-bg']) dom.document.getElementById(id).style = {};
     api = loadClassic('js/modals/cashflow.js', {
       globals: {
         S, document: dom.document, PU: globalThis.PU, FX_RATES: { EUR: 1, USD: 1.08, GBP: 1.16 }, _dayKey: () => '2026-11-24', esc: s => String(s), fmtDate: d => d,
         maskedNative: (v, c) => `${v} ${c}`, toast: m => toasts.push(m), accTotal: () => 42, renderScreen() {}, refreshMain() {}, registerModal() {},
         ...SAV, ...taxEnv, toRefCcy: v => v, masked: v => String(v),
+        dgClean() {}, openConfirm(message, confirm, label, cancel) { confirmation = { message, confirm, label, cancel }; },
       },
       exports: ['openCfModal', 'renderCfList', 'cfEdit'],
     });
@@ -143,6 +145,15 @@ describe('Apports / retraits : devise par mouvement', () => {
     list.querySelector('[data-cfedit]').click();
     expect(dom.els['cf-amount'].value).toBe('20');
     list.querySelector('[data-cfdel]').click();
+    expect(confirmation.message).toContain('Retrait · 20 EUR · 2024-02-01');
+    expect(acc.cashflows).toHaveLength(2);
+    expect(dom.els['cf-modal-sheet'].style.visibility).toBe('hidden');
+    confirmation.cancel();
+    expect(dom.els['cf-modal-sheet'].style.visibility).toBe('');
+    expect(dom.els['cf-amount'].value).toBe('20');
+    expect(acc.cashflows).toHaveLength(2);
+    list.querySelector('[data-cfdel]').click();
+    confirmation.confirm();
     expect(acc.cashflows).toEqual([older]);
     expect(dom.els['cf-submit'].textContent).toBe('Enregistrer');
   });
