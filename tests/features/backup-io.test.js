@@ -212,6 +212,7 @@ describe('restoreBackupFromFile : restauration depuis un fichier', () => {
     const t = make();
     t.restoreBackupFromFile(asFile(goodFile()));
     await vi.waitFor(() => expect(t.openConfirm).toHaveBeenCalled());
+    expect(t.hold.msg).toContain('Portefeuille actif : 1 compte.');
     expect(t.storage.dump()['patrimoine-accounts']).toContain('ancien');
     expect(t.location.reload).not.toHaveBeenCalled();
   });
@@ -225,6 +226,7 @@ describe('restoreBackupFromFile : restauration depuis un fichier', () => {
 
   it.each([
     ['pas du json', 'Fichier illisible'],
+    [goodFile({ data: { 'patrimoine-accounts-real': '[null]' } }), 'patrimoine-accounts-real'],
     ['{"foo":1}', 'pas une sauvegarde de Mon patrimoine'],
     [JSON.stringify({ app: 'mon-patrimoine', format: 9, data: { 'patrimoine-x': '1' } }), 'plus récente'],
   ])('fichier inutilisable (%#) : message clair, aucune confirmation, données intactes', async (content, message) => {

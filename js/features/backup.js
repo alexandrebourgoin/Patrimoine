@@ -70,18 +70,23 @@ function validateBackup(b) {
   }
   const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const recordList = value => Array.isArray(value) && value.every(isRecord);
+  const data = { ...b.data };
   let activeCount = 0;
   for (const key of ['patrimoine-data', 'patrimoine-accounts', 'patrimoine-accounts-real', 'patrimoine-accounts-demo', _BK_SETTINGS]) {
     if (!(key in b.data)) continue;
     const value = _bkJson(b.data[key]);
     const invalid = () => { throw new Error('Bloc de sauvegarde illisible (' + key + ')'); };
     const slot = key === 'patrimoine-accounts-real' || key === 'patrimoine-accounts-demo';
-    if (!isRecord(value) && !(slot && Array.isArray(value))) invalid();
+    const legacy = key === 'patrimoine-data';
+    const bareAccounts = (slot || key === 'patrimoine-accounts') && Array.isArray(value);
+    if (!isRecord(value) && !bareAccounts) invalid();
     if (key === _BK_SETTINGS) continue;
-    // Un ancien emplacement inactif jamais utilisé peut contenir « {} ».
-    if (slot && isRecord(value) && !Object.keys(value).length) continue;
-    const accounts = Array.isArray(value) ? value : value.accounts;
+    // L'ancien bloc mixte pouvait ne contenir que les préférences.
+    const emptyRecord = isRecord(value) && !('accounts' in value) && (legacy || !Object.keys(value).length);
+    const accounts = bareAccounts ? value : emptyRecord ? [] : value.accounts;
     if (!recordList(accounts)) invalid();
+    // Le démarrage et le changement de mode lisent un objet avec « accounts ».
+    if (bareAccounts) data[key] = JSON.stringify({ accounts, isDemo: key === 'patrimoine-accounts-demo' });
     for (const a of accounts) {
       if (a.holdings !== undefined && !recordList(a.holdings)) invalid();
       if (a.cashflows !== undefined && !recordList(a.cashflows)) invalid();
@@ -91,13 +96,11 @@ function validateBackup(b) {
     }
     if (!slot) activeCount = accounts.length;
   }
-  return activeCount;
+  return { backup: { ...b, data }, activeCount };
 }
 
 function parseBackup(text) {
-  const b = _bkJson(text);
-  validateBackup(b);
-  return b;
+  return validateBackup(_bkJson(text)).backup;
 }
 
 // Après une restauration : les clés des comptes liés (js/services/linked.js, hors sauvegarde) ne sont gardées que pour
@@ -115,8 +118,10 @@ function _bkPruneLinkedKeys(storage) {
 // Remplace les données de l'appareil par celles de la sauvegarde. Les clés exclues (caches…) et les réglages privés
 // de l'appareil sont conservés. Renvoie le nombre de clés restaurées.
 function restoreBackup(storage, backup) {
-  validateBackup(backup);
+  backup = validateBackup(backup).backup;
   const current = _bkJson(storage.getItem(_BK_SETTINGS)) || {};
+  // Même un fichier sans préférences doit conserver le verrou de cet appareil.
+  if (!(_BK_SETTINGS in backup.data) && SETTINGS_PRIVATE_FIELDS.some(f => Object.hasOwn(current, f))) backup.data[_BK_SETTINGS] = '{}';
   _bkKeys(storage).forEach(k => storage.removeItem(k));
   Object.entries(backup.data).forEach(([k, raw]) => {
     if (k in BACKUP_EXCLUDE) return;
@@ -241,7 +246,7 @@ function restoreBackupFromFile(file) {
   const reader = new FileReader();
   reader.onload = () => {
     let b, count;
-    try { b = _bkJson(String(reader.result)); count = validateBackup(b); }
+    try { ({ backup: b, activeCount: count } = validateBackup(_bkJson(String(reader.result)))); }
     catch (e) { toast(e.message); return; }
     const when = b.exportedAt ? new Date(b.exportedAt).toLocaleDateString('fr-FR') : 'date inconnue';
     openConfirm(`Remplacer toutes les données de cet appareil par la sauvegarde du ${when} ? Portefeuille actif : ${count} compte${count > 1 ? 's' : ''}. Faites d'abord une sauvegarde si vous voulez garder les données actuelles.`, () => {

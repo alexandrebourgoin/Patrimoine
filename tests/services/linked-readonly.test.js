@@ -52,7 +52,7 @@ describe('restauration d\'une sauvegarde : clés orphelines retirées', () => {
   it('seules les clés des comptes restaurés (actif, démo, réel) restent', () => {
     const dst = fakeStorage({ 'patrimoine-accounts': '{"accounts":[{"id":"x"}]}' });
     ['keep', 'keep-real', 'gone'].forEach(id => L.linkedKeysSave(id, { userKey: 'k' }, dst));
-    const backup = { data: {
+    const backup = { app: 'mon-patrimoine', format: 2, data: {
       'patrimoine-accounts': '{"accounts":[{"id":"keep"}]}',
       'patrimoine-accounts-real': '{"accounts":[{"id":"keep-real"}]}',
     } };
