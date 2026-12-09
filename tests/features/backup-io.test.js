@@ -246,9 +246,11 @@ describe('restoreBackupFromFile : restauration depuis un fichier', () => {
     const t = make();
     t.restoreBackupFromFile(asFile(goodFile()));
     await vi.waitFor(() => expect(t.hold.confirm).toBeTypeOf('function'));
+    const before = t.storage.dump();
     t.storage.setItem.mockImplementation(() => { throw new Error('quota'); });
     vi.useFakeTimers();
     t.hold.confirm();
+    expect(t.storage.dump()).toEqual(before);
     expect(t.toast).toHaveBeenCalledWith('Restauration impossible : quota');
     vi.advanceTimersByTime(2000);
     expect(t.location.reload).not.toHaveBeenCalled();

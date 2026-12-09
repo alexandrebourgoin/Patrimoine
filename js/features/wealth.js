@@ -20,10 +20,14 @@ function wealthProperties(properties, today) {
     .filter(({ c }) => Number.isFinite(c.value) && Number.isFinite(c.debt));
 }
 
+function financialWealth(accounts) {
+  return accounts.filter(a => !a.observer).reduce((s, a) => s + (+a.value || 0) * accShare(a), 0);
+}
+
 // credits : autres crédits (consommation, auto…) ; seule la part de dette supportée est déduite (creditTotals, credits.js)
 function wealthBreakdown(accounts, properties, today, credits = []) {
   // Toujours MA PART : comptes × part détenue, biens × part de propriété, crédits × part de dette (E04, E05)
-  const financial = accounts.filter(a => !a.observer).reduce((s, a) => s + (+a.value || 0) * accShare(a), 0);
+  const financial = financialWealth(accounts);
   const list = wealthProperties(properties, today);
   const property = list.reduce((s, x) => s + x.c.myValue, 0);
   const debt = list.reduce((s, x) => s + x.c.myDebt, 0);

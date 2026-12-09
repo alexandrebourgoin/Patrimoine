@@ -86,17 +86,35 @@ function _bkPruneLinkedKeys(storage) {
 // de l'appareil sont conservés. Renvoie le nombre de clés restaurées.
 function restoreBackup(storage, backup) {
   const current = _bkJson(storage.getItem(_BK_SETTINGS)) || {};
-  _bkKeys(storage).forEach(k => storage.removeItem(k));
-  Object.entries(backup.data).forEach(([k, raw]) => {
-    if (k in BACKUP_EXCLUDE) return;
-    if (k === _BK_SETTINGS) {
-      const s = _bkJson(raw) || {};
-      SETTINGS_PRIVATE_FIELDS.forEach(f => { if (f in current) s[f] = current[f]; else delete s[f]; });
-      storage.setItem(k, JSON.stringify(s));
-      return;
+  const previous = new Map(_bkKeys(storage).map(key => [key, storage.getItem(key)]));
+  const next = new Map(Object.entries(backup.data).filter(([key]) => !(key in BACKUP_EXCLUDE)));
+  if (next.has(_BK_SETTINGS)) {
+    const settings = _bkJson(next.get(_BK_SETTINGS)) || {};
+    SETTINGS_PRIVATE_FIELDS.forEach(f => { if (f in current) settings[f] = current[f]; else delete settings[f]; });
+    next.set(_BK_SETTINGS, JSON.stringify(settings));
+  }
+
+  // setItem est atomique pour une clé. Mémoriser chaque changement réussi pour
+  // pouvoir revenir en arrière si une écriture ultérieure dépasse le quota.
+  const changed = [];
+  try {
+    for (const [key, value] of next) {
+      if (previous.get(key) === value) continue;
+      storage.setItem(key, value);
+      changed.push(key);
     }
-    storage.setItem(k, raw);
-  });
+    for (const key of previous.keys()) {
+      if (next.has(key)) continue;
+      storage.removeItem(key);
+      changed.push(key);
+    }
+  } catch (error) {
+    for (const key of changed.reverse()) {
+      if (previous.has(key)) storage.setItem(key, previous.get(key));
+      else storage.removeItem(key);
+    }
+    throw error;
+  }
   _bkPruneLinkedKeys(storage);
   return Object.keys(backup.data).length;
 }

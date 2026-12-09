@@ -63,7 +63,7 @@ const S = {
 // Le 3e chiffre EST la version du cache du service worker : 1.10.NN ↔ patrimoine-vNN.
 // Toute modif de fichier impose de bumper les deux (sw.js + ici) — un écart est signalé
 // dans Réglages → À propos, qui affiche le cache réellement servi.
-const APP_VERSION = '1.11.135';
+const APP_VERSION = '1.11.136';
 const CACHE_NAME  = 'patrimoine-v' + APP_VERSION.split('.')[2];
 
 
@@ -79,7 +79,7 @@ function fmtDate(s) { return PU.fmtDate(s); }
 function initials(n) { return PU.initials(n); }
 // Observer accounts excluded from total wealth
 // Comptes financiers, MA PART (accShare : compte joint) ; base de l'historique à partir de la saisie d'une quote-part
-function totalWealth() { return S.accounts.filter(a=>!a.observer).reduce((s,a)=>s+a.value*accShare(a),0); }
+function totalWealth() { return financialWealth(S.accounts); }
 
 // Approximate FX rates for P/L produit display only
 const FX_RATES = { EUR:1, USD:1.08, GBP:1.16, CHF:1.05, JPY:163 };

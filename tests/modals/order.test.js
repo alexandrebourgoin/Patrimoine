@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../utils.js';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 
@@ -12,7 +12,7 @@ const check = loadClassic('js/features/transaction-check.js', {
 function makeDom() {
   const els = {}, handlers = {}, base = fakeDocument(), queries = [];
   const get = id => (els[id] ??= {
-    id, value: '', textContent: '', classList: { add() {}, remove() {}, toggle() {} }, querySelector: () => null,
+    id, focus: vi.fn(), value: '', textContent: '', classList: { add() {}, remove() {}, toggle() {} }, querySelector: () => null,
     addEventListener(type, fn) { (handlers[id] ??= {})[type] = fn; },
   });
   const label = { textContent: '' };
@@ -32,7 +32,9 @@ function makeDom() {
 describe('modale d\'ajout d\'un mouvement', () => {
   let S, dom, toasts, calls, api, h, acc;
   const tx = (date, type, qty, price = 10) => ({ date, type, qty, price });
+  afterEach(() => { vi.useRealTimers(); });
   beforeEach(() => {
+    vi.useFakeTimers();
     h = { id: 'h1', ticker: 'MC', name: 'LVMH', currency: 'EUR', currentPrice: 100, quantity: 0, transactions: [tx('2026-01-01', 'BUY', 10)] };
     acc = { id: 'a1', name: 'PEA', holdings: [h], value: 0 };
     S = { screen: 'stock', accounts: [acc] };
@@ -59,6 +61,12 @@ describe('modale d\'ajout d\'un mouvement', () => {
     const typeBtnQueries = dom.queries.filter(q => q.includes('.type-btn'));
     expect(typeBtnQueries.length).toBeGreaterThan(0);
     expect(typeBtnQueries.every(q => q.startsWith('#modal-type-btns') || q.startsWith('#edit-type-btns'))).toBe(true);
+  });
+
+  it('place le focus sur la quantité après l’ouverture', () => {
+    api.openAddOrder('a1', 'h1');
+    vi.runAllTimers();
+    expect(dom.els['modal-qty'].focus).toHaveBeenCalledOnce();
   });
 
   it('prérempli avec la date locale du jour (pas la date UTC) et le cours actuel', () => {
