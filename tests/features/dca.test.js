@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 
@@ -454,6 +455,19 @@ describe('DCA : écrans, accueil, projection', () => {
     expect(w[0].text).toContain('échéances à valider');
     t.S.dca.programs = [prog({ freq: 'week', day: 1, from: addDays(TODAY, 1) })];
     expect(t.HOME_WATCH.dca()[0]).toMatchObject({ level: 'info' });
+  });
+  it('projection indisponible : les objectifs de patrimoine restent affichés', () => {
+    const t = setup();
+    t.S.dca.goals = [{ id: 'g1', name: 'Apport maison', amount: 50000, date: '2035-01-01' }];
+    t.S.accounts = null;
+    const html = t.api.renderDcaProjectionNow();
+    expect(html).toContain('Projection indisponible');
+    expect(html).toContain('js-goal-add');
+  });
+  it('objectif enregistré ou supprimé : l écran affiché est redessiné sans remonter en haut (Synthèse : section tout en bas)', () => {
+    const src = readFileSync('js/features/dca.js', 'utf8');
+    expect(src.match(/_dcaRerender\(\)/g).length).toBeGreaterThanOrEqual(2);
+    expect(src).toContain("renderKeepScroll(S.screen)");
   });
   it('projection : total mensuel des DCA actifs ; sans DCA, projection sans versements', () => {
     const t = setup();

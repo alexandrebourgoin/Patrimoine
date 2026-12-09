@@ -97,7 +97,7 @@ const DETAIL_SCREENS=['account','stock','watchstock','immo','immodetail','credit
 function refreshMain() {
   renderScreen('dashboard');
   renderScreen('comptes');
-  renderScreen('analysis');
+  if(!(typeof _syn!=='undefined'&&_syn.edit)) renderScreen('analysis');   // pas pendant la saisie des objectifs (Synthèse) : elle serait remise à zéro
   if(S.screen==='recherche') renderScreen('recherche');
   if(S.screen==='orders') renderScreen('orders');   // alertes recalculées après chaque actualisation des cours
   if(S.screen==='stale')  renderScreen('stale');    // liste « Non synchro » recalculée après chaque actualisation

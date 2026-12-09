@@ -73,7 +73,10 @@ function analyzePortfolio(S) {
   const byType = {};
   all.forEach(({ h }) => { const k = h.type || 'Autre'; byType[k] = (byType[k] || 0) + vOf(h); });
   // Types de titres seulement : les objectifs « Fonds euros », « Immobilier » et l'option immo (Synthèse) ont une autre base
-  Object.entries(S.targets || {}).filter(([type, target]) => ['Action', 'ETF', 'Obligation', 'Cash', 'Crypto'].includes(type) && typeof target === 'number').forEach(([type, target]) => {
+  // Valeurs d'origine 60/25/10/5 jamais choisies par l'utilisateur (même règle que la Synthèse) : pas de recommandation
+  const tg = S.targets || {}, tgKeys = Object.keys(tg).filter(k => typeof tg[k] === 'number' && tg[k] > 0);
+  const tgDefault = !tg.set && tgKeys.length === 4 && tg.Action === 60 && tg.ETF === 25 && tg.Obligation === 10 && tg.Cash === 5;
+  if (!tgDefault) Object.entries(tg).filter(([type, target]) => ['Action', 'ETF', 'Obligation', 'Cash', 'Crypto'].includes(type) && typeof target === 'number').forEach(([type, target]) => {
     const cur = pct(byType[type] || 0);
     const d = cur - target;
     if (Math.abs(d) >= 15) recos.push({ sev: 1, icon: '🎯', title: `Allocation ${type} hors objectif`,

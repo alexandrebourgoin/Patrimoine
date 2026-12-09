@@ -259,7 +259,7 @@ function renderDcaProjection(monthly) {
   const set = dcaProjectionSettings(S.dca.projection), has = monthly > 0;
   let base, rows;
   try { base = dcaProjectionBase(S.accounts, a => accCash(a)); rows = dcaProjectionRows(base, monthly || 0, set); }
-  catch (error) { return title + `<div class="t-sm px">Projection indisponible : ${esc(error.message)}</div>`; }
+  catch (error) { return title + `<div class="t-sm px">Projection indisponible : ${esc(error.message)}</div>` + goals; }
   // Tableau : montants compacts (k / M + symbole) pour que les 5 colonnes tiennent et s'alignent à droite, chiffres à chasse fixe
   const sym = (() => { try { return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: S.currency }).formatToParts(0).find(x => x.type === 'currency').value; } catch (e) { return S.currency; } })();
   const k = v => S.privacy ? '● ● ●' : Math.abs(v) >= 1e6
@@ -653,6 +653,8 @@ function openDcaGoalModal(id) {
     <button class="form-submit" id="dg-save">Enregistrer</button>
     ${g ? '<button class="form-submit" id="dg-del" style="background:var(--loss);margin-top:10px">Supprimer</button>' : ''}`);
 }
+// Les objectifs s'éditent depuis la Synthèse (tout en bas) ou le DCA : l'écran affiché est redessiné sans remonter en haut
+function _dcaRerender() { return typeof renderKeepScroll === 'function' ? renderKeepScroll(S.screen) : renderScreen(S.screen); }
 function saveDcaGoal() {
   const b = document.getElementById('dca-modal-body'), d = _dcaGoalDraft;
   d.name = b.querySelector('#dg-name').value.trim();
@@ -664,7 +666,7 @@ function saveDcaGoal() {
   if (err) return toast(err);
   const isNew = d.isNew; delete d.isNew;
   if (!dcaCommit(() => { S.dca.goals = isNew ? [...S.dca.goals, d] : S.dca.goals.map(x => x.id === d.id ? d : x); })) return;
-  closeDcaModal(); renderScreen(S.screen); toast('Objectif enregistré ✓');
+  closeDcaModal(); _dcaRerender(); toast('Objectif enregistré ✓');
 }
 
 // ── Événements de la fenêtre ──
@@ -679,7 +681,7 @@ document.getElementById('dca-modal-body').addEventListener('click', async e => {
   if (t.closest('#dg-del')) {
     const id = _dcaGoalDraft.id;
     closeDcaModal();
-    return openConfirm('Supprimer cet objectif ?', () => { if (dcaCommit(() => { S.dca.goals = S.dca.goals.filter(x => x.id !== id); })) renderScreen(S.screen); });
+    return openConfirm('Supprimer cet objectif ?', () => { if (dcaCommit(() => { S.dca.goals = S.dca.goals.filter(x => x.id !== id); })) _dcaRerender(); });
   }
   if (!_dcaDraft) return;
   const freq = t.closest('[data-dfreq]');

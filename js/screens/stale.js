@@ -164,7 +164,10 @@ async function symbolSheetPick(id) {
 // Écran affiché (Non synchro, position, compte) et pastilles à jour
 function _symRerender() {
   if (typeof refreshMain === 'function') refreshMain();
-  if (['stale', 'stock', 'account'].includes(S.screen)) renderScreen(S.screen);
+  // refreshMain redessine déjà « Non synchro » et, une fois les écrans de détail gérés (DETAIL_SCREENS), la position et le compte :
+  // un second rendu ferait remonter l'écran en haut. Sinon : rendu en gardant le défilement.
+  const done = typeof DETAIL_SCREENS !== 'undefined' && DETAIL_SCREENS.includes(S.screen);
+  if (!done && ['stale', 'stock', 'account'].includes(S.screen)) (typeof renderKeepScroll === 'function' ? renderKeepScroll : renderScreen)(S.screen);
   renderNav();
 }
 // Applique un cours (et sa date de cotation) à une position, seulement s'il est dans la devise de la position

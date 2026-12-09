@@ -15,7 +15,7 @@ const DAY = 86400000;
 const hold = (o = {}) => ({ id: 'h1', ticker: 'ZZUS', name: 'Zed Corp', type: 'Action', currency: 'EUR', country: 'France', sector: 'Tech', quantity: 4, avgBuyPrice: 10, currentPrice: 12,
   value: 48, transactions: [{ date: '2025-01-01', type: 'BUY', qty: 4, price: 10 }], ...o });
 
-function make({ accounts, S: s = {}, hidden = false } = {}) {
+function make({ accounts, S: s = {}, hidden = false, extra = {} } = {}) {
   const accs = accounts ?? [{ id: 'a1', name: 'CTO <ibkr>', type: CTO, currency: 'EUR', value: 48, holdings: [hold({ _stale: true, quoteAt: NOW - 9 * DAY }), hold({ id: 'h2', ticker: 'FUND', name: 'Fonds 3P', manualPrice: true, manualAt: NOW - 40 * DAY, currentPrice: 100 })] },
     { id: 'a2', name: 'PEA', type: PEA, currency: 'EUR', value: 48, holdings: [hold({ id: 'h3', _stale: true })] }];
   const S = { accounts: accs, screen: 'stale', currency: 'EUR', privacy: false, isDemo: false, watchlist: [], ...s };
@@ -37,7 +37,7 @@ function make({ accounts, S: s = {}, hidden = false } = {}) {
     back: rec('back'), go: rec('go'), toast: rec('toast'), saveAccounts: rec('saveAccounts'), refreshMain: rec('refreshMain'), renderNav: rec('renderNav'), renderScreen: rec('renderScreen'),
     openConfirm: (m, f, label, cancel) => confirms.push({ m, f, label, cancel }), registerModal: (id, fn) => registered.push([id, fn]),
   };
-  const m = loadClassic('js/screens/stale.js', { globals: g, exports: ['renderStale', 'manualDueHoldings', 'refreshStaleBadge', 'staleSymbolHint', 'staleRowHTML', 'openSymbolSheet', 'closeSymbolSheet',
+  const m = loadClassic('js/screens/stale.js', { globals: { ...g, ...extra }, exports: ['renderStale', 'manualDueHoldings', 'refreshStaleBadge', 'staleSymbolHint', 'staleRowHTML', 'openSymbolSheet', 'closeSymbolSheet',
     'symbolResultsHTML', 'symbolSheetSearch', 'symbolSheetPick', 'symbolSheetManual', 'cur: () => _sym'] });
   const t = { S, calls, els, confirms, registered, intervals, doc, NAV_BADGES, HOME_WATCH, SCREEN_BIND, g, symbols, store, ...m, names: () => calls.map(c => c[0]), lookup: id => accs.flatMap(a => a.holdings).find(h => h.id === id) };
   t.open = (accId = 'a1', holdId = 'h1', mode) => { const a = S.accounts.find(x => x.id === accId); t.openSymbolSheet(a, a.holdings.find(h => h.id === holdId), mode); };
@@ -268,6 +268,18 @@ describe('Fenêtre « Trouver le cours » : choisir une cotation', () => {
     expect(t.calls.filter(c => c[0] === 'renderScreen').map(c => c[1])).toEqual(['stock', 'stock']);
     const u = make({ S: { screen: 'dashboard' } }); await choose(u, cand());
     expect(u.names().filter(n => n === 'renderScreen')).toEqual([]);
+  });
+  it('écran de détail déjà géré par refreshMain (DETAIL_SCREENS) : pas de second rendu ; sinon rendu qui garde le défilement', async () => {
+    const keep = vi.fn();
+    const t = make({ S: { screen: 'stock' }, extra: { DETAIL_SCREENS: ['stock', 'account'], renderKeepScroll: keep } });
+    await choose(t, cand());
+    expect(t.calls.filter(c => c[0] === 'renderScreen')).toEqual([]);
+    expect(keep).not.toHaveBeenCalled();
+    const k2 = vi.fn();
+    const u = make({ S: { screen: 'stale' }, extra: { DETAIL_SCREENS: ['stock', 'account'], renderKeepScroll: k2 } });
+    await choose(u, cand());
+    expect(k2).toHaveBeenCalledWith('stale');
+    expect(u.calls.filter(c => c[0] === 'renderScreen')).toEqual([]);
   });
   it('source en panne : écran quand même redessiné ; identifiant inconnu : rien', async () => {
     const t = make(); t.g._fetchSinglePrice.mockRejectedValueOnce(new Error('x'));

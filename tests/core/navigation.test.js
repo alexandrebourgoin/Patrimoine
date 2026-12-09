@@ -18,7 +18,7 @@ function classList(initial = []) {
 }
 const screenEl = () => ({ style: { transform: '', transition: '', zIndex: '' }, innerHTML: '', scrollTop: 99, offsetHeight: 0 });
 
-function make({ screen = 'dashboard', stack = ['dashboard'], hideNavOn = [] } = {}) {
+function make({ screen = 'dashboard', stack = ['dashboard'], hideNavOn = [], syn } = {}) {
   const S = { screen, stack: [...stack] };
   const els = {};
   SCREEN_IDS.forEach(id => { els['s-' + id] = screenEl(); });
@@ -34,7 +34,7 @@ function make({ screen = 'dashboard', stack = ['dashboard'], hideNavOn = [] } = 
     navActiveFor: vi.fn(id => (id === 'account' ? 'comptes' : id)),
   };
   for (const [fn, spy] of Object.entries(renderers)) spy.mockImplementation(() => { calls.push(['render', fn]); return `<${fn}/>`; });
-  const m = loadClassic('js/core/navigation.js', { globals: { S, document, ...renderers, ...spies }, exports: ['go', 'back', 'renderScreen', 'refreshMain', 'NAV_SCREENS', 'EASE'] });
+  const m = loadClassic('js/core/navigation.js', { globals: { S, document, ...(syn ? { _syn: syn } : {}), ...renderers, ...spies }, exports: ['go', 'back', 'renderScreen', 'refreshMain', 'NAV_SCREENS', 'EASE'] });
   return { S, els, navBtns, calls, renderers, ...spies, ...m };
 }
 
@@ -63,6 +63,15 @@ describe('renderScreen', () => {
 });
 
 describe('refreshMain', () => {
+  it('Synthèse en cours de saisie des objectifs : non redessinée (la saisie serait perdue) ; sinon oui', () => {
+    const t = make({ syn: { edit: true } });
+    t.refreshMain();
+    expect(t.renderers.renderAnalysis).not.toHaveBeenCalled();
+    expect(t.renderers.renderDash).toHaveBeenCalledTimes(1);
+    const u = make({ syn: { edit: false } });
+    u.refreshMain();
+    expect(u.renderers.renderAnalysis).toHaveBeenCalledTimes(1);
+  });
   it('redessine accueil, comptes et analyse, met à jour les pastilles de la barre, enregistre en dernier', () => {
     const t = make();
     t.refreshMain();

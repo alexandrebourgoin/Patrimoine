@@ -130,7 +130,7 @@ describe('fiche du titre : source du cours et accès direct à « Trouver le cou
     expect(stock).toContain('openSymbolSheet(a,hh,');
     const stale = readFileSync('js/screens/stale.js', 'utf8');
     expect(stale.match(/S\.screen === 'stock'\) renderScreen\(S\.screen\)/g).length).toBe(2);   // changer de titre, cours saisi
-    expect(stale).toContain("if (['stale', 'stock', 'account'].includes(S.screen)) renderScreen(S.screen);");   // choisir une cotation (_symRerender)
+    expect(stale).toContain("if (!done && ['stale', 'stock', 'account'].includes(S.screen))");   // choisir une cotation (_symRerender)
   });
 });
 
