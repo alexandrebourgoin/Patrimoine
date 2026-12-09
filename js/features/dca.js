@@ -44,6 +44,16 @@ function loadDca() {
     }
     const err = dcaDataError(d);
     if (err) { _dcaLoadError = err; return; }
+    // Un arrêt entre les deux écritures ne valide l'échéance que si les achats
+    // et leur identifiant ont été écrits ensemble dans le portefeuille actif.
+    if (d?.pendingPurchase != null) {
+      const { token, programId, date, result } = d.pendingPurchase;
+      const program = d.programs?.find(program => program.id === programId);
+      if (!program || typeof token !== 'string' || !token || !dcaValidYmd(date) || result?.status !== 'done' || !Array.isArray(result.buys)) {
+        _dcaLoadError = 'Validation d’échéance illisible'; return;
+      }
+      if (token === S.lastDcaBooking) program.done = { ...program.done, [date]: result };
+    }
     if (d) S.dca = { v: 2, programs: d.programs || [], goals: d.goals || [], ...(d.projection ? { projection: dcaProjectionSettings(d.projection) } : {}) };
   } catch (e) { _dcaLoadError = (e && e.message) || 'lecture impossible'; }
 }
@@ -560,7 +570,41 @@ function _dcaDoneTotals() {
   });
   b.querySelector('#dd-total').innerHTML = masked(tot);
 }
-// Valide l'échéance : vérifie tout AVANT d'écrire (règles des comptes), marque l'échéance faite, puis écrit les achats
+// Prépare l'échéance dans le DCA sans la marquer faite. L'écriture du portefeuille
+// engage tous les achats et apports à la fois. Une reprise relit le même reçu.
+function commitDcaPurchase(program, date, result, accounts) {
+  if (_dcaLoadError) { saveDca(); return false; }
+  const token = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+  const pendingPurchase = { token, programId: program.id, date, result };
+  try {
+    const portfolio = JSON.stringify({ ...activeAccountsRecord(), accounts, lastDcaBooking: token });
+    localStorage.setItem(dcaKey(), JSON.stringify({ ...S.dca, pendingPurchase }));
+    localStorage.setItem(STORE_ACCOUNTS, portfolio);
+  } catch (e) { toast('Échéance non enregistrée : ' + (e?.message || e)); return false; }
+  // Les écrans et les requêtes de cours peuvent encore référencer le compte
+  // ou le titre affiché. Publier les changements sur ces mêmes objets.
+  accounts.forEach((next, index) => {
+    const acc = S.accounts[index];
+    if (acc === next) return;
+    next.holdings.forEach((h, i) => {
+      if (i < acc.holdings.length) Object.assign(acc.holdings[i], h);
+      else acc.holdings.push(h);
+    });
+    if (next.cashflows) {
+      const flows = acc.cashflows ??= [];
+      next.cashflows.forEach((flow, i) => { flows[i] = flow; });
+      flows.length = next.cashflows.length;
+    }
+    acc.value = next.value;
+  });
+  S.lastDcaBooking = token;
+  S.accountsSavePending = false;
+  program.done = { ...program.done, [date]: result };
+  // Le reçu suffit déjà au rechargement. Revenir au format habituel si possible.
+  try { localStorage.setItem(dcaKey(), JSON.stringify(S.dca)); } catch (e) {}
+  return true;
+}
+
 // Double tap (retour d'Alexandre #48) : la fenêtre enchaîne sur l'échéance suivante, qu'un 2e appui validerait aussi.
 // → une fenêtre « C'est fait » ne sert qu'une fois, et ignore les appuis pendant DCA_TAP_GUARD ms après son ouverture.
 const DCA_TAP_GUARD = 700;
@@ -589,11 +633,17 @@ function saveDcaDone() {
   }
   const amount = Math.round(buys.reduce((s, r) => s + toRefCcy(r.qty * r.price, r.currency), 0) * 100) / 100;
   const at = Date.now();
-  dd.used = true;
-  if (!dcaCommit(() => { p.done = { ...(p.done || {}), [dd.date]: { status: 'done', amount, at, buys: buys.map(r => ({ accId: r.accId, ticker: r.ticker, qty: r.qty, price: r.price, currency: r.currency })) } }; })) { dd.used = false; return; }
+  const result = { status: 'done', amount, at, buys: buys.map(({ accId, ticker, qty, price, currency }) => ({ accId, ticker, qty, price, currency })) };
+  const affected = new Map();
+  const accounts = S.accounts.map(a => {
+    if (!buys.some(r => r.accId === a.id)) return a;
+    const copy = { ...a, holdings: a.holdings.map(h => ({ ...h })), cashflows: a.cashflows?.slice() };
+    affected.set(a.id, copy);
+    return copy;
+  });
   const deposits = {};
   for (const r of buys) {
-    const acc = S.accounts.find(a => a.id === r.accId), l = lineOf(r), db = SECURITIES_DB[r.ticker] || {};
+    const acc = affected.get(r.accId), l = lineOf(r), db = SECURITIES_DB[r.ticker] || {};
     let h = acc.holdings.find(x => x.ticker === r.ticker);
     const tx = { date: dd.date, type: 'BUY', qty: r.qty, price: r.price };
     if (h) h.transactions = [...(h.transactions || []), tx];
@@ -607,13 +657,15 @@ function saveDcaDone() {
     if (dd.deposit) { const k = acc.id + '|' + r.currency; deposits[k] = (deposits[k] || 0) + r.qty * r.price; }
   }
   Object.entries(deposits).forEach(([k, v], n) => {
-    const [accId, ccy] = k.split('|'), acc = S.accounts.find(a => a.id === accId);
+    const [accId, ccy] = k.split('|'), acc = affected.get(accId);
     if (!acc.cashflows) acc.cashflows = [];
     acc.cashflows.push({ id: 'cf_' + at.toString(36) + n, date: dd.date, type: 'DEP', amount: Math.round(v * 100) / 100, ccy, note: 'DCA ' + p.name });
     acc.cashflows.sort((a, b) => a.date.localeCompare(b.date));
   });
-  [...new Set(buys.map(r => r.accId))].forEach(id => { const a = S.accounts.find(x => x.id === id); a.value = accTotal(a); });
-  refreshMain();   // persiste les comptes (saveData)
+  for (const a of affected.values()) a.value = accTotal(a);
+  if (!commitDcaPurchase(p, dd.date, result, accounts)) return;
+  dd.used = true;
+  refreshMain();
   toast(`${buys.length} achat${buys.length > 1 ? 's' : ''} ajouté${buys.length > 1 ? 's' : ''} aux comptes ✓`);
   _dcaAfterDone(p);
 }

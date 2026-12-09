@@ -35,6 +35,7 @@ function activeAccountsRecord() {
     watchlist: S.watchlist,
     targets:   S.targets,
     user:      S.user,
+    lastDcaBooking: S.lastDcaBooking,
   };
 }
 function saveAccounts() {
@@ -169,6 +170,7 @@ function loadData() {
     // Les écrans et les synchronisations peuvent maintenant accéder aux comptes.
     if (a) {
       if (a.accounts)             S.accounts  = a.accounts;
+      S.lastDcaBooking = a.lastDcaBooking;
       if (a.isDemo !== undefined) S.isDemo    = a.isDemo;
       if (a.watchlist)            S.watchlist = a.watchlist;
       if (a.targets)              S.targets   = a.targets;

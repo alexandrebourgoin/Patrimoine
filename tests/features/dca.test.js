@@ -21,7 +21,7 @@ const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return y
 
 function memoryStorage() {
   const data = new Map();
-  return { data, fail: false, getItem: k => (data.has(k) ? data.get(k) : null),
+  return { data, fail: false, get length() { return data.size; }, key: i => [...data.keys()][i] ?? null, getItem: k => (data.has(k) ? data.get(k) : null),
     setItem(k, v) { if (this.fail) throw new Error('quota plein'); data.set(k, v); }, removeItem: k => { data.delete(k); } };
 }
 // Corps de la fenêtre : champs par sélecteur ; lignes du formulaire DCA ou de « C'est fait »
@@ -52,8 +52,8 @@ function makeBody() {
   return { body, f, fields, setLines, setDone };
 }
 
-function setup(over = {}) {
-  const storage = memoryStorage(), toasts = [], confirms = [], screens = [], saved = { data: 0 }, HOME_WATCH = {};
+function setup(over = {}, storage = memoryStorage()) {
+  const toasts = [], confirms = [], screens = [], saved = { data: 0 }, HOME_WATCH = {};
   const S = { isDemo: false, currency: 'EUR', privacy: false, screen: 'dca', accountId: 'pea', watchlist: [], dca: { v: 2, programs: [], goals: [] },
     accounts: [
       { id: 'pea', name: 'PEA', type: PEA, currency: 'EUR', value: 0, holdings: [{ id: 'h1', ticker: 'CW8', name: 'MSCI World', type: 'ETF', currency: 'EUR', country: 'France', currentPrice: 500, transactions: [{ date: '2025-01-02', type: 'BUY', qty: 1, price: 450 }] }], cashflows: [] },
@@ -65,9 +65,12 @@ function setup(over = {}) {
   modal.f('#dd-total');   // présent dans la fenêtre « C'est fait »
   const el = id => (id === 'dca-modal-body' ? Object.assign(modal.body, { addEventListener(t, fn) { (handlers[id] ??= {})[t] = fn; } })
     : { classList: { add() {}, remove() {} }, addEventListener(t, fn) { (handlers[id] ??= {})[t] = fn; } });
+  const accountStore = loadClassic('js/core/storage.js', {
+    globals: { S, localStorage: storage }, exports: ['activeAccountsRecord', 'STORE_ACCOUNTS', 'saveAccounts', 'loadData'],
+  });
   const api = loadClassic('js/features/dca.js', {
     globals: {
-      ...calc, ...rules, S, HOME_WATCH, localStorage: storage, document: { ...fakeDocument(), getElementById: el }, SCREEN_BIND: {}, registerModal() {},
+      ...calc, ...rules, ...accountStore, S, HOME_WATCH, localStorage: storage, document: { ...fakeDocument(), getElementById: el }, SCREEN_BIND: {}, registerModal() {},
       toast: m => toasts.push(m), openConfirm: (m, cb) => confirms.push({ m, cb }), esc: s => String(s), masked: v => `${Math.round(v * 100) / 100}€`,
       maskedNative: (v, c) => `${v} ${c}`, fmtCur: v => `${v}€`, fmtDate: s => s, toRefCcy: (v, c) => (c === 'USD' ? v * 0.9 : v), accCash: a => (a.cashflows || []).reduce((s, c) => s + c.amount, 0),
       accTotal: () => 1, recalcHolding: h => { h.quantity = (h.transactions || []).reduce((s, t) => s + (t.type === 'BUY' ? t.qty : -t.qty), 0); },
@@ -78,7 +81,7 @@ function setup(over = {}) {
     exports: ['loadDca', 'saveDca', 'dcaKey', 'dcaLoadError', 'dcaCommit', 'renderDca', 'renderDcaProjection', 'renderDcaProjectionNow', 'openDcaForm', 'readDcaForm',
       'saveDcaForm', 'switchDcaMode', 'dcaSuggest', 'dcaPickLine', 'dcaLineAccounts', 'dcaDefaultAccount', 'openDcaDone', 'saveDcaDone', 'skipDcaDone', 'SCREEN_BIND'],
   });
-  return { S, api, storage, toasts, confirms, screens, saved, modal, HOME_WATCH, handlers };
+  return { S, api, storage, accountStore, toasts, confirms, screens, saved, modal, HOME_WATCH, handlers };
 }
 const prog = (over = {}) => ({ id: 'p1', name: 'ETF Monde', freq: 'month', day: 5, from: '2026-01-10', mode: 'amt', done: {},
   lines: [{ ticker: 'CW8', name: 'MSCI World', accId: 'pea', amount: 1000, type: 'ETF' }], ...over });
@@ -263,6 +266,96 @@ describe('DCA : saisie', () => {
 
 describe('DCA : « C\'est fait »', () => {
   const due = () => prog({ from: addDays(TODAY, -40), day: Number(TODAY.slice(8)), trackFrom: TODAY });
+  function book(t) {
+    t.api.openDcaDone('p1');
+    t.modal.setDone([[2, 500]]);
+    t.modal.f('#dd-dep').checked = true;
+    later(); t.api.saveDcaDone();
+  }
+  function reload(t) {
+    const next = setup({}, t.storage);
+    expect(next.accountStore.loadData()).toBe('loaded');
+    next.api.loadDca();
+    return next;
+  }
+  it.each(['absents', 'supprimés'])('valide sur les flux du compte au moment du clic (%s)', state => {
+    const t = setup(), acc = t.S.accounts[0];
+    t.S.dca.programs = [due()];
+    if (state === 'absents') delete acc.cashflows;
+    else acc.cashflows.push({ id: 'ancien', type: 'DEP', amount: 10, date: TODAY });
+    t.api.openDcaDone('p1');
+    if (state === 'supprimés') acc.cashflows.pop();
+    t.modal.setDone([[2, 500]]);
+    t.modal.f('#dd-dep').checked = true;
+    later(); t.api.saveDcaDone();
+    expect(acc.cashflows).toHaveLength(1);
+    expect(acc.cashflows[0].amount).toBe(1000);
+    expect(reload(t).S.accounts[0].cashflows).toEqual(acc.cashflows);
+  });
+  it('refus de la première écriture : réessai depuis la même saisie, références du compte et du titre conservées', () => {
+    const t = setup();
+    t.S.dca.programs = [due()];
+    const account = t.S.accounts[0], holding = account.holdings[0], flows = account.cashflows;
+    t.storage.fail = true;
+    book(t);
+    expect(t.storage.data.size).toBe(0);
+    expect(t.S.dca.programs[0].done).toEqual({});
+    expect(holding.transactions).toHaveLength(1);
+    t.storage.fail = false;
+    t.api.saveDcaDone();
+    expect(t.S.accounts[0]).toBe(account);
+    expect(account.holdings[0]).toBe(holding);
+    expect(holding.transactions).toHaveLength(2);
+    expect(account.cashflows).toBe(flows);
+    expect(account.cashflows).toHaveLength(1);
+  });
+  it('refus du portefeuille : échéance disponible après rechargement, un seul achat et un seul apport après réessai', () => {
+    const t = setup();
+    t.S.dca.programs = [due()];
+    t.accountStore.saveAccounts();
+    t.api.saveDca();
+    const original = t.storage.setItem.bind(t.storage);
+    vi.spyOn(t.storage, 'setItem').mockImplementation((key, value) => {
+      if (key === t.accountStore.STORE_ACCOUNTS) throw new Error('quota plein');
+      original(key, value);
+    });
+    book(t);
+    expect(t.toasts.at(-1)).toContain('non enregistrée');
+    expect(t.S.accounts[0].holdings[0].transactions).toHaveLength(1);
+    expect(t.S.dca.programs[0].done).toEqual({});
+    const next = reload(t);
+    expect(next.S.dca.programs[0].done).toEqual({});
+    expect(next.S.accounts[0].cashflows).toEqual([]);
+    t.storage.setItem.mockRestore();
+    expect(next.api.saveDca()).toBe(true);
+    expect(JSON.parse(t.storage.getItem(t.api.dcaKey()))).not.toHaveProperty('pendingPurchase');
+    book(next);
+    const final = reload(next);
+    expect(final.S.accounts[0].holdings[0].transactions).toHaveLength(2);
+    expect(final.S.accounts[0].cashflows).toHaveLength(1);
+    expect(final.S.dca.programs[0].done[TODAY].status).toBe('done');
+  });
+  it('retrouve l’échéance déjà payée si la dernière écriture DCA échoue', () => {
+    const t = setup();
+    t.S.dca.programs = [due()];
+    const original = t.storage.setItem.bind(t.storage);
+    vi.spyOn(t.storage, 'setItem').mockImplementation((key, value) => {
+      if (key === t.api.dcaKey() && !JSON.parse(value).pendingPurchase) throw new Error('quota plein');
+      original(key, value);
+    });
+    book(t);
+    // Une synchro qui repasse par saveAccounts, puis un export/restauration
+    // sur un autre appareil, conservent les deux moitiés du reçu.
+    t.accountStore.saveAccounts();
+    const backup = loadClassic('js/features/backup.js', { exports: ['buildBackup', 'restoreBackup'] });
+    const restored = memoryStorage();
+    backup.restoreBackup(restored, backup.buildBackup(t.storage));
+    const next = reload({ storage: restored });
+    expect(next.S.accounts[0].holdings[0].transactions).toHaveLength(2);
+    expect(next.S.accounts[0].cashflows).toHaveLength(1);
+    expect(next.S.dca.programs[0].done[TODAY].status).toBe('done');
+    expect(calc.dcaPending(next.S.dca.programs[0], TODAY)).toEqual([]);
+  });
   it('quantité arrondie à l\'entier d\'après le cours connu ; achat ajouté à la position existante ; échéance faite', () => {
     const t = setup();
     t.S.dca.programs = [due()];
@@ -281,10 +374,12 @@ describe('DCA : « C\'est fait »', () => {
     const t = setup();
     t.S.dca.programs = [due()];
     t.S.dca.programs[0].lines = [{ ticker: 'AI', name: 'Air Liquide', accId: 'cto', amount: 300, type: 'Action', country: 'France' }];
+    const holdings = t.S.accounts[1].holdings;
     t.api.openDcaDone('p1');
     t.modal.setDone([[2, 160]]); t.modal.f('#dd-total'); t.modal.f('#dd-dep').checked = true;
     later(); t.api.saveDcaDone();
     const h = t.S.accounts[1].holdings[0];
+    expect(t.S.accounts[1].holdings).toBe(holdings);
     expect(h).toMatchObject({ ticker: 'AI', name: 'Air Liquide', type: 'Action', country: 'France', sector: 'Chimie', currency: 'EUR', quantity: 2 });
     expect(t.S.accounts[1].cashflows.at(-1)).toMatchObject({ date: TODAY, type: 'DEP', amount: 320, ccy: 'EUR', note: 'DCA ETF Monde' });
   });
