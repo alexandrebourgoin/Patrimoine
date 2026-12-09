@@ -22,8 +22,8 @@ describe('écran livret', () => {
     expect(html).toContain('id="js-moves"');
     for (const id of ['js-add-hold', 'js-holds', 'js-search', 'Portefeuille']) expect(html.includes(id)).toBe(false);
   });
-  it('taux absent : invitation à le saisir ; taux différent du taux réglementé : rappel', () => {
-    expect(screen(undefined)).toContain('Taux non renseigné');
+  it('taux absent : taux réglementé utilisé (et dit) ; taux différent du taux réglementé : rappel', () => {
+    expect(screen(undefined)).toContain('Taux 1,7 % (réglementé)');
     expect(screen(1.5)).toContain('Taux réglementé en vigueur depuis le 2026-08-01 : 1,7 %');
     expect(screen(1.7).includes('Taux réglementé en vigueur')).toBe(false);
   });

@@ -89,10 +89,11 @@ function _oaOrderCard(o, { acc, h }) {
 }
 // Carte d'alerte compacte : titre, statut ; seuil et écart restant ; suppression par une icône
 function _oaAlertCard({ a, q, hit }) {
-  const above = a.dir === 'above', ccy = q ? q.ccy : 'EUR';
+  // Devise : celle enregistrée avec l'alerte (08/12), sinon celle du cours connu ; toujours affichée en clair
+  const above = a.dir === 'above', ccy = a.ccy || (q ? q.ccy : 'EUR');
   return `<div class="oa-card${hit ? ' hit' : ''}">
     <div class="oa-head">
-      <div class="oa-title">${esc(a.name || a.ticker)} ${a.name ? `<span class="oa-tick">${esc(a.ticker)}</span>` : ''}</div>
+      <div class="oa-title">${esc(a.name || a.ticker)} <span class="oa-tick">${esc(a.ticker)} · ${esc(ccy)}</span></div>
       <span class="oa-pill${hit ? ' hit' : ''}">${hit ? 'Déclenchée' : 'En attente'}</span>
     </div>
     <div class="oa-line">Alerte si cours ${above ? '≥' : '≤'} <b>${maskedNative(a.price, ccy)}</b></div>
@@ -323,25 +324,59 @@ _oaEl('oa-exec-body').addEventListener('input', _oaExecUpdate);
 // NOUVELLE ALERTE DE PRIX
 // ═══════════════════════════════════════════════
 let _oaDir = 'above';
+// Titres proposés : positions et titres suivis → [[ticker, nom, devise]]
 function _oaTickers() {
   const m = new Map();
-  S.accounts.forEach(a => a.holdings.forEach(h => { if (h.type !== 'Cash' && !m.has(h.ticker)) m.set(h.ticker, h.name); }));
-  S.watchlist.forEach(w => { if (!m.has(w.ticker)) m.set(w.ticker, w.name); });
-  return [...m.entries()];
+  S.accounts.forEach(a => a.holdings.forEach(h => { if (h.type !== 'Cash' && !m.has(h.ticker)) m.set(h.ticker, [h.name, h.currency || 'EUR']); }));
+  S.watchlist.forEach(w => { if (!m.has(w.ticker)) m.set(w.ticker, [w.name, w.currency || 'EUR']); });
+  return [...m.entries()].map(([t, [n, c]]) => [t, n, c]);
+}
+// Titre trouvé par la recherche (pas en portefeuille ni suivi) : candidat de symbolSearchAll, ajouté au suivi à l'enregistrement
+let _oaPick = null;
+const _oaOpt = (t, n, c, extra = '') => `<option value="${esc(t)}" data-ccy="${esc(c)}">${esc(t)} — ${esc(n || '')} · ${esc(c)}${extra}</option>`;
+function _oaCcyOf(ticker) {
+  if (_oaPick && _oaPick.ticker === ticker) return _oaPick.currency || 'EUR';
+  const row = _oaTickers().find(x => x[0] === ticker);
+  return row ? row[2] : 'EUR';
+}
+async function _oaSearch() {
+  const q = _oaEl('oa-alert-q').value.trim(), box = _oaEl('oa-alert-res');
+  if (!q) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="t-sm" style="padding:8px 0">Recherche…</div>';
+  try {
+    const res = (await symbolSearchAll(q)).slice(0, 8);
+    _oaEl('oa-alert-sheet')._res = res;
+    box.innerHTML = res.length ? res.map((c, i) => `<button type="button" class="oa-res tap" data-ares="${i}"><b>${esc(c.name)}</b><span class="t-sm">${esc(c.place || '')} · ${esc(c.currency || '')}${c.price > 0 ? ' · ' + maskedNative(c.price, c.currency || 'EUR') : ''}</span></button>`).join('')
+      : '<div class="t-sm" style="padding:8px 0">Aucun résultat</div>';
+  } catch (e) { box.innerHTML = `<div class="t-sm" style="padding:8px 0;color:var(--loss)">${esc(e.message || 'Recherche impossible')}</div>`; }
+}
+function _oaChoose(i) {
+  const c = (_oaEl('oa-alert-sheet')._res || [])[i]; if (!c) return;
+  _oaPick = c;
+  const sel = _oaEl('oa-alert-tick'), ts = _oaTickers();
+  const exists = ts.some(x => x[0] === c.ticker);
+  sel.innerHTML = (exists ? '' : _oaOpt(c.ticker, c.name.replace(/ \([A-Z0-9.]+\)$/, ''), c.currency || 'EUR', ' (suivi à l\'enregistrement)'))
+    + ts.map(([t, n, cc]) => _oaOpt(t, n, cc)).join('');
+  sel.value = c.ticker;
+  _oaEl('oa-alert-res').innerHTML = '';
+  _oaAlertPrefill();
 }
 function _oaSetDir(d) {
   _oaDir = d;
   document.querySelectorAll('#oa-alert-dir-btns .type-btn').forEach(b => b.classList.toggle('on', b.dataset.adir === d));
 }
 function _oaAlertPrefill() {
-  const q = _oaQuoteOf(_oaEl('oa-alert-tick').value);
-  _oaEl('oa-alert-price').value = q ? q.p : '';
+  const t = _oaEl('oa-alert-tick').value, q = _oaQuoteOf(t);
+  const pick = _oaPick && _oaPick.ticker === t ? _oaPick : null;
+  _oaEl('oa-alert-price').value = q ? q.p : (pick && pick.price > 0 ? pick.price : '');
+  _oaEl('oa-alert-plabel').textContent = `Prix en ${_oaCcyOf(t)}`;
 }
 function openOaAlert() {
   const ts = _oaTickers();
-  if (!ts.length) { toast('Aucun titre : ajoute une position ou un favori'); return; }
+  // Sans position ni titre suivi : on cherche directement un titre
+  _oaPick = null; _oaEl('oa-alert-q').value = ''; _oaEl('oa-alert-res').innerHTML = '';
   _oaSetDir('above');
-  _oaEl('oa-alert-tick').innerHTML = ts.map(([t, n]) => `<option value="${esc(t)}">${esc(t)} — ${esc(n || '')}</option>`).join('');
+  _oaEl('oa-alert-tick').innerHTML = ts.length ? ts.map(([t, n, c]) => _oaOpt(t, n, c)).join('') : '<option value="">— cherche un titre ci-dessous —</option>';
   _oaAlertPrefill();
   _oaEl('oa-alert-bg').classList.add('show');
   _oaEl('oa-alert-sheet').classList.add('show');
@@ -357,9 +392,18 @@ function oaSubmitAlert() {
   if (!(price > 0)) { toast('Prix requis'); return; }
   const all = oaRead().alerts;
   if (oaIsDuplicateAlert(all, { ticker, dir: _oaDir, price })) { toast('Cette alerte existe déjà'); return; }
-  const q = _oaQuoteOf(ticker);
-  all.push({ id: oaNewId('a'), ticker, name: q ? q.name : '', dir: _oaDir, price, createdAt: Date.now() });
+  const q = _oaQuoteOf(ticker), pick = _oaPick && _oaPick.ticker === ticker ? _oaPick : null;
+  const ccy = _oaCcyOf(ticker);
+  all.push({ id: oaNewId('a'), ticker, name: q ? q.name : (pick ? pick.name.replace(/ \([A-Z0-9.]+\)$/, '') : ''), ccy, dir: _oaDir, price, createdAt: Date.now() });
   if (!oaSave('alerts', all)) return;
+  // Titre hors portefeuille et hors suivi : ajouté aux titres suivis (son cours est alors actualisé avec les autres) et sa cotation mémorisée
+  if (pick && !q && !S.watchlist.some(w => w.ticker === ticker)) {
+    if (typeof symbolSet === 'function' && typeof symbolEntry === 'function') symbolSet(ticker, symbolEntry(pick));
+    S.watchlist.push({ ticker, name: pick.name.replace(/ \([A-Z0-9.]+\)$/, ''), price: pick.price > 0 ? pick.price : 0, change1d: 0, currency: ccy });
+    saveData();
+    toast(`${ticker} ajouté aux titres suivis pour surveiller son cours`);
+  }
+  _oaPick = null;
   closeOaAlert();
   _oaRefresh();
   toast('Alerte enregistrée ✓');
@@ -369,6 +413,9 @@ _oaEl('oa-alert-close').addEventListener('click', closeOaAlert);
 _oaEl('oa-alert-tick').addEventListener('change', _oaAlertPrefill);
 _oaEl('oa-alert-dir-btns').addEventListener('click', e => { const b = e.target.closest('[data-adir]'); if (b) _oaSetDir(b.dataset.adir); });
 _oaEl('oa-alert-submit').addEventListener('click', oaSubmitAlert);
+_oaEl('oa-alert-go').addEventListener('click', _oaSearch);
+_oaEl('oa-alert-q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); _oaSearch(); } });
+_oaEl('oa-alert-res').addEventListener('click', e => { const b = e.target.closest('[data-ares]'); if (b) _oaChoose(+b.dataset.ares); });
 
 // Fermées par le bouton retour Android et la touche Échap (voir js/core/modals.js).
 registerModal('oa-order-sheet', closeOaOrder);

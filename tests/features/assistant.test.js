@@ -84,6 +84,11 @@ describe('analyzePortfolio — autres règles', () => {
     expect(r.find(x => x.title === 'Allocation Action hors objectif').detail).toContain('surpondéré');
     expect(r.find(x => x.title === 'Allocation ETF hors objectif').detail).toContain('sous-pondéré');
   });
+  it('objectifs d origine 60/25/10/5 jamais choisis : aucune recommandation d allocation ; enregistrés depuis la Synthèse (set) : oui', () => {
+    const t = { Action: 60, ETF: 25, Obligation: 10, Cash: 5 };
+    expect(titles(analyzePortfolio(pf(base(), { targets: t }))).some(x => x.startsWith('Allocation'))).toBe(false);
+    expect(titles(analyzePortfolio(pf(base(), { targets: { ...t, set: true } }))).some(x => x.startsWith('Allocation'))).toBe(true);
+  });
   it('liquidités importantes (≥ 15 % avec le cash non investi du compte)', () => {
     const S = pf(['A', 'B', 'C', 'D', 'E'].map(t => mk(t, 14)));     // 70 de titres
     S.accounts[0].cash = 30;                                          // + 30 de cash → 30 %

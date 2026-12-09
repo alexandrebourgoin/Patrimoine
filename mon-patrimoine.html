@@ -102,7 +102,7 @@
     </div>
     <div class="nav-btn" data-nav="analysis">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 2v20C5.93 21.5 2 17.21 2 12s3.93-9.5 9-10zm2.03 0v8.99H22c-.47-4.74-4.24-8.52-8.97-8.99zm0 11.01V22c4.74-.47 8.5-4.25 8.97-8.99h-8.97z"/></svg>
-      <span>Analyse</span>
+      <span>Synthèse</span>
       <div class="nav-pip"></div>
     </div>
   </nav>
@@ -188,12 +188,15 @@
       <div class="modal-title" style="margin-bottom:0">Nouvelle alerte de prix</div>
       <div id="oa-alert-close" class="oa-x">✕</div>
     </div>
-    <div class="form-row"><div class="form-field"><div class="form-label">Titre</div><select class="form-input" id="oa-alert-tick" style="cursor:pointer"></select></div></div>
+    <div class="form-row"><div class="form-field"><div class="form-label">Titre (positions et titres suivis)</div><select class="form-input" id="oa-alert-tick" style="cursor:pointer"></select></div></div>
+    <div class="form-row"><div class="form-field"><div class="form-label">Ou un titre que tu n'as pas</div>
+      <div style="display:flex;gap:8px"><input class="form-input" id="oa-alert-q" placeholder="Nom, ticker ou ISIN" autocomplete="off" style="flex:1"><button class="oa-add" id="oa-alert-go" type="button">Chercher</button></div>
+      <div id="oa-alert-res"></div></div></div>
     <div class="type-btns" id="oa-alert-dir-btns">
       <div class="type-btn buy on" data-adir="above">Au-dessus de</div>
       <div class="type-btn sell" data-adir="below">En dessous de</div>
     </div>
-    <div class="form-row"><div class="form-field"><div class="form-label">Prix (devise du titre)</div><input class="form-input" type="number" id="oa-alert-price" min="0" step="any" placeholder="0.00" inputmode="decimal"></div></div>
+    <div class="form-row"><div class="form-field"><div class="form-label" id="oa-alert-plabel">Prix (devise du titre)</div><input class="form-input" type="number" id="oa-alert-price" min="0" step="any" placeholder="0.00" inputmode="decimal"></div></div>
     <button class="form-submit" id="oa-alert-submit">Enregistrer l'alerte</button>
   </div>
 </div>

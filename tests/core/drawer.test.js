@@ -182,7 +182,7 @@ describe('personnalisation de la barre du bas', () => {
     expect(t.html()).toContain('(4/5)');
     expect(t.html()).toContain('entre 3 et 5');
     const shown = t.html().split('Disponibles')[0], avail = t.html().split('Disponibles')[1];
-    for (const k of ['Accueil', 'Comptes', 'Recherche', 'Analyse']) expect(shown).toContain(`>${k}<`);
+    for (const k of ['Accueil', 'Comptes', 'Recherche', 'Synthèse']) expect(shown).toContain(`>${k}<`);
     for (const k of ['DCA', 'Ordres', 'Immo & crédits', 'Non synchro', 'Assistant', 'Réglages', 'Actualiser', 'Masquer']) expect(avail).toContain(`>${k}<`);
     expect(avail).not.toContain('>Accueil<');
   });

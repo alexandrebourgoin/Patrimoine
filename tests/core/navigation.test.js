@@ -18,7 +18,7 @@ function classList(initial = []) {
 }
 const screenEl = () => ({ style: { transform: '', transition: '', zIndex: '' }, innerHTML: '', scrollTop: 99, offsetHeight: 0 });
 
-function make({ screen = 'dashboard', stack = ['dashboard'], hideNavOn = [] } = {}) {
+function make({ screen = 'dashboard', stack = ['dashboard'], hideNavOn = [], syn } = {}) {
   const S = { screen, stack: [...stack] };
   const els = {};
   SCREEN_IDS.forEach(id => { els['s-' + id] = screenEl(); });
@@ -34,7 +34,7 @@ function make({ screen = 'dashboard', stack = ['dashboard'], hideNavOn = [] } = 
     navActiveFor: vi.fn(id => (id === 'account' ? 'comptes' : id)),
   };
   for (const [fn, spy] of Object.entries(renderers)) spy.mockImplementation(() => { calls.push(['render', fn]); return `<${fn}/>`; });
-  const m = loadClassic('js/core/navigation.js', { globals: { S, document, ...renderers, ...spies }, exports: ['go', 'back', 'renderScreen', 'refreshMain', 'NAV_SCREENS', 'EASE'] });
+  const m = loadClassic('js/core/navigation.js', { globals: { S, document, ...(syn ? { _syn: syn } : {}), ...renderers, ...spies }, exports: ['go', 'back', 'renderScreen', 'refreshMain', 'NAV_SCREENS', 'EASE'] });
   return { S, els, navBtns, calls, renderers, ...spies, ...m };
 }
 
@@ -63,6 +63,15 @@ describe('renderScreen', () => {
 });
 
 describe('refreshMain', () => {
+  it('Synthèse en cours de saisie des objectifs : non redessinée (la saisie serait perdue) ; sinon oui', () => {
+    const t = make({ syn: { edit: true } });
+    t.refreshMain();
+    expect(t.renderers.renderAnalysis).not.toHaveBeenCalled();
+    expect(t.renderers.renderDash).toHaveBeenCalledTimes(1);
+    const u = make({ syn: { edit: false } });
+    u.refreshMain();
+    expect(u.renderers.renderAnalysis).toHaveBeenCalledTimes(1);
+  });
   it('redessine accueil, comptes et analyse, met à jour les pastilles de la barre, enregistre en dernier', () => {
     const t = make();
     t.refreshMain();
@@ -70,6 +79,15 @@ describe('refreshMain', () => {
     expect(t.calls.at(-2)).toEqual(['renderNav']);
     expect(t.calls.at(-1)).toEqual(['saveData']);
   });
+  it.each([['account', 'renderAccount'], ['stock', 'renderStock'], ['immodetail', 'renderImmoDetail'], ['dca', 'renderDca']])(
+    'écran de détail « %s » affiché : redessiné à jour sans en sortir, défilement conservé (08/12)', (screen, fn) => {
+      const t = make({ screen });
+      t.els['s-' + screen].scrollTop = 321;
+      t.refreshMain();
+      expect(t.renderers[fn]).toHaveBeenCalledTimes(1);
+      expect(t.els['s-' + screen].scrollTop).toBe(321);
+      expect(make({ screen: 'dashboard' }).renderers[fn]).not.toHaveBeenCalled();
+    });
   it.each([['recherche', 'renderRecherche'], ['orders', 'renderOrders'], ['stale', 'renderStale']])('redessine aussi « %s » seulement s\'il est affiché', (screen, fn) => {
     const t = make({ screen });
     t.refreshMain();
@@ -133,12 +151,12 @@ describe('go : navigation hiérarchique (sans sens)', () => {
     expect(t.els['s-account'].style.transform).toBe('translateX(0)');
     expect(t.els['s-comptes'].style.transform).toBe('translateX(-22%)');
   });
-  it('revenir sur l\'écran précédent de la pile : dépile SANS redessiner (le défilement est conservé)', () => {
+  it('revenir sur l\'écran précédent de la pile : redessiné à jour (une modification faite plus loin se voit), défilement conservé', () => {
     const t = make({ screen: 'account', stack: ['comptes', 'account'] });
     t.go('comptes');
     expect(t.S.stack).toEqual(['comptes']);
     expect(t.S.screen).toBe('comptes');
-    expect(t.renderers.renderComptes).not.toHaveBeenCalled();
+    expect(t.renderers.renderComptes).toHaveBeenCalledTimes(1);
     expect(t.els['s-comptes'].scrollTop).toBe(99);
     expect(t.els['s-account'].style.transform).toBe('translateX(100%)');   // sort vers la droite
   });
@@ -184,7 +202,7 @@ describe('back', () => {
     const t = make({ screen: 'account', stack: ['comptes', 'account'] });
     t.back();
     expect(t.S.stack).toEqual(['comptes']);
-    expect(t.renderers.renderComptes).not.toHaveBeenCalled();   // retour hiérarchique : pas de re-rendu
+    expect(t.renderers.renderComptes).toHaveBeenCalledTimes(1);   // retour hiérarchique : re-rendu à jour (08/12)
   });
   it.each([
     ['account', 'comptes'], ['stock', 'account'], ['watchstock', 'dashboard'], ['settings', 'dashboard'], ['assistant', 'dashboard'],
