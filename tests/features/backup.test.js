@@ -63,6 +63,25 @@ describe('export', () => {
 });
 
 describe('restauration', () => {
+  it('normalise un ancien tableau actif et conserve le verrou local en l’absence de réglages', () => {
+    const dst = device();
+    bk.restoreBackup(dst, { app: 'mon-patrimoine', format: 2, data: { 'patrimoine-accounts': '[{"id":"ancien"}]' } });
+    expect(JSON.parse(dst.getItem('patrimoine-accounts'))).toEqual({ accounts: [{ id: 'ancien' }], isDemo: false });
+    expect(JSON.parse(dst.getItem('patrimoine-settings'))).toMatchObject({ lockEnabled: true, lockHash: 'h' });
+  });
+  it.each([
+    ['patrimoine-accounts', 'incomplet'],
+    ['patrimoine-accounts', '{"accounts":[{"holdings":[{"transactions":{}}]}]}'],
+    ['patrimoine-accounts-real', '{"accounts":null}'],
+    ['patrimoine-settings', '[]'],
+  ])('refuse le bloc %s avant toute écriture', (key, raw) => {
+    const dst = device(), before = dst.dump();
+    const backup = bk.buildBackup(dst, NOW);
+    backup.data[key] = raw;
+    expect(() => bk.parseBackup(JSON.stringify(backup))).toThrow(key);
+    expect(() => bk.restoreBackup(dst, backup)).toThrow(key);
+    expect(dst.dump()).toEqual(before);
+  });
   it('aller-retour : un appareil vide retrouve exactement les mêmes données', () => {
     const src = device();
     const file = JSON.stringify(bk.buildBackup(src, NOW));

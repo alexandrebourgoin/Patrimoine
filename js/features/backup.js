@@ -53,8 +53,8 @@ function buildBackup(storage, now = Date.now(), appVersion = '') {
   return { app: BACKUP_APP, format: BACKUP_FORMAT, appVersion, exportedAt: new Date(now).toISOString(), data };
 }
 
-// Lit le texte d'un fichier de sauvegarde ; lève une Error au message lisible s'il n'est pas utilisable.
-function parseBackup(text) {
+// Présente les comptes du fichier par mode avant la confirmation.
+function readBackupFile(text) {
   const b = _bkJson(text);
   if (!b || typeof b !== 'object') throw new Error('Fichier illisible : ce n\'est pas une sauvegarde JSON');
   if (b.app !== BACKUP_APP || typeof b.data !== 'object' || b.data === null) {
@@ -62,12 +62,55 @@ function parseBackup(text) {
     throw new Error('Ce fichier n\'est pas une sauvegarde de Mon patrimoine');
   }
   if (b.format > BACKUP_FORMAT) throw new Error('Sauvegarde faite par une version plus récente de l\'application : mettez-la à jour');
-  const keys = Object.keys(b.data);
+  if (!Number.isInteger(b.format) || b.format < 1 || Array.isArray(b.data)) throw new Error('Format de sauvegarde invalide');
+  const { data, counts } = validateBackupData(b.data);
+  return { backup: { ...b, data }, counts };
+}
+
+function validateBackupData(rawData) {
+  const keys = Object.keys(rawData);
   if (!keys.length) throw new Error('Sauvegarde vide');
   for (const k of keys) {
-    if (!k.startsWith(BACKUP_PREFIX) || typeof b.data[k] !== 'string') throw new Error('Sauvegarde corrompue (' + k + ')');
+    if (!k.startsWith(BACKUP_PREFIX) || typeof rawData[k] !== 'string') throw new Error('Sauvegarde corrompue (' + k + ')');
   }
-  return b;
+  const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const recordList = value => Array.isArray(value) && value.every(isRecord);
+  const data = { ...rawData };
+  const counts = { real: 0, demo: 0 };
+  // Quand un mode est actif, sa valeur remplace son ancienne copie.
+  for (const key of ['patrimoine-accounts-real', 'patrimoine-accounts-demo', 'patrimoine-data', 'patrimoine-accounts', _BK_SETTINGS]) {
+    if (!(key in data)) continue;
+    const value = _bkJson(data[key]);
+    const invalid = () => { throw new Error('Bloc de sauvegarde illisible (' + key + ')'); };
+    const slot = key === 'patrimoine-accounts-real' || key === 'patrimoine-accounts-demo';
+    const legacy = key === 'patrimoine-data';
+    const bareAccounts = (slot || key === 'patrimoine-accounts') && Array.isArray(value);
+    if (!isRecord(value) && !bareAccounts) invalid();
+    if (key === _BK_SETTINGS) continue;
+    if ('isDemo' in value && typeof value.isDemo !== 'boolean') invalid();
+    // L'ancien bloc mixte pouvait ne contenir que les préférences.
+    const emptyRecord = isRecord(value) && !('accounts' in value) && (legacy || !Object.keys(value).length);
+    const accounts = bareAccounts ? value : emptyRecord ? [] : value.accounts;
+    if (!recordList(accounts)) invalid();
+    // Le démarrage et le changement de mode lisent un objet avec « accounts ».
+    if (bareAccounts) data[key] = JSON.stringify({ accounts, isDemo: key === 'patrimoine-accounts-demo' });
+    for (const a of accounts) {
+      if (a.holdings !== undefined && !recordList(a.holdings)) invalid();
+      if (a.cashflows !== undefined && !recordList(a.cashflows)) invalid();
+      for (const h of a.holdings || []) {
+        if (h.transactions !== undefined && !recordList(h.transactions)) invalid();
+      }
+    }
+    if (legacy && (emptyRecord || 'patrimoine-accounts' in data)) continue;
+    // Sans indicateur, le démarrage historique utilise le mode démo.
+    const demo = slot ? key === 'patrimoine-accounts-demo' : !bareAccounts && value.isDemo !== false;
+    counts[demo ? 'demo' : 'real'] = accounts.length;
+  }
+  return { data, counts };
+}
+
+function parseBackup(text) {
+  return readBackupFile(text).backup;
 }
 
 // Après une restauration : les clés des comptes liés (js/services/linked.js, hors sauvegarde) ne sont gardées que pour
@@ -85,6 +128,9 @@ function _bkPruneLinkedKeys(storage) {
 // Remplace les données de l'appareil par celles de la sauvegarde. Les clés exclues (caches…) et les réglages privés
 // de l'appareil sont conservés. Renvoie le nombre de clés restaurées.
 function restoreBackup(storage, backup) {
+  backup = { data: validateBackupData(backup.data).data };
+  // Même un fichier sans préférences doit passer par la conservation des champs privés.
+  if (!(_BK_SETTINGS in backup.data) && storage.getItem(_BK_SETTINGS) !== null) backup.data[_BK_SETTINGS] = '{}';
   const current = _bkJson(storage.getItem(_BK_SETTINGS)) || {};
   const previous = new Map(_bkKeys(storage).map(key => [key, storage.getItem(key)]));
   const next = new Map(Object.entries(backup.data).filter(([key]) => !(key in BACKUP_EXCLUDE)));
@@ -227,11 +273,12 @@ function restoreBackupFromFile(file) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
-    let b;
-    try { b = parseBackup(String(reader.result)); }
+    let b, counts;
+    try { ({ backup: b, counts } = readBackupFile(String(reader.result))); }
     catch (e) { toast(e.message); return; }
     const when = b.exportedAt ? new Date(b.exportedAt).toLocaleDateString('fr-FR') : 'date inconnue';
-    openConfirm(`Remplacer toutes les données de cet appareil par la sauvegarde du ${when} ? Faites d'abord une sauvegarde si vous voulez garder les données actuelles.`, () => {
+    const n = count => `${count} compte${count > 1 ? 's' : ''}`;
+    openConfirm(`Remplacer toutes les données de cet appareil par la sauvegarde du ${when} ? Mode réel : ${n(counts.real)}. Mode démo : ${n(counts.demo)}. Faites d'abord une sauvegarde si vous voulez garder les données actuelles.`, () => {
       try { restoreBackup(localStorage, b); }
       catch (e) { toast('Restauration impossible : ' + (e?.message || e)); return; }
       toast('Sauvegarde restaurée ✓ — rechargement…');
