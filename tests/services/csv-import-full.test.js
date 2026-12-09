@@ -82,8 +82,19 @@ it('affiche les dates rejetées et réactive l’import au fichier valide suivan
   t.confirmImport();
   expect(t.hold.msg).toContain('date invalide');
   expect(t.S.accounts[0].holdings).toEqual([]);
+  t.hold.onCancel();
+  expect(t.saveData).not.toHaveBeenCalled();
+  expect(t.shown()).toBe(true);
+  t.confirmImport();
   t.hold.run();
   expect(t.S.accounts[0].holdings[0].transactions.map(tx => tx.date)).toEqual(['2024-02-29']);
+});
+
+it('limite l’aperçu à 30 dates invalides et compte les autres', () => {
+  const t = make();
+  t.parseCSV(['ticker;date;qty;prix', ...Array(45).fill('MC;31/02/2026;1;10')].join('\n'));
+  expect(t.body().match(/Date invalide/g)).toHaveLength(30);
+  expect(t.body()).toContain('15 de plus');
 });
 
 // ═══════════════════════════════════════════════
