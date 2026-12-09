@@ -58,7 +58,7 @@ describe('Analyse', () => {
     expect(html.match(/Patrimoine net/g)).toHaveLength(1);
     expect(html.includes('Comptes financiers</div>')).toBe(false);
   });
-  const load = () => loadClassic('js/screens/analysis.js', { globals: netG(), exports: ['renderAnalysis', 'synSquarify', 'synTargetsData', 'synTargetsTotal', 'synMapItems'] });
+  const load = () => loadClassic('js/screens/analysis.js', { globals: netG(), exports: ['renderAnalysis', 'synSquarify', 'synTargetsData', 'synTargetsTotal', 'synMapItems', 'synTargetsDefined', 'synTargetsSuggest'] });
   it('carte Patrimoine : net, financier, immobilier et crédits (en % des actifs)', () => {
     props = [prop()];
     const html = render();
@@ -78,7 +78,7 @@ describe('Analyse', () => {
     const html = render();
     expect(html).not.toContain('js-net-card');
     expect(html).not.toContain('Par type de compte');
-    for (const t of ['Où est ton argent', 'Exposition', 'Écart aux objectifs', 'Projection et objectifs']) expect(html).toContain(t);
+    for (const t of ['Où est ton argent', 'Exposition', 'Projection et objectifs']) expect(html).toContain(t);
     expect(html).toContain('<details class="syn-fold"');
     expect(html).toContain('<PROJECTION/>');
     expect(html).toContain('data-syn-map="Comptes"');
@@ -110,6 +110,21 @@ describe('Analyse', () => {
     const html = render();
     expect(html).toMatch(/class="syn-leg"[^>]*>\s*<i[^>]*><\/i><span class="syn-leg-n">Actions<\/span><span class="t-num"><b>\d+ %<\/b> <span class="t-sm">· 1000.00/);
     expect(html).not.toMatch(/syn-tm-b[^>]*>[^<]*<b>[^<]*<\/b><span>[^<]*·/);
+  });
+  it('objectifs non définis (vides ou valeurs d\'origine 60/25/10/5) : pas de carte d\'écarts, un lien pour en fixer', () => {
+    const m = load();
+    expect(render()).not.toContain('Écart aux objectifs');
+    expect(render()).toContain('Aucun objectif');
+    expect(m.synTargetsDefined({})).toBe(false);
+    expect(m.synTargetsDefined({ Action: 60, ETF: 25, Obligation: 10, Cash: 5 })).toBe(false);
+    expect(m.synTargetsDefined({ Action: 70, ETF: 30 })).toBe(true);
+    expect(m.synTargetsDefined({ Action: 60, ETF: 25, Obligation: 10, Cash: 5, set: true })).toBe(true);
+    S.targets = { Action: 100, set: true };
+    expect(render()).toContain('Écart aux objectifs');
+  });
+  it('première saisie : proposée depuis la répartition actuelle, total 100', () => {
+    const t = load().synTargetsSuggest({ Actions: 333, 'ETF / Fonds': 333, Cash: 334 }, false);
+    expect(t.Action + t.ETF + t.Cash).toBe(100);
   });
   it('objectifs : tous les types d\'actifs, écart en euros, immobilier seulement s\'il est inclus', () => {
     const m = load();

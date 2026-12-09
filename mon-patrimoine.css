@@ -221,6 +221,8 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .syn-edit-row[hidden]{display:none}
 .syn-edit-row .form-input{width:72px;text-align:right}
 .syn-fold{margin:0 20px 24px;border-radius:14px;background:var(--card);border:1px solid var(--border)}
+.syn-fold-btn{display:flex;align-items:center;justify-content:space-between;width:calc(100% - 40px);min-height:56px;padding:0 16px;margin-bottom:14px;color:var(--text);font-family:inherit;font-size:14px;text-align:left;cursor:pointer}
+.syn-fold-btn::after{content:'›';font-size:22px;color:var(--text2)}
 .syn-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:0 16px;font-size:14px}
 .syn-fold>summary::-webkit-details-marker{display:none}
 .syn-fold>summary::after{content:'›';font-size:22px;color:var(--text2);transition:transform .2s}

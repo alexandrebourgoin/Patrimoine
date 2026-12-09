@@ -20,6 +20,24 @@ function synTargetsData(byAsset, targets) {
   });
   return { base, rows };
 }
+// Objectifs définis : enregistrés depuis la Synthèse (t.set), ou différents des valeurs par défaut d'origine (60/25/10/5,
+// jamais choisies par l'utilisateur). Sinon la carte « Écart aux objectifs » n'est pas affichée, seulement un lien pour en fixer.
+const _SYN_OLD_DEFAULT = { Action: 60, ETF: 25, Obligation: 10, Cash: 5 };
+function synTargetsDefined(t) {
+  if (!t) return false;
+  if (t.set) return true;
+  const keys = SYN_TARGETS.map(([k]) => k);
+  if (!keys.some(k => +t[k] > 0)) return false;
+  return !keys.every(k => (+t[k] || 0) === (_SYN_OLD_DEFAULT[k] || 0));
+}
+// Valeurs proposées à la première saisie : la répartition actuelle, arrondie, total ramené à 100
+function synTargetsSuggest(byAsset, withImmo) {
+  const { rows } = synTargetsData(byAsset, { immo: withImmo });
+  const out = {}; rows.forEach(r => { out[r.key] = Math.round(r.pct); });
+  const tot = Object.values(out).reduce((a, b) => a + b, 0), big = rows.slice().sort((a, b) => b.pct - a.pct)[0];
+  if (big && tot && tot !== 100) out[big.key] += 100 - tot;
+  return out;
+}
 function synTargetsTotal(targets) { return SYN_TARGETS.reduce((s, [k]) => s + (k === 'Immobilier' && !(targets || {}).immo ? 0 : (+(targets || {})[k] || 0)), 0); }
 
 function _synGapLabel(gap, dev) {
@@ -28,9 +46,12 @@ function _synGapLabel(gap, dev) {
   return (gap > 0 ? '+ ' : '− ') + v;
 }
 function synTargetsHTML(d) {
+  const defined = synTargetsDefined(S.targets);
+  if (!defined && !_syn.edit) return `<button class="syn-fold syn-fold-btn" id="syn-tgt-edit"><span><b>Objectifs d'allocation</b><br><span class="t-sm">Aucun objectif : fixe une répartition cible</span></span></button>`;
   const { base, rows } = synTargetsData(d.byAsset, S.targets);
   const total = synTargetsTotal(S.targets), totOk = Math.abs(total - 100) < 0.5;
   if (_syn.edit) {
+    const val = defined ? S.targets : synTargetsSuggest(d.byAsset, !!S.targets.immo);
     return `<div class="syn-card" id="syn-tgt">
       <div class="syn-label">Objectifs d'allocation</div>
       <label class="syn-check"><input type="checkbox" id="syn-tgt-immo" ${S.targets.immo ? 'checked' : ''}> Inclure l'immobilier net</label>
@@ -38,10 +59,12 @@ function synTargetsHTML(d) {
         const r = rows.find(x => x.key === key), cur = r ? r.pct : null;
         return `<div class="syn-edit-row"${key === 'Immobilier' && !S.targets.immo ? ' hidden' : ''} data-tgt-row="${esc(key)}">
           <span class="flex1">${esc(label)}<br><span class="t-sm">${cur == null ? 'non compté' : `actuel ${cur.toFixed(0)} %`}</span></span>
-          <input class="form-input syn-tgt-inp" data-tgt="${esc(key)}" type="number" min="0" max="100" step="1" inputmode="numeric" value="${+S.targets[key] || 0}"><span class="t-sm">%</span></div>`;
+          <input class="form-input syn-tgt-inp" data-tgt="${esc(key)}" type="number" min="0" max="100" step="1" inputmode="numeric" value="${+val[key] || 0}"><span class="t-sm">%</span></div>`;
       }).join('')}
-      <div class="syn-edit-row"><span class="flex1">Total</span><b id="syn-tgt-total" style="color:${totOk ? 'var(--gain)' : 'var(--loss)'}">${total} %</b></div>
+      <div class="syn-edit-row"><span class="flex1">Total</span><b id="syn-tgt-total" style="color:${Math.abs(synTargetsTotal({ ...val, immo: S.targets.immo }) - 100) < 0.5 ? 'var(--gain)' : 'var(--loss)'}">${synTargetsTotal({ ...val, immo: S.targets.immo })} %</b></div>
+      ${defined ? '' : '<div class="t-sm" style="margin-top:6px">Proposition : ta répartition actuelle. Ajuste-la puis enregistre.</div>'}
       <div style="display:flex;gap:10px;margin-top:12px"><button class="oa-act" id="syn-tgt-cancel">Annuler</button><button class="oa-act" id="syn-tgt-save" style="color:var(--accent)">Enregistrer</button></div>
+      ${defined ? '<button class="syn-link" id="syn-tgt-clear" style="color:var(--loss);margin-top:8px">Supprimer les objectifs</button>' : ''}
     </div>`;
   }
   const shown = rows.filter(r => r.pct >= 0.5 || r.target > 0);
@@ -219,7 +242,10 @@ SCREEN_BIND.analysis = function (el, id) {
       box.querySelector('#syn-tgt-save')?.addEventListener('click', () => {
         const t = _synReadTargets(box), tot = synTargetsTotal(t);
         if (Math.abs(tot - 100) >= 0.5) return toast(`Le total fait ${tot} % : il doit faire 100 %`);
-        S.targets = t; saveData(); _syn.edit = false; rer(); toast('Objectifs enregistrés ✓');
+        S.targets = { ...t, set: true }; saveData(); _syn.edit = false; rer(); toast('Objectifs enregistrés ✓');
       });
+      box.querySelector('#syn-tgt-clear')?.addEventListener('click', () => openConfirm('Supprimer les objectifs d\'allocation ?', () => {
+        S.targets = {}; saveData(); _syn.edit = false; rer(); toast('Objectifs supprimés');
+      }, 'Supprimer'));
     }
 };
