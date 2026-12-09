@@ -26,6 +26,8 @@ function homeReadWarningsHTML() {
 }
 
 // Bloc « À surveiller » : rien du tout tant qu'aucune source n'a d'élément
+// text : texte brut (échappé ici). sub : HTML construit par la source (montant via masked(), qui rend <span class="prv"> en mode
+// discret, + texte fixe) : inséré tel quel. Une source ne met jamais de saisie de l'utilisateur dans sub.
 function homeWatchHTML() {
   const items = homeWatchItems(HOME_WATCH);
   if (!items.length) return '';
@@ -34,7 +36,7 @@ function homeWatchHTML() {
     <div class="watch-head"><div class="t-label" style="font-size:11px">À surveiller</div></div>
     ${items.map((x, i) => `<div class="hw-item tap" data-hw="${i}" role="button">
       <span class="hw-dot" style="background:${dot[x.level] || dot.info}"></span>
-      <div class="flex1" style="min-width:0"><div class="hw-text">${esc(x.text)}</div>${x.sub ? `<div class="t-sm">${esc(x.sub)}</div>` : ''}</div>
+      <div class="flex1" style="min-width:0"><div class="hw-text">${esc(x.text)}</div>${x.sub ? `<div class="t-sm">${x.sub}</div>` : ''}</div>
       <span class="wl-chev">›</span>
     </div>`).join('')}
   </div>`;
