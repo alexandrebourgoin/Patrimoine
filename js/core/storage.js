@@ -88,21 +88,25 @@ function parseStoredRecord(raw) {
 
 function loadData() {
   try {
-    // Migration : si l'ancienne clé existe, ventiler dans les deux nouvelles
-    const legacy = localStorage.getItem(STORE_LEGACY);
+    const rawAccounts = localStorage.getItem(STORE_ACCOUNTS);
+    const rawSettings = localStorage.getItem(STORE_SETTINGS);
+    let a = rawAccounts === null ? null : parseStoredRecord(rawAccounts);
+    let s = rawSettings === null ? null : parseStoredRecord(rawSettings);
+    // Le format actuel est prioritaire. L'ancien sert à compléter les blocs absents.
+    const legacy = a && s ? null : localStorage.getItem(STORE_LEGACY);
     if (legacy !== null) {
       const d = parseStoredRecord(legacy);
-      if (localStorage.getItem(STORE_ACCOUNTS) === null) {
-        localStorage.setItem(STORE_ACCOUNTS, JSON.stringify({
-          accounts:  d.accounts  || [],
+      if (!a) {
+        a = {
+          accounts:  d.accounts ?? [],
           isDemo:    d.isDemo    !== undefined ? d.isDemo : true,
           watchlist: d.watchlist || [],
           targets:   d.targets   || {},
           user:      d.user      || { name: 'Moi' },
-        }));
+        };
       }
-      if (localStorage.getItem(STORE_SETTINGS) === null) {
-        localStorage.setItem(STORE_SETTINGS, JSON.stringify({
+      if (!s) {
+        s = {
           theme:       d.theme       || 'auto',
           currency:    d.currency    || 'EUR',
           privacy:     d.privacy     !== undefined ? d.privacy : false,
@@ -112,17 +116,13 @@ function loadData() {
           debug:       d.debug       !== undefined ? d.debug : false,
           autoRefresh: d.autoRefresh !== undefined ? d.autoRefresh : false,
           priceApiKey: d.priceApiKey || '',
-        }));
+        };
       }
     }
 
-    const rawA = localStorage.getItem(STORE_ACCOUNTS);
-    const rawS = localStorage.getItem(STORE_SETTINGS);
-    if (rawA === null && rawS === null) return 'empty';
+    if (!a && !s) return 'empty';
 
     // Lire les deux blocs avant d'exposer les comptes : les réglages contiennent le verrou.
-    const a = rawA === null ? null : parseStoredRecord(rawA);
-    const s = rawS === null ? null : parseStoredRecord(rawS);
     if (a && 'accounts' in a && !Array.isArray(a.accounts)) return 'unreadable';
 
     // Charger les préférences
@@ -152,7 +152,11 @@ function loadData() {
       if (s.lockUntil !== undefined)   S.lockUntil   = s.lockUntil;
       if (s.fmpApiKey)              S.fmpApiKey   = s.fmpApiKey;
     }
-    if (legacy !== null) localStorage.removeItem(STORE_LEGACY);
+    if (legacy !== null) {
+      if (rawAccounts === null) localStorage.setItem(STORE_ACCOUNTS, JSON.stringify(a));
+      if (rawSettings === null) localStorage.setItem(STORE_SETTINGS, JSON.stringify(s));
+      localStorage.removeItem(STORE_LEGACY);
+    }
     // Les écrans et les synchronisations peuvent maintenant accéder aux comptes.
     if (a) {
       if (a.accounts)             S.accounts  = a.accounts;

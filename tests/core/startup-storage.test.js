@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 // Un rechargement crée un nouveau contexte JS, mais retrouve le stockage du même site.
 function startApp(store) {
   const document = {
-    body: { classList: { add() {} } },
+    body: { classList: { add: vi.fn() } },
     documentElement: { classList: { remove() {} } },
     getElementById: () => ({ classList: { remove() {} } }),
   };
@@ -34,10 +34,13 @@ it('préserve les comptes réels au démarrage quand les réglages sont illisibl
   expect(store.get('patrimoine-accounts')).toBe(accounts);
   expect(store.get('patrimoine-settings')).toBe('{');
   expect(app.renderScreen).not.toHaveBeenCalled();
+  expect(app.document.body.classList.add).toHaveBeenCalledWith('storage-error');
 
   store.set('patrimoine-settings', '{}');
   const reloaded = startApp(store);
   expect(reloaded.renderScreen.mock.calls.map(([screen]) => screen)).toContain('dashboard');
+  expect(runInContext('S.isDemo', reloaded)).toBe(false);
+  expect(runInContext('S.accounts.map(account => account.id)', reloaded)).toEqual(['livret-test']);
   expect(store.get('patrimoine-accounts')).toBe(accounts);
 });
 
@@ -46,6 +49,17 @@ it('initialise les comptes de démonstration à la première ouverture', () => {
   startApp(store);
   expect(JSON.parse(store.get('patrimoine-accounts'))).toMatchObject({ isDemo: true, accounts: [{ id: 'demo' }] });
   expect(JSON.parse(store.get('patrimoine-settings')).currency).toBe('EUR');
+});
+
+it('signale un stockage inaccessible sans initialiser la démonstration', () => {
+  const store = {
+    get() { throw new DOMException('Accès refusé', 'SecurityError'); },
+    set: vi.fn(),
+  };
+  const app = startApp(store);
+  expect(store.set).not.toHaveBeenCalled();
+  expect(app.renderScreen).not.toHaveBeenCalled();
+  expect(app.document.body.classList.add).toHaveBeenCalledWith('storage-error');
 });
 
 it.each(['', '{', 'null', '[]'])('préserve aussi un bloc de comptes illisible (%j)', raw => {
