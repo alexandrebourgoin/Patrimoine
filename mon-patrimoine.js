@@ -63,7 +63,7 @@ const S = {
 // Le 3e chiffre EST la version du cache du service worker : 1.10.NN ↔ patrimoine-vNN.
 // Toute modif de fichier impose de bumper les deux (sw.js + ici) — un écart est signalé
 // dans Réglages → À propos, qui affiche le cache réellement servi.
-const APP_VERSION = '1.11.134';
+const APP_VERSION = '1.11.135';
 const CACHE_NAME  = 'patrimoine-v' + APP_VERSION.split('.')[2];
 
 
@@ -109,67 +109,75 @@ function esc(s) { return PU.esc(s); }
 // ═══════════════════════════════════════════════
 // INIT — charge les données puis dessine l'appli (les modules ci-dessus sont déjà évalués)
 // ═══════════════════════════════════════════════
-const _hasData=loadData();
-loadDca();
-_bgPrivacySync();   // le pré-script a lu localStorage ; on repart de l'état chargé
-_idleReset();       // arme le masquage par inactivité (no-op si S.bgIdle=0)
-// Si aucune donnée ou en mode démo → régénérer les données d'exemple (jamais persistées)
-if(!_hasData || S.isDemo) S.accounts=genDemo();
-// Première ouverture : sauvegarder les préférences par défaut
-if(!_hasData) saveData();
-// Appliquer thème sauvegardé (auto suit le système)
-applyTheme(S.theme);
-// Appliquer le cache de prix uniquement en mode réel
-const _priceCache=loadPrices();
-if(_priceCache?.fxRates) {
-  Object.assign(FX_RATES, _priceCache.fxRates);
-  _fxUpdatedAt = _priceCache.fxUpdatedAt || null;
-}
-if(_priceCache && !S.isDemo) applyPrices(_priceCache);
-// Recalculer les soldes : le `acc.value` stocké peut dater d'avant la prise en compte des liquidités
-S.accounts.forEach(a => { a.value = accTotal(a); });
-// Historique du patrimoine : reconstruire le passé manquant puis figer le point du jour (mode réel)
-if(!S.isDemo) { backfillWealthHistory(); snapshotWealth(); }
-['dashboard','comptes','recherche','analysis'].forEach(renderScreen);
-renderNav();
-document.getElementById('nav').classList.remove('hidden');
-// Sécurité : sonder le capteur biométrique, puis armer le verrou s'il est configuré
-bioAvailable().then(v => {
-  _bioOk = v;
-  if (_lockState) {                    // overlay déjà affiché → révéler le bouton empreinte
-    _lockPaint('');
-    if (_lockState.mode === 'unlock' && S.lockBio && S.lockBioId) _lockBio();
+function startApp() {
+  const loadStatus = loadData();
+  if (loadStatus === 'unreadable') {
+    document.body.classList.add('storage-error');
+    return;
   }
-});
-if (lockArmed()) lockApp();
-else document.documentElement.classList.remove('locked');
-// Suivre les changements du thème système (uniquement en mode auto)
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', ()=>{
-  if(S.theme==='auto') applyTheme('auto');
-});
-// Auto-refresh au démarrage (uniquement si activé dans les réglages)
-if (S.autoRefresh && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  // Cours de plus de 15 min, ou compte lié à un service synchronisé il y a plus d'1 h (js/services/linked.js)
-  const _stale = !S.lastPriceUpdate || (Date.now() - S.lastPriceUpdate > 15 * 60 * 1000) || linkedDue(S.accounts).length > 0;
-  if (_stale) setTimeout(fetchLivePrices, 800);
-}
-// Popup changelog si nouvelle version
-try {
-  if (localStorage.getItem(STORE_VERSION) !== APP_VERSION) {
-    // La version suit le cache : un simple bump technique n'a pas forcément de notes.
-    // Sans entrée, on enregistre la version sans afficher une fenêtre vide.
-    if (!(CHANGELOG[APP_VERSION] || []).length) {
-      localStorage.setItem(STORE_VERSION, APP_VERSION);
-    } else {
-      const _showCl = () => openChangelogModal(true);
-      if (isLocked()) _lockPending = _showCl;   // différé jusqu'au déverrouillage
-      else setTimeout(_showCl, 600);
+  loadDca();
+  _bgPrivacySync();   // le pré-script a lu localStorage ; on repart de l'état chargé
+  _idleReset();       // arme le masquage par inactivité (no-op si S.bgIdle=0)
+  // Régénérer les exemples en mode démo.
+  if(S.isDemo) S.accounts=genDemo();
+  // Première ouverture : sauvegarder les préférences par défaut
+  if(loadStatus === 'empty') saveData();
+  // Appliquer thème sauvegardé (auto suit le système)
+  applyTheme(S.theme);
+  // Appliquer le cache de prix uniquement en mode réel
+  const _priceCache=loadPrices();
+  if(_priceCache?.fxRates) {
+    Object.assign(FX_RATES, _priceCache.fxRates);
+    _fxUpdatedAt = _priceCache.fxUpdatedAt || null;
+  }
+  if(_priceCache && !S.isDemo) applyPrices(_priceCache);
+  // Recalculer les soldes : le `acc.value` stocké peut dater d'avant la prise en compte des liquidités
+  S.accounts.forEach(a => { a.value = accTotal(a); });
+  // Historique du patrimoine : reconstruire le passé manquant puis figer le point du jour (mode réel)
+  if(!S.isDemo) { backfillWealthHistory(); snapshotWealth(); }
+  ['dashboard','comptes','recherche','analysis'].forEach(renderScreen);
+  renderNav();
+  document.getElementById('nav').classList.remove('hidden');
+  // Sécurité : sonder le capteur biométrique, puis armer le verrou s'il est configuré
+  bioAvailable().then(v => {
+    _bioOk = v;
+    if (_lockState) {                    // overlay déjà affiché → révéler le bouton empreinte
+      _lockPaint('');
+      if (_lockState.mode === 'unlock' && S.lockBio && S.lockBioId) _lockBio();
     }
+  });
+  if (lockArmed()) lockApp();
+  else document.documentElement.classList.remove('locked');
+  // Suivre les changements du thème système (uniquement en mode auto)
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', ()=>{
+    if(S.theme==='auto') applyTheme('auto');
+  });
+  // Auto-refresh au démarrage (uniquement si activé dans les réglages)
+  if (S.autoRefresh && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    // Cours de plus de 15 min, ou compte lié à un service synchronisé il y a plus d'1 h (js/services/linked.js)
+    const _stale = !S.lastPriceUpdate || (Date.now() - S.lastPriceUpdate > 15 * 60 * 1000) || linkedDue(S.accounts).length > 0;
+    if (_stale) setTimeout(fetchLivePrices, 800);
   }
-} catch(e) {}
+  // Popup changelog si nouvelle version
+  try {
+    if (localStorage.getItem(STORE_VERSION) !== APP_VERSION) {
+      // La version suit le cache : un simple bump technique n'a pas forcément de notes.
+      // Sans entrée, on enregistre la version sans afficher une fenêtre vide.
+      if (!(CHANGELOG[APP_VERSION] || []).length) {
+        localStorage.setItem(STORE_VERSION, APP_VERSION);
+      } else {
+        const _showCl = () => openChangelogModal(true);
+        if (isLocked()) _lockPending = _showCl;   // différé jusqu'au déverrouillage
+        else setTimeout(_showCl, 600);
+      }
+    }
+  } catch(e) {}
 
-// Rappel de sauvegarde si la dernière date de plus de 10 jours (js/features/backup.js) : attend le déverrouillage
-// et la fermeture de la fenêtre Nouveautés.
-setTimeout(maybeRemindBackup, 1500);
+  // Rappel de sauvegarde si la dernière date de plus de 10 jours (js/features/backup.js) : attend le déverrouillage
+  // et la fermeture de la fenêtre Nouveautés.
+  setTimeout(maybeRemindBackup, 1500);
+}
+
+startApp();
 
 // Retour Android + Échap : js/core/back-handler.js. Mise à jour + enregistrement du service worker : js/core/app-update.js.

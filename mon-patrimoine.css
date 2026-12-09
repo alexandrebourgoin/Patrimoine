@@ -60,6 +60,11 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
 html,body{height:100%;overflow:hidden;max-width:100vw;overscroll-behavior:none;touch-action:pan-y}
 body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+#startup-error{display:none}
+body.storage-error > :not(#startup-error){display:none!important}
+body.storage-error > #startup-error{display:block;max-width:32rem;margin:10vh auto;padding:1rem}
+#startup-error p{margin:1rem 0}
+#startup-error a{color:var(--accent)}
 #app{width:100%;max-width:480px;height:100vh;height:100dvh;margin:0 auto;position:relative;overflow:hidden;overflow:clip}
 
 /* SCREENS */

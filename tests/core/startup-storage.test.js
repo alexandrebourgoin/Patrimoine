@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 // Un rechargement crée un nouveau contexte JS, mais retrouve le stockage du même site.
 function startApp(store) {
   const document = {
-    body: { textContent: '' },
+    body: { classList: { add() {} } },
     documentElement: { classList: { remove() {} } },
     getElementById: () => ({ classList: { remove() {} } }),
   };
@@ -30,7 +30,27 @@ function startApp(store) {
 it('préserve les comptes réels au démarrage quand les réglages sont illisibles', () => {
   const accounts = JSON.stringify({ accounts: [{ id: 'livret-test', holdings: [], value: 120 }], isDemo: false });
   const store = new Map([['patrimoine-accounts', accounts], ['patrimoine-settings', '{']]);
-  startApp(store);
+  const app = startApp(store);
   expect(store.get('patrimoine-accounts')).toBe(accounts);
   expect(store.get('patrimoine-settings')).toBe('{');
+  expect(app.renderScreen).not.toHaveBeenCalled();
+
+  store.set('patrimoine-settings', '{}');
+  const reloaded = startApp(store);
+  expect(reloaded.renderScreen.mock.calls.map(([screen]) => screen)).toContain('dashboard');
+  expect(store.get('patrimoine-accounts')).toBe(accounts);
+});
+
+it('initialise les comptes de démonstration à la première ouverture', () => {
+  const store = new Map();
+  startApp(store);
+  expect(JSON.parse(store.get('patrimoine-accounts'))).toMatchObject({ isDemo: true, accounts: [{ id: 'demo' }] });
+  expect(JSON.parse(store.get('patrimoine-settings')).currency).toBe('EUR');
+});
+
+it.each(['', '{', 'null', '[]'])('préserve aussi un bloc de comptes illisible (%j)', raw => {
+  const store = new Map([['patrimoine-accounts', raw], ['patrimoine-settings', '{}']]);
+  const app = startApp(store);
+  expect(store.get('patrimoine-accounts')).toBe(raw);
+  expect(app.renderScreen).not.toHaveBeenCalled();
 });

@@ -78,13 +78,21 @@ function saveSettings() {
 function saveData() { const a = saveAccounts(), r = saveSettings(); return a && r; }
 
 // ── Chargement avec migration automatique depuis l'ancien format ──
+function parseStoredRecord(raw) {
+  const record = JSON.parse(raw);
+  if (record === null || typeof record !== 'object' || Array.isArray(record)) {
+    throw new Error('Format de stockage illisible');
+  }
+  return record;
+}
+
 function loadData() {
   try {
     // Migration : si l'ancienne clé existe, ventiler dans les deux nouvelles
     const legacy = localStorage.getItem(STORE_LEGACY);
-    if (legacy) {
-      const d = JSON.parse(legacy);
-      if (!localStorage.getItem(STORE_ACCOUNTS)) {
+    if (legacy !== null) {
+      const d = parseStoredRecord(legacy);
+      if (localStorage.getItem(STORE_ACCOUNTS) === null) {
         localStorage.setItem(STORE_ACCOUNTS, JSON.stringify({
           accounts:  d.accounts  || [],
           isDemo:    d.isDemo    !== undefined ? d.isDemo : true,
@@ -93,7 +101,7 @@ function loadData() {
           user:      d.user      || { name: 'Moi' },
         }));
       }
-      if (!localStorage.getItem(STORE_SETTINGS)) {
+      if (localStorage.getItem(STORE_SETTINGS) === null) {
         localStorage.setItem(STORE_SETTINGS, JSON.stringify({
           theme:       d.theme       || 'auto',
           currency:    d.currency    || 'EUR',
@@ -106,25 +114,19 @@ function loadData() {
           priceApiKey: d.priceApiKey || '',
         }));
       }
-      localStorage.removeItem(STORE_LEGACY); // supprimer l'ancienne clé
     }
 
     const rawA = localStorage.getItem(STORE_ACCOUNTS);
     const rawS = localStorage.getItem(STORE_SETTINGS);
-    if (!rawA && !rawS) return false;
+    if (rawA === null && rawS === null) return 'empty';
 
-    // Charger les données financières
-    if (rawA) {
-      const a = JSON.parse(rawA);
-      if (a.accounts)             S.accounts  = a.accounts;
-      if (a.isDemo !== undefined) S.isDemo    = a.isDemo;
-      if (a.watchlist)            S.watchlist = a.watchlist;
-      if (a.targets)              S.targets   = a.targets;
-      if (a.user)                 S.user      = a.user;
-    }
+    // Lire les deux blocs avant d'exposer les comptes : les réglages contiennent le verrou.
+    const a = rawA === null ? null : parseStoredRecord(rawA);
+    const s = rawS === null ? null : parseStoredRecord(rawS);
+    if (a && 'accounts' in a && !Array.isArray(a.accounts)) return 'unreadable';
+
     // Charger les préférences
-    if (rawS) {
-      const s = JSON.parse(rawS);
+    if (s) {
       if (s.theme)                  S.theme       = s.theme;
       if (s.currency)               S.currency    = s.currency;
       if (s.privacy !== undefined)  S.privacy     = s.privacy;
@@ -150,8 +152,17 @@ function loadData() {
       if (s.lockUntil !== undefined)   S.lockUntil   = s.lockUntil;
       if (s.fmpApiKey)              S.fmpApiKey   = s.fmpApiKey;
     }
-    return true;
-  } catch(e) { return false; }
+    if (legacy !== null) localStorage.removeItem(STORE_LEGACY);
+    // Les écrans et les synchronisations peuvent maintenant accéder aux comptes.
+    if (a) {
+      if (a.accounts)             S.accounts  = a.accounts;
+      if (a.isDemo !== undefined) S.isDemo    = a.isDemo;
+      if (a.watchlist)            S.watchlist = a.watchlist;
+      if (a.targets)              S.targets   = a.targets;
+      if (a.user)                 S.user      = a.user;
+    }
+    return 'loaded';
+  } catch(e) { return 'unreadable'; }
 }
 
 function savePrices(prices) {
