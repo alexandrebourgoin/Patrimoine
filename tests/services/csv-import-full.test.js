@@ -18,7 +18,7 @@ const im = loadClassic('js/features/realestate-calc.js', { globals: { ...loan },
 const cr = loadClassic('js/features/credits.js', { globals: { ...loan, S: {} }, exports: ['creditValid', 'CREDIT_KINDS'] });
 const sec = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB', 'ISIN_MAP'] });
 const G = { ...rules, ...txc, ...env, ...cash, ...im, ...cr, ...sec, FX_RATES: FX };
-const F = loadClassic('js/features/csv-full.js', { globals: G, exports: ['csvfTable', 'csvfIsFormat', 'csvfParse', 'csvfPlan', 'csvfExport', 'CSVF_COLS'] });
+const F = loadClassic('js/features/csv-full.js', { globals: G, exports: ['csvfTable', 'csvfIsFormat', 'csvfParse', 'csvfPlan', 'csvfExport', 'csvfDate', 'CSVF_COLS'] });
 
 const HDR = F.CSVF_COLS.map(([, l]) => l).join(';');
 const row = o => F.CSVF_COLS.map(([k]) => o[k] ?? '').join(';');
@@ -67,6 +67,17 @@ function make({ accounts = [], properties = [], credits = [], imError = '', crEr
 }
 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+it('affiche les dates rejetées et réactive l’import au fichier valide suivant', () => {
+  const t = make();
+  t.parseCSV('ticker;date;qty;prix\nMC;2026-02-281;1;10');
+  expect(t.body()).toContain('Ligne 2 · Date invalide');
+  expect(t.els['csv-import-btn'].disabled).toBe(true);
+  t.parseCSV('ticker;date;qty;prix\nMC;2024-02-29;1;10\nMC;31/02/2026;1;10');
+  expect(t.title()).toContain('1 mouvement détecté');
+  expect(t.body()).toContain('Ligne 3 · Date invalide');
+  expect(t.els['csv-import-btn'].disabled).toBe(false);
+});
 
 // ═══════════════════════════════════════════════
 describe('aperçu de l\'import (parseCSV → openFullImport)', () => {
