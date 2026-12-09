@@ -21,7 +21,7 @@ const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return y
 
 function memoryStorage() {
   const data = new Map();
-  return { data, fail: false, getItem: k => (data.has(k) ? data.get(k) : null),
+  return { data, fail: false, get length() { return data.size; }, key: i => [...data.keys()][i] ?? null, getItem: k => (data.has(k) ? data.get(k) : null),
     setItem(k, v) { if (this.fail) throw new Error('quota plein'); data.set(k, v); }, removeItem: k => { data.delete(k); } };
 }
 // Corps de la fenêtre : champs par sélecteur ; lignes du formulaire DCA ou de « C'est fait »
@@ -278,6 +278,22 @@ describe('DCA : « C\'est fait »', () => {
     next.api.loadDca();
     return next;
   }
+  it('refus de la première écriture : réessai depuis la même saisie, références du compte et du titre conservées', () => {
+    const t = setup();
+    t.S.dca.programs = [due()];
+    const account = t.S.accounts[0], holding = account.holdings[0];
+    t.storage.fail = true;
+    book(t);
+    expect(t.storage.data.size).toBe(0);
+    expect(t.S.dca.programs[0].done).toEqual({});
+    expect(holding.transactions).toHaveLength(1);
+    t.storage.fail = false;
+    t.api.saveDcaDone();
+    expect(t.S.accounts[0]).toBe(account);
+    expect(account.holdings[0]).toBe(holding);
+    expect(holding.transactions).toHaveLength(2);
+    expect(account.cashflows).toHaveLength(1);
+  });
   it('refus du portefeuille : échéance disponible après rechargement, un seul achat et un seul apport après réessai', () => {
     const t = setup();
     t.S.dca.programs = [due()];
@@ -296,6 +312,8 @@ describe('DCA : « C\'est fait »', () => {
     expect(next.S.dca.programs[0].done).toEqual({});
     expect(next.S.accounts[0].cashflows).toEqual([]);
     t.storage.setItem.mockRestore();
+    expect(next.api.saveDca()).toBe(true);
+    expect(JSON.parse(t.storage.getItem(t.api.dcaKey()))).not.toHaveProperty('pendingPurchase');
     book(next);
     const final = reload(next);
     expect(final.S.accounts[0].holdings[0].transactions).toHaveLength(2);
@@ -311,7 +329,13 @@ describe('DCA : « C\'est fait »', () => {
       original(key, value);
     });
     book(t);
-    const next = reload(t);
+    // Une synchro qui repasse par saveAccounts, puis un export/restauration
+    // sur un autre appareil, conservent les deux moitiés du reçu.
+    t.accountStore.saveAccounts();
+    const backup = loadClassic('js/features/backup.js', { exports: ['buildBackup', 'restoreBackup'] });
+    const restored = memoryStorage();
+    backup.restoreBackup(restored, backup.buildBackup(t.storage));
+    const next = reload({ storage: restored });
     expect(next.S.accounts[0].holdings[0].transactions).toHaveLength(2);
     expect(next.S.accounts[0].cashflows).toHaveLength(1);
     expect(next.S.dca.programs[0].done[TODAY].status).toBe('done');

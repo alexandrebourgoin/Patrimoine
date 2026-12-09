@@ -581,7 +581,18 @@ function commitDcaPurchase(program, date, result, accounts) {
     localStorage.setItem(dcaKey(), JSON.stringify({ ...S.dca, pendingPurchase }));
     localStorage.setItem(STORE_ACCOUNTS, portfolio);
   } catch (e) { toast('Échéance non enregistrée : ' + (e?.message || e)); return false; }
-  S.accounts = accounts;
+  // Les écrans et les requêtes de cours peuvent encore référencer le compte
+  // ou le titre affiché. Publier les changements sur ces mêmes objets.
+  accounts.forEach((next, index) => {
+    const acc = S.accounts[index];
+    if (acc === next) return;
+    next.holdings.forEach((h, i) => {
+      if (i < acc.holdings.length) Object.assign(acc.holdings[i], h);
+      else acc.holdings.push(h);
+    });
+    if (next.cashflows) acc.cashflows = next.cashflows;
+    acc.value = next.value;
+  });
   S.lastDcaBooking = token;
   S.accountsSavePending = false;
   program.done = { ...program.done, [date]: result };
@@ -622,7 +633,7 @@ function saveDcaDone() {
   const affected = new Map();
   const accounts = S.accounts.map(a => {
     if (!buys.some(r => r.accId === a.id)) return a;
-    const copy = JSON.parse(JSON.stringify(a));
+    const copy = { ...a, holdings: a.holdings.map(h => ({ ...h })), cashflows: a.cashflows?.slice() };
     affected.set(a.id, copy);
     return copy;
   });
