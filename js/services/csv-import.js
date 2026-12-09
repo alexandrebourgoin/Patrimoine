@@ -297,7 +297,7 @@ function openImportPreview(rows, format, unknownTickers) {
     <div style="margin-bottom:14px;border-radius:10px;overflow:hidden;border:1px solid var(--border);padding:0 12px">
       ${preview}${moreLabel}
     </div>
-    ${badDates.length ? `<div class="csvf-list err">${badDates.map(r => `<div>Ligne ${r.line} · Date invalide « ${esc(r.invalidDate)} »</div>`).join('')}</div>` : ''}
+    ${badDates.length ? `<div class="csvf-list err">${badDates.slice(0, 30).map(r => `<div>Ligne ${r.line} · Date invalide « ${esc(r.invalidDate)} »</div>`).join('')}${badDates.length > 30 ? `<div>… et ${badDates.length - 30} de plus</div>` : ''}</div>` : ''}
     <div class="form-field" style="margin-bottom:${skipped?'6px':'14px'}">
       <div class="form-label">Compte de destination</div>
       <select class="form-input" id="csv-acc-select" style="cursor:pointer">${csvAccountOptionsHTML(S.accounts, _csvNewAcc)}</select>
@@ -411,7 +411,11 @@ function confirmImport() {
     toast(`${added} mouvement${added>1?'s':''} importé${added>1?'s':''} ✓`);
   };
   // La confirmation passe sous la fenêtre d'import (z-index) : on masque l'import pendant la question, on le rouvre si on annule
-  if (rejected.length) { _csvShow(false); openConfirm(`${rejected.length} titre${rejected.length>1?'s':''} à vérifier (règles du compte) : ${summary}. Ils sont importés quand même et signalés dans « À surveiller » : corrige ensuite leur type ou leur pays.`, run, 'Importer', () => _csvShow(true)); }
+  const notices = [];
+  const badDates = _csvPendingRows.filter(r => r.invalidDate).length;
+  if (badDates) notices.push(badDates === 1 ? 'Une ligne avec une date invalide sera ignorée.' : `${badDates} lignes avec une date invalide seront ignorées.`);
+  if (rejected.length) notices.push(`${rejected.length} titre${rejected.length>1?'s':''} à vérifier (règles du compte) : ${summary}. Ils sont importés quand même et signalés dans « À surveiller » : corrige ensuite leur type ou leur pays.`);
+  if (notices.length) { _csvShow(false); openConfirm(notices.join(' '), run, 'Importer', () => _csvShow(true)); }
   else run();
 }
 

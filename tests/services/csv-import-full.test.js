@@ -69,7 +69,9 @@ function make({ accounts = [], properties = [], credits = [], imError = '', crEr
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 it('affiche les dates rejetées et réactive l’import au fichier valide suivant', () => {
-  const t = make();
+  const t = make({ accounts: [{ id: 'a', type: 'Compte-Titres Ordinaire', name: 'Compte', holdings: [] }] });
+  t.parseCSV('Date;Produit;ISIN;Quantité;Cours\n31/02/2026;Apple;US0378331005;1;10');
+  expect(t.els['csv-import-btn'].disabled).toBe(true);
   t.parseCSV('ticker;date;qty;prix\nMC;2026-02-281;1;10');
   expect(t.body()).toContain('Ligne 2 · Date invalide');
   expect(t.els['csv-import-btn'].disabled).toBe(true);
@@ -77,6 +79,11 @@ it('affiche les dates rejetées et réactive l’import au fichier valide suivan
   expect(t.title()).toContain('1 mouvement détecté');
   expect(t.body()).toContain('Ligne 3 · Date invalide');
   expect(t.els['csv-import-btn'].disabled).toBe(false);
+  t.confirmImport();
+  expect(t.hold.msg).toContain('date invalide');
+  expect(t.S.accounts[0].holdings).toEqual([]);
+  t.hold.run();
+  expect(t.S.accounts[0].holdings[0].transactions.map(tx => tx.date)).toEqual(['2024-02-29']);
 });
 
 // ═══════════════════════════════════════════════

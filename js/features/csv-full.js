@@ -93,7 +93,7 @@ function csvfDate(s) {
   const t = String(s ?? '').trim();
   if (!t) return '';
   // Certains courtiers ajoutent l'heure à la date ISO. Conserver le jour du fichier.
-  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/i), y, mo, d;
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ,]+\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:Z|UTC|[+-]\d{2}:?\d{2})?)?$/i), y, mo, d;
   if (m) [y, mo, d] = [m[1], m[2], m[3]];
   else if ((m = t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/))) [y, mo, d] = [m[3], m[2], m[1]];
   else return null;
