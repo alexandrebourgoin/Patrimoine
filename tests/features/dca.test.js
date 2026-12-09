@@ -278,6 +278,20 @@ describe('DCA : « C\'est fait »', () => {
     next.api.loadDca();
     return next;
   }
+  it.each(['absents', 'supprimés'])('valide sur les flux du compte au moment du clic (%s)', state => {
+    const t = setup(), acc = t.S.accounts[0];
+    t.S.dca.programs = [due()];
+    if (state === 'absents') delete acc.cashflows;
+    else acc.cashflows.push({ id: 'ancien', type: 'DEP', amount: 10, date: TODAY });
+    t.api.openDcaDone('p1');
+    if (state === 'supprimés') acc.cashflows.pop();
+    t.modal.setDone([[2, 500]]);
+    t.modal.f('#dd-dep').checked = true;
+    later(); t.api.saveDcaDone();
+    expect(acc.cashflows).toHaveLength(1);
+    expect(acc.cashflows[0].amount).toBe(1000);
+    expect(reload(t).S.accounts[0].cashflows).toEqual(acc.cashflows);
+  });
   it('refus de la première écriture : réessai depuis la même saisie, références du compte et du titre conservées', () => {
     const t = setup();
     t.S.dca.programs = [due()];

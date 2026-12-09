@@ -593,6 +593,7 @@ function commitDcaPurchase(program, date, result, accounts) {
     if (next.cashflows) {
       const flows = acc.cashflows ??= [];
       next.cashflows.forEach((flow, i) => { flows[i] = flow; });
+      flows.length = next.cashflows.length;
     }
     acc.value = next.value;
   });
