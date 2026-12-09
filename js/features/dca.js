@@ -260,7 +260,11 @@ function renderDcaProjection(monthly) {
   let base, rows;
   try { base = dcaProjectionBase(S.accounts, a => accCash(a)); rows = dcaProjectionRows(base, monthly || 0, set); }
   catch (error) { return title + `<div class="t-sm px">Projection indisponible : ${esc(error.message)}</div>`; }
-  const k = v => S.privacy ? '● ● ●' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: S.currency, maximumFractionDigits: 0 }).format(v);
+  // Tableau : montants compacts (k / M + symbole) pour que les 5 colonnes tiennent et s'alignent à droite, chiffres à chasse fixe
+  const sym = (() => { try { return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: S.currency }).formatToParts(0).find(x => x.type === 'currency').value; } catch (e) { return S.currency; } })();
+  const k = v => S.privacy ? '● ● ●' : Math.abs(v) >= 1e6
+    ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(v / 1e6) + ' M' + sym
+    : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(v / 1e3) + ' k' + sym;
   const input = (key, label) => `<label style="flex:1;display:block"><span class="form-label">${label}</span><input class="form-input" id="dca-proj-${key}" data-dca-return="${key}" type="number" min="${DCA_RETURN_MIN}" max="${DCA_RETURN_MAX}" step="0.1" inputmode="decimal" value="${set[key]}"></label>`;
   const line = (a, b, cls = '') => `<div style="display:flex;justify-content:space-between;font-size:13px;margin-top:6px"><span class="${cls}">${a}</span><span class="t-num ${cls}">${b}</span></div>`;
   return title + `<div class="s-group" style="padding:14px 16px">

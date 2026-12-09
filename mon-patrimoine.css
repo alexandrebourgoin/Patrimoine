@@ -138,7 +138,8 @@ body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg
 .oa-k{color:var(--text2)}
 .oa-v{font-weight:600;text-align:right}
 /* Projection du patrimoine (écran DCA) */
-.dca-proj-row{display:grid;grid-template-columns:.8fr 1.1fr 1fr 1.1fr 1fr;gap:6px;align-items:center;font-size:12px;padding:9px 0;border-top:1px solid var(--border)}
+.dca-proj-row{display:grid;grid-template-columns:54px repeat(4,1fr);gap:6px;align-items:center;font-size:12px;padding:9px 0;border-top:1px solid var(--border)}
+.dca-proj-row>*{white-space:nowrap}.dca-proj-row>*:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
 .dca-proj-row.head{border-top:none;padding:8px 0;color:var(--text2);font-size:11px;font-weight:700}
 .dca-proj-row .dim{color:var(--text2)}
 /* DCA : plusieurs plans (js/features/dca.js) */
