@@ -25,7 +25,7 @@ function make({ accounts, S: s = {}, DB } = {}) {
   const fm = appFmt(S), calls = [], rec = n => vi.fn((...a) => { calls.push([n, ...a]); });
   const holdingClosed = h => !!h && h.type !== 'Cash' && (h.transactions || []).length > 0 && !(Math.abs(+h.quantity || 0) > 1e-9);
   const document = { createElement: tag => new El(tag) };
-  const g = { S, ...fm, SCREEN_BIND: {}, document, go: rec('go'), openCfModal: rec('openCfModal'), renderTopBar: (x, title) => `<div class="top-bar"><div class="top-bar-title">${title}</div></div>`,
+  const g = { S, ...fm, SCREEN_BIND: {}, document, go: rec('go'), toast: rec('toast'), openCfModal: rec('openCfModal'), renderTopBar: (x, title) => `<div class="top-bar"><div class="top-bar-title">${title}</div></div>`,
     openHoldings: hs => (hs || []).filter(h => !holdingClosed(h)), accTypeBadgeHTML: (t) => `<i class="bdg">${t}</i>`,
     SECURITIES_DB: DB ?? { AIR: { name: 'Airbus SE', type: 'Action', country: 'France' }, AI: { name: 'Air Liquide', type: 'Action', country: 'France' }, MC: { name: 'LVMH', type: 'Action', country: 'France' },
       NVDA: { name: 'Nvidia', type: 'Action', country: 'USA' }, VWCE: { name: 'Vanguard FTSE All-World', type: 'ETF', country: 'Irlande' } } };
@@ -141,6 +141,41 @@ describe('Recherche : mouvements', () => {
     t.rows()[0].click();
     expect(t.calls).toContainEqual(['go', 'account']);
     expect(t.names()).not.toContain('openCfModal');
+  });
+  it('signale un résultat devenu indisponible avant le branchement des clics', () => {
+    const account = { id: 'a', name: 'Compte', holdings: [], cashflows: [{ type: 'DEP', date: '2025-01-03', amount: 30 }] };
+    const t = make({ S: { srchMode: 'mouvements' }, accounts: [account] });
+    const screen = parseHTML(t.renderRecherche());
+    account.cashflows = [];
+    t.g.SCREEN_BIND.recherche(screen);
+    screen.querySelector('.hold-item').click();
+    expect(t.calls).toContainEqual(['toast', 'Mouvement introuvable']);
+    expect(t.names()).not.toContain('openCfModal');
+  });
+  it('enregistrer depuis la recherche actualise le montant et permet de rouvrir la ligne', () => {
+    const account = { id: 'a', name: 'Compte', holdings: [], cashflows: [{ type: 'WIT', date: '2025-01-03', amount: 30, note: 'Courses' }] };
+    const t = make({ S: { srchMode: 'mouvements', srchQuery: 'Courses' }, accounts: [account] }).mount();
+    const fields = new Map();
+    const field = id => {
+      if (!fields.has(id)) fields.set(id, new El('div', { id }));
+      return fields.get(id);
+    };
+    const { openCfModal } = loadClassic('js/modals/cashflow.js', {
+      globals: { ...t.g, document: { getElementById: field, querySelectorAll: () => [] },
+        FX_RATES: { EUR: 1 }, isSavingsAccount: () => false, envelopeDepositRoom: () => null,
+        renderScreen() {}, refreshMain: () => t.mount() },
+      exports: ['openCfModal'],
+    });
+    t.g.openCfModal.mockImplementation(openCfModal);
+    t.rows()[0].click();
+    expect(field('cf-amount').value).toBe('30');
+    field('cf-amount').value = '45';
+    field('cf-submit').click();
+    expect(t.rows()[0].textContent).toContain(t.g.fmtNative(45, 'EUR'));
+    expect(t.inp.value).toBe('Courses');
+    t.rows()[0].click();
+    expect(field('cf-amount').value).toBe('45');
+    expect(t.g.openCfModal.mock.lastCall[1]).toBe(account.cashflows[0]);
   });
   const dates = t => parseHTML(t.srchTxResults('')).querySelectorAll('.hold-item').map(r => r.querySelector('.hold-item-bot .t-sm').textContent);
   it('du plus récent au plus ancien, avec leur type, signe et montant dans la devise du titre', () => {
