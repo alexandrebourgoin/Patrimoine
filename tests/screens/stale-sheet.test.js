@@ -31,6 +31,9 @@ function make({ accounts, S: s = {}, hidden = false } = {}) {
     priceStale: h => !!h._stale, staleHoldings: () => S.accounts.flatMap(acc => acc.holdings.filter(h => h._stale).map(h => ({ acc, h }))),
     priceAgeLabel: ts => (ts ? 'il y a ' + Math.round((NOW - ts) / DAY) + ' j' : 'Date de cotation inconnue'),
     symbolSearch: vi.fn(async () => []), symbolSearchAll: vi.fn(async () => []), fetchLivePrices: vi.fn(async () => {}),
+    // cours d'un titre demandé directement (symbolRefreshNow) : réponse réglable par test
+    _fetchSinglePrice: vi.fn(async () => ({ price: null, quoteAt: null })), yahooSymbolFor: (t, y) => y || t + '.PA', cgIdFor: () => null,
+    isManualPrice: h => h.manualPrice === true, recalcHolding: h => { h.value = (h.quantity || 0) * h.currentPrice; }, accTotal: a => a.holdings.reduce((x, h) => x + (h.value || 0), 0),
     back: rec('back'), go: rec('go'), toast: rec('toast'), saveAccounts: rec('saveAccounts'), refreshMain: rec('refreshMain'), renderNav: rec('renderNav'), renderScreen: rec('renderScreen'),
     openConfirm: (m, f, label, cancel) => confirms.push({ m, f, label, cancel }), registerModal: (id, fn) => registered.push([id, fn]),
   };
@@ -231,34 +234,46 @@ describe('Fenêtre « Trouver le cours »', () => {
 
 describe('Fenêtre « Trouver le cours » : choisir une cotation', () => {
   const choose = async (t, c, opt = {}) => { t.g.symbolSearch.mockResolvedValue([c]); t.open(opt.acc || 'a1', opt.hold || 'h1'); await settle(); return t.symbolSheetPick(c.id); };
-  it('mémorise la cotation pour le ticker, lève le cours manuel de toutes ses positions, enregistre, ferme, actualise, redessine', async () => {
+  it('mémorise la cotation pour le ticker, lève le cours manuel de toutes ses positions, applique le cours trouvé, enregistre, ferme, redessine', async () => {
     const t = make(); t.symbols; t.S.accounts[1].holdings[0].ticker = 'ZZUS'; Object.assign(t.S.accounts[1].holdings[0], { manualPrice: true, manualAt: 5 });
     await choose(t, cand());
     expect(t.symbols.symbolUser('ZZUS')).toMatchObject({ yahoo: 'ZZUS.PA' });
     expect(t.S.accounts[1].holdings[0].manualPrice).toBeUndefined();
     expect(t.S.accounts[1].holdings[0].manualAt).toBeUndefined();
-    expect(t.names()).toEqual(['saveAccounts', 'toast', 'renderScreen', 'renderNav']);
+    // le cours de la recherche (même devise) est posé tout de suite : la position quitte « Non synchro » sans attendre
+    expect(t.lookup('h1')).toMatchObject({ currentPrice: 15, quoteAt: 1700000000000, value: 60 });
+    expect(t.names().slice(0, 5)).toEqual(['saveAccounts', 'toast', 'refreshMain', 'renderScreen', 'renderNav']);
     expect(t.calls[1][1]).toBe('ZZUS : cotation ZZUS.PA retenue, actualisation…');
-    expect(t.g.fetchLivePrices).toHaveBeenCalledTimes(1);
+    // puis le cours de CE titre est demandé directement (l'actualisation générale pouvait déjà tourner et ne rien faire)
+    expect(t.g._fetchSinglePrice).toHaveBeenCalledWith('ZZUS.PA', null, 'EUR');
+    expect(t.g.fetchLivePrices).not.toHaveBeenCalled();
     expect(t.shown()).toBe(false);
+  });
+  it('cours demandé à la source : appliqué à chaque position du titre, dans sa devise ; un cours dans une autre devise n\'est pas posé', async () => {
+    const t = make({ accounts: [{ id: 'a', name: 'A', type: CTO, holdings: [hold(), hold({ id: 'h2', currency: 'USD', currentPrice: 7 })] }] });
+    t.g._fetchSinglePrice.mockImplementation(async (y, cg, ccy) => ({ price: ccy === 'USD' ? 20 : 16, quoteAt: 42 }));
+    await choose(t, cand({ currency: 'GBP', price: 999 }), { acc: 'a' });
+    expect(t.S.accounts[0].holdings.map(h => [h.currency, h.currentPrice, h.quoteAt])).toEqual([['EUR', 16, 42], ['USD', 20, 42]]);
+    expect(t.g._fetchSinglePrice).toHaveBeenCalledTimes(2);
   });
   it('position importée sans nom : prend le nom de la cotation (suffixe retiré) ; nom existant conservé', async () => {
     const t = make({ accounts: [{ id: 'a', name: 'A', type: CTO, holdings: [hold({ name: '' }), hold({ id: 'h2', ticker: 'ZZUS', name: 'Mon nom' })] }] });
     await choose(t, cand(), { acc: 'a' });
     expect(t.S.accounts[0].holdings.map(h => h.name)).toEqual(['Zed Corp', 'Mon nom']);
   });
-  it('cotation CoinGecko : message avec le nom ; écran de titre redessiné après actualisation ; autre écran : seulement la barre', async () => {
+  it('cotation CoinGecko : message avec le nom ; écran de titre redessiné ; autre écran : rafraîchi par refreshMain seulement', async () => {
     const t = make({ S: { screen: 'stock' } });
     await choose(t, cand({ kind: 'cg', id: 'bitcoin', name: 'Bitcoin' }));
     expect(t.calls[1][1]).toBe('ZZUS : cotation Bitcoin retenue, actualisation…');
-    expect(t.calls.at(-2)).toEqual(['renderScreen', 'stock']);
+    expect(t.calls.filter(c => c[0] === 'renderScreen').map(c => c[1])).toEqual(['stock', 'stock']);
     const u = make({ S: { screen: 'dashboard' } }); await choose(u, cand());
-    expect(u.names()).toEqual(['saveAccounts', 'toast', 'renderNav']);
+    expect(u.names().filter(n => n === 'renderScreen')).toEqual([]);
   });
-  it('actualisation échouée : écran quand même redessiné ; identifiant inconnu : rien', async () => {
-    const t = make(); t.g.fetchLivePrices.mockRejectedValueOnce(new Error('x'));
-    await expect(choose(t, cand())).rejects.toThrow('x');
-    expect(t.names()).toEqual(['saveAccounts', 'toast', 'renderScreen', 'renderNav']);
+  it('source en panne : écran quand même redessiné ; identifiant inconnu : rien', async () => {
+    const t = make(); t.g._fetchSinglePrice.mockRejectedValueOnce(new Error('x'));
+    await choose(t, cand({ price: null }));
+    expect(t.names().at(-1)).toBe('renderNav');
+    expect(t.names().filter(n => n === 'renderScreen')).toHaveLength(2);
     const u = make(); u.g.symbolSearch.mockResolvedValue([cand()]); u.open(); await settle();
     await u.symbolSheetPick('INCONNU'); expect(u.calls).toEqual([]);
   });
