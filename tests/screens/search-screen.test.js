@@ -25,7 +25,7 @@ function make({ accounts, S: s = {}, DB } = {}) {
   const fm = appFmt(S), calls = [], rec = n => vi.fn((...a) => { calls.push([n, ...a]); });
   const holdingClosed = h => !!h && h.type !== 'Cash' && (h.transactions || []).length > 0 && !(Math.abs(+h.quantity || 0) > 1e-9);
   const document = { createElement: tag => new El(tag) };
-  const g = { S, ...fm, SCREEN_BIND: {}, document, go: rec('go'), renderTopBar: (x, title) => `<div class="top-bar"><div class="top-bar-title">${title}</div></div>`,
+  const g = { S, ...fm, SCREEN_BIND: {}, document, go: rec('go'), openCfModal: rec('openCfModal'), renderTopBar: (x, title) => `<div class="top-bar"><div class="top-bar-title">${title}</div></div>`,
     openHoldings: hs => (hs || []).filter(h => !holdingClosed(h)), accTypeBadgeHTML: (t) => `<i class="bdg">${t}</i>`,
     SECURITIES_DB: DB ?? { AIR: { name: 'Airbus SE', type: 'Action', country: 'France' }, AI: { name: 'Air Liquide', type: 'Action', country: 'France' }, MC: { name: 'LVMH', type: 'Action', country: 'France' },
       NVDA: { name: 'Nvidia', type: 'Action', country: 'USA' }, VWCE: { name: 'Vanguard FTSE All-World', type: 'ETF', country: 'Irlande' } } };
@@ -108,7 +108,7 @@ describe('Recherche : titres', () => {
 });
 
 describe('Recherche : mouvements', () => {
-  it('retrouve les flux du livret par note, type ou date affichée et ouvre leur compte', () => {
+  it('retrouve les flux du livret par note, type ou date affichée et ouvre le mouvement sélectionné', () => {
     const t = make({ S: { srchMode: 'mouvements', search: 'filtre local sans résultat' }, accounts: [{
       id: 'livret', name: 'Mon Livret', type: 'Livret A', holdings: [], cashflows: [
         { id: 'c1', type: 'DEP', date: '2025-01-03', amount: 30, note: 'Virement du mois' },
@@ -119,11 +119,28 @@ describe('Recherche : mouvements', () => {
     for (const query of ['virement', 'versement', 'interets', t.g.fmtDate('2025-02-13'), 'retrait']) {
       t.type(query);
       expect(t.rows()).toHaveLength(1);
+      t.rows()[0].click();
     }
     expect(t.rows()[0].textContent).toContain('-' + t.g.fmtNative(10, 'USD'));
-    t.rows()[0].click();
     expect(t.S.accountId).toBe('livret');
+    expect(t.calls.filter(c => c[0] === 'openCfModal').map(c => c[2].id)).toEqual(['c1','c1','c2','c2','c3']);
+    expect(t.names()).not.toContain('go');
+  });
+  it('garde la référence de la bonne ligne sans identifiant même si la liste change ensuite', () => {
+    const first = { type: 'DEP', date: '2025-01-03', amount: 30 };
+    const second = { ...first };
+    const account = { id: 'a', name: 'Compte', holdings: [], cashflows: [first, second] };
+    const t = make({ S: { srchMode: 'mouvements' }, accounts: [account] }).mount();
+    account.cashflows.reverse();
+    t.rows()[1].click();
+    expect(t.calls.at(-1)[2]).toBe(second);
+  });
+  it('un mouvement synchronisé reste consultable sur la fiche du compte', () => {
+    const account = { id: 'a', name: 'Compte', sync: {}, holdings: [], cashflows: [{ type: 'DEP', date: '2025-01-03', amount: 30 }] };
+    const t = make({ S: { srchMode: 'mouvements' }, accounts: [account] }).mount();
+    t.rows()[0].click();
     expect(t.calls).toContainEqual(['go', 'account']);
+    expect(t.names()).not.toContain('openCfModal');
   });
   const dates = t => parseHTML(t.srchTxResults('')).querySelectorAll('.hold-item').map(r => r.querySelector('.hold-item-bot .t-sm').textContent);
   it('du plus récent au plus ancien, avec leur type, signe et montant dans la devise du titre', () => {
