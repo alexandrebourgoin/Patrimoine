@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { webcrypto } from 'node:crypto';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Verrou d'accès (js/features/lock.js) : parcours complets de la machine à états du code PIN, anti-force brute persistant,
+// Verrou d'accès (js/features/lock.ts) : parcours complets de la machine à états du code PIN, anti-force brute persistant,
 // biométrie, secours « code oublié », re-verrouillage. Les fonctions pures (_lockPenalty, _pinHash…) sont dans lock.test.js.
 // Le DOM est simulé : on observe ce que voit l'utilisateur (titre, message d'erreur, points saisis, classes de l'overlay).
 
@@ -30,7 +30,7 @@ function make({ S: init = {}, bioOk = false, credentials = {}, secure = true, pu
   const location = { hostname: 'patrimoine.test' };
   const hold = {};
   const fns = { saveSettings: vi.fn(), toast: vi.fn(), haptic: vi.fn(), renderScreen: vi.fn(), openConfirm: vi.fn((_m, cb) => { hold.confirmP = cb(); }), registerModal: vi.fn() };
-  const m = loadClassic('js/features/lock.js', {
+  const m = loadClassic('js/features/lock.ts', {
     globals: { S, document, navigator, location, window: { crypto: webcrypto, isSecureContext: secure, PublicKeyCredential: publicKeyCredential }, PublicKeyCredential: publicKeyCredential, ...fns },
     exports: ['cryptoOk', 'lockArmed', 'isLocked', 'lockApp', 'unlockApp', '_lockKey', '_pinHash', 'lockEnable', 'lockChange', 'lockDisable',
       'lockResetCode', 'bioAvailable', 'bioRegister', 'bioVerify', 'showNewCode', 'closeNewCode', '_b64u',

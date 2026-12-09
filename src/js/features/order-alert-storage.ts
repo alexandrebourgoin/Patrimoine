@@ -13,6 +13,7 @@ interface StoredLimitOrder extends LimitOrder {
 }
 
 interface StoredPriceAlert extends PriceAlert {
+  ccy?: string;
   id: string;
   name?: string;
   createdAt?: number;

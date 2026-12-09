@@ -20,10 +20,6 @@ interface BenchmarkHistory {
   series: readonly BenchmarkPoint[];
 }
 
-declare function _fetchYahooHistory(symbol: string, range: string): Promise<BenchmarkPoint[] | null>;
-declare function saveHistory(ticker: string, series: readonly BenchmarkPoint[], currency: string): void;
-declare function dbgLog(tag: string, message: string): void;
-declare function renderScreen(id: string): void;
 
 const BENCHMARKS: Readonly<Partial<Record<string, BenchmarkDefinition>>> = {
   SPX:   { label: 'S&P 500',    sym: '^GSPC',   ccy: 'USD' },

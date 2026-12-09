@@ -3,7 +3,7 @@
 //   level : 'alert' (à traiter), 'soon' (échéance proche), 'info' ; when : 'AAAA-MM-JJ' pour trier les échéances
 //   go : écran à ouvrir au toucher ; accountId : compte à ouvrir quand go === 'account'
 // Une source en erreur est ignorée (le bloc ne doit jamais casser l'accueil). Le bloc n'est affiché que s'il a au moins un élément.
-// Chargé avant les modules (js/features/dca.js…) qui y enregistrent leur source.
+// Chargé avant les modules (js/features/dca.ts…) qui y enregistrent leur source.
 interface HomeWatchItem {
   text: string;
   sub?: string;

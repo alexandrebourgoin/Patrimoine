@@ -2,7 +2,7 @@
 // Une tentative automatique par ISIN et par mode durant la session ; une synchronisation manuelle (force) retente les échecs.
 // Garanties : un titre déjà présent dans le DCA n'est jamais dupliqué (conflit compté, ligne laissée telle quelle) ;
 // si l'on bascule démo ↔ réel pendant une requête, la réponse tardive est ignorée (jamais écrite dans l'autre mode).
-// Dépend, À L APPEL seulement, de S, toast, saveDca, renderScreen, resolveIsinOnline ; dca-calc.js (dcaIsIsin, dcaResolveLine) chargé avant.
+// Dépend, À L APPEL seulement, de S, toast, saveDca, renderScreen, resolveIsinOnline ; dca-calc.ts (dcaIsIsin, dcaResolveLine) chargé avant.
 
 interface DcaIsinQuote {
   ticker: string;
@@ -25,11 +25,6 @@ interface DcaIsinResult {
   unavailable?: true;
 }
 
-declare function dcaIsIsin(value: unknown): value is string;
-declare function dcaResolveLine(lines: readonly DcaIsinLine[], index: number, info: DcaIsinQuote): DcaIsinLine[];
-declare function resolveIsinOnline(isin: string): Promise<DcaIsinQuote | null>;
-declare function toast(message: string): void;
-declare function saveDca(): boolean;
 
 let _dcaResolving = false;
 const _dcaIsinTried = new Set<string>();

@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
 const S = { currency: 'EUR', accounts: [], watchlist: [] };
-const { fxPairsNeeded, _histRange, _histSeriesFromByDay } = loadClassic('js/services/prices.js', {
+const { fxPairsNeeded, _histRange, _histSeriesFromByDay } = loadClassic('js/services/prices.ts', {
   globals: { S, FX_RATES: { EUR: 1 }, dbgLog() {}, toast() {}, refreshMain() {} },
   exports: ['fxPairsNeeded', '_histRange', '_histSeriesFromByDay'],
 });

@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Menu burger (tiroir), personnalisation de la barre du bas, masquage des montants, raccourcis, barre du bas, swipe entre
-// onglets : le VRAI js/core/shell.js, avec un DOM minimal. Les clics sont simulés sur le HTML réellement produit
+// onglets : le VRAI js/core/shell.ts, avec un DOM minimal. Les clics sont simulés sur le HTML réellement produit
 // (le bouton « off » est lu dans le HTML rendu), pas sur des objets inventés.
 // Libellés, pastilles, alias et rendu des barres du haut : voir nav-labels / nav-badges / nav-alias / back-bar.
 
@@ -27,7 +27,7 @@ function make({ S: s = {}, withBackup = false } = {}) {
     go: rec('go'), renderScreen: rec('renderScreen'), fetchLivePrices: rec('fetchLivePrices'), saveSettings: rec('saveSettings'), runBackup: rec('runBackup'),
     ...(withBackup ? { drawerBackupRow: () => '<div class="dr-row" id="js-drawer-backup">Sauvegarde</div>' } : {}),
   };
-  const sh = loadClassic('js/core/shell.js', {
+  const sh = loadClassic('js/core/shell.ts', {
     globals: g,
     exports: ['renderDrawer', 'openDrawer', 'closeDrawer', 'saveNavItems', 'togglePrivacy', 'renderNav', 'runShortcut', 'NAV_DEFAULT', 'NAV_MIN', 'NAV_MAX', 'NAV_CATALOG',
       'isEdit: () => _drawerEdit', 'setEdit: v => { _drawerEdit = v; }'],

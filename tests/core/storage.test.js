@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import '../../src/utils.js';                         // expose globalThis.PU
+import '../../src/utils.ts';                         // expose globalThis.PU
 import { loadClassic } from '../helpers/load-classic.js';
 
-// localStorage factice (Map) : chaque test repart d'une instance neuve du vrai js/core/storage.js,
+// localStorage factice (Map) : chaque test repart d'une instance neuve du vrai js/core/storage.ts,
 // avec son propre S — le cache `_historyCache` du module ne fuit donc pas d'un test à l'autre.
 const EXPORTS = ['STORE_ACCOUNTS', 'STORE_SETTINGS', 'STORE_PRICES', 'STORE_HISTORY', 'STORE_WEALTH', 'STORE_LEGACY',
   'saveAccounts', 'saveSettings', 'saveData', 'loadData', 'savePrices', 'saveFxRates', 'loadPrices',
@@ -23,7 +23,7 @@ function fresh(extra = {}) {
     priceApiKey: '', fmpApiKey: '', lockEnabled: false, lockHash: '', lockSalt: '', lockBio: false, lockBioId: '',
     lockDelay: 60, lockFails: 0, lockUntil: 0,
   };
-  const api = loadClassic('js/core/storage.js', {
+  const api = loadClassic('js/core/storage.ts', {
     globals: {
       localStorage, S, PU: globalThis.PU,
       FX_RATES: { EUR: 1, USD: 1.08 }, _fxUpdatedAt: 1234,

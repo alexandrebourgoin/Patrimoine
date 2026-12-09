@@ -1,6 +1,6 @@
 // Règles des comptes : types de compte, devise de référence par type, types d'actifs autorisés. Fonctions PURES (aucun accès à S ni au DOM).
 // Les clés des tables sont les libellés EXACTS de ACCOUNT_TYPES : une faute de frappe désactiverait une règle sans rien dire,
-// accountRulesProblems() la détecte (vérifié par les tests ET signalé dans la console au démarrage, voir js/modals/account.js).
+// accountRulesProblems() la détecte (vérifié par les tests ET signalé dans la console au démarrage, voir js/modals/account.ts).
 // Un type absent des tables (données anciennes) n'a ni devise présélectionnée ni restriction.
 
 interface AccountRuleHolding extends Pick<WealthHolding, 'type' | 'country'> {
@@ -9,7 +9,7 @@ interface AccountRuleHolding extends Pick<WealthHolding, 'type' | 'country'> {
 }
 
 interface AccountRuleInput extends Pick<WealthAccount, 'type' | 'observer'> {
-  id?: string | number;
+  id?: string | number | null;
   name?: string;
   formerType?: string;
   keepType?: string;
@@ -20,7 +20,7 @@ interface AccountRuleInput extends Pick<WealthAccount, 'type' | 'observer'> {
 // Types proposés à la création ET à la modification, regroupés par grande catégorie (listes déroulantes à sections).
 // Un type hors liste (données anciennes : SCPI, compte courant, saisie libre…) reste conservé : il est ajouté à la volée
 // dans une section « Type actuel » et garde son comportement.
-// tone : couleur de la catégorie dans le choix du type (variables CSS --tp-<tone>, js/modals/type-picker.js).
+// tone : couleur de la catégorie dans le choix du type (variables CSS --tp-<tone>, js/modals/type-picker.ts).
 const ACCOUNT_TYPE_GROUPS = [
   { label: 'Bourse et crypto', tone: 'bourse', types: ["Compte-Titres Ordinaire", "Plan d'Épargne en Actions (PEA)", "PEA-PME", "Crypto / Exchange"] },
   { label: 'Assurance-vie et retraite', tone: 'retraite', types: ["Assurance-Vie", "Plan d'Épargne Retraite (PER)", "Épargne salariale (PEE / PERCO)", "Pilier 3a"] },
@@ -28,7 +28,7 @@ const ACCOUNT_TYPE_GROUPS = [
   { label: 'Livrets', tone: 'livret', types: ["Compte épargne Suisse", "Livret A", "LDDS", "LEP", "Livret Jeune", "PEL / CEL"] },
 ];
 // Affichage du choix du type : nom court, abréviation de la pastille, précision sous le nom
-// (pour les livrets réglementés, la précision est le taux en vigueur : SAVINGS_RATES, js/features/savings.js).
+// (pour les livrets réglementés, la précision est le taux en vigueur : SAVINGS_RATES, js/features/savings.ts).
 const ACCOUNT_TYPE_INFO: Record<string, { short: string; abbr: string; sub: string }> = {
   "Compte-Titres Ordinaire": { short: 'CTO', abbr: 'CTO', sub: 'Compte-titres ordinaire' },
   "Plan d'Épargne en Actions (PEA)": { short: 'PEA', abbr: 'PEA', sub: "Plan d'épargne en actions" },
@@ -141,7 +141,7 @@ const ACC_ASSET_TYPES: Record<string, string[]> = {
   "Plan d'Épargne Retraite (PER)": _ACC_MARKET_ASSETS,
   "Épargne salariale (PEE / PERCO)": _ACC_MARKET_ASSETS,
   "Pilier 3a": _ACC_MARKET_ASSETS,
-  // Livrets et comptes d'épargne : un solde et un taux, aucun titre (voir js/features/savings.js)
+  // Livrets et comptes d'épargne : un solde et un taux, aucun titre (voir js/features/savings.ts)
   "Compte courant": [], "Compte épargne Suisse": [], "Livret A": [], "LDDS": [], "LEP": [], "Livret Jeune": [], "PEL / CEL": [],
 };
 // Comptes dont les actions doivent appartenir à l'Espace économique européen

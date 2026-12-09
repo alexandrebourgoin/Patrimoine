@@ -18,10 +18,6 @@ interface AccountWithCashFlows {
   cashflows?: readonly { date: string; type: string; amount: number | string; ccy?: string }[];
 }
 
-interface PortfolioUtils {
-  cfCcy(account: Pick<AccountWithCashFlows, 'currency'>, flow: { ccy?: string }): string;
-}
-
 interface PerformanceAccount extends AccountWithCashFlows {
   startDate?: string;
   holdings?: readonly { transactions?: readonly Pick<HoldingTransaction, 'date'>[] }[];

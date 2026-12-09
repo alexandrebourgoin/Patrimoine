@@ -2,10 +2,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 import { El } from '../helpers/mini-dom.js';
 
-// Utilitaires d'interface (js/core/ui.js) : toast, journal de débogage, thème, vibration, presse-papiers.
+// Utilitaires d'interface (js/core/ui.ts) : toast, journal de débogage, thème, vibration, presse-papiers.
 // (La durée d'affichage du toast est déjà éprouvée dans toast.test.js.)
 
-const THEMES_SRC = loadClassic('js/core/themes.js', { exports: ['resolveTheme', 'THEME_BG'] });
+const THEMES_SRC = loadClassic('js/core/themes.ts', { exports: ['resolveTheme', 'THEME_BG'] });
 
 function make({ S: s = {}, matchMedia, clipboard, vibrate, burgers = [], logEl = null, withMeta = true } = {}) {
   const S = { debug: false, _debugLog: [], screen: 'dashboard', ...s };
@@ -29,7 +29,7 @@ function make({ S: s = {}, matchMedia, clipboard, vibrate, burgers = [], logEl =
     setTimeout: vi.fn((fn, ms) => { timers.push({ fn, ms }); return timers.length; }), clearTimeout: vi.fn(h => { calls.push(['clearTimeout', h]); }),
   };
   // execCommand vit sur document (document.execCommand('copy'))
-  const m = loadClassic('js/core/ui.js', { globals, exports: ['toast', 'toastDuration', 'timeSince', 'dbgLog', 'applyTheme', 'haptic', '_copyText', '_copyFallback'] });
+  const m = loadClassic('js/core/ui.ts', { globals, exports: ['toast', 'toastDuration', 'timeSince', 'dbgLog', 'applyTheme', 'haptic', '_copyText', '_copyFallback'] });
   return { S, calls, timers, toastEl, root, meta, body, document, g: globals, ...m, names: () => calls.map(c => c[0]) };
 }
 const flush = () => new Promise(r => setTimeout(r, 0));

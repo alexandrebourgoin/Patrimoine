@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import '../../src/utils.js';
+import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Import / export CSV « Mon Patrimoine » (js/features/csv-full.js), avec les VRAIES règles de l'application
+// Import / export CSV « Mon Patrimoine » (js/features/csv-full.ts), avec les VRAIES règles de l'application
 const PU = globalThis.PU;
 const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPES', 'accTypeLimitError', 'assetTypeError'] });
 const txc = loadClassic('js/features/transaction-check.ts', { globals: { PU, fmtDate: d => d }, exports: ['txCheckAdd'] });
@@ -15,7 +15,7 @@ const cr = loadClassic('js/features/credits.ts', { globals: { ...loan, S: {} }, 
 const SECURITIES_DB = { CW8: { name: 'Amundi MSCI World', type: 'ETF', country: 'Europe', currency: 'EUR' }, AAPL: { name: 'Apple', type: 'Action', country: 'États-Unis', currency: 'USD' } };
 const G = { ...rules, ...txc, ...env, ...cash, ...im, ...cr, SECURITIES_DB, ISIN_MAP: { FR0010315770: { ticker: 'CW8', name: 'Amundi MSCI World' } }, FX_RATES: { EUR: 1, USD: 1.08, GBP: 1.16, CHF: 1.05, JPY: 163 } };
 // version sans prêt in fine (main) : pas de loanIsInFine, les lignes « in fine » sont refusées
-const F = loadClassic('js/features/csv-full.js', { globals: G, exports: ['csvfTable', 'csvfIsFormat', 'csvfParse', 'csvfPlan', 'csvfExport', 'csvfNum', 'csvfDate', 'CSVF_COLS'] });
+const F = loadClassic('js/features/csv-full.ts', { globals: G, exports: ['csvfTable', 'csvfIsFormat', 'csvfParse', 'csvfPlan', 'csvfExport', 'csvfNum', 'csvfDate', 'CSVF_COLS'] });
 
 const TODAY = '2026-12-05';
 let n = 0;
@@ -155,7 +155,7 @@ describe('prêt à paliers', () => {
   // version qui gère les paliers : loanIsSteps et la validation des paliers (immoValid → loanStepsPlan)
   const loan2 = loadClassic('js/features/loan-calc.ts', { exports: ['loanSchedule', 'loanAddMonths', 'loanIsInFine', 'loanIsSteps', 'loanStepsPlan'] });
   const im2 = loadClassic('js/features/realestate-calc.ts', { globals: { ...loan2 }, exports: ['immoValid', 'immoLoans', 'IMMO_KINDS'] });
-  const F2 = loadClassic('js/features/csv-full.js', { globals: { ...G, ...im2, ...loan2 }, exports: ['csvfTable', 'csvfParse', 'csvfPlan', 'csvfExport', 'CSVF_COLS'] });
+  const F2 = loadClassic('js/features/csv-full.ts', { globals: { ...G, ...im2, ...loan2 }, exports: ['csvfTable', 'csvfParse', 'csvfPlan', 'csvfExport', 'CSVF_COLS'] });
   const row2 = o => F2.CSVF_COLS.map(([k]) => o[k] ?? '').join(';');
   const HDR2 = F2.CSVF_COLS.map(([, l]) => l).join(';');
   const plan2 = lines => F2.csvfPlan(F2.csvfParse(F2.csvfTable([HDR2, ...lines].join('\n'))), st());

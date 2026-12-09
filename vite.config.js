@@ -3,12 +3,43 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readClassicScript } from './scripts/read-classic-script.js';
 import { minify } from 'rolldown/utils';
-import { defineConfig } from 'vite';
+import { defineConfig, normalizePath } from 'vite';
 
 const source = new URL('./src/', import.meta.url);
 const sourcePath = name => fileURLToPath(new URL(name, source));
 const appPage = 'mon-patrimoine.html';
-const versionFile = 'version.js';
+const versionFile = 'version.ts';
+
+// Ces deux scripts classiques s'exécutent pendant le parsing, sans requête réseau.
+function inlineStartupScripts() {
+  const pages = new Map([
+    [normalizePath(sourcePath(appPage)), 'preboot.ts'],
+    [normalizePath(sourcePath('index.html')), 'redirect.ts'],
+  ]);
+  const sources = new Set([...pages.values()].map(name => normalizePath(sourcePath(name))));
+  return {
+    name: 'patrimoine-inline-startup',
+    buildStart() {
+      for (const path of sources) this.addWatchFile(path);
+    },
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html, context) {
+        const script = pages.get(normalizePath(context.filename));
+        if (!script) return;
+        const marker = '<script data-inline="./' + script + '"></script>';
+        if (!html.includes(marker)) throw new Error('Script de démarrage introuvable : ' + script);
+        return html.replace(marker, () => '<script>' + readClassicScript(sourcePath(script)) + '</script>');
+      },
+    },
+    handleHotUpdate({ file, server }) {
+      if (sources.has(normalizePath(file))) {
+        server.ws.send({ type: 'full-reload' });
+        return [];
+      }
+    },
+  };
+}
 
 // Le HTML fixe l'ordre d'exécution. Les gestionnaires de l'interface appellent
 // aussi des fonctions par leur nom global : le minificateur doit les conserver.
@@ -51,9 +82,9 @@ function bundlePwa() {
     generateBundle: {
       order: 'post',
       handler(options, bundle) {
-        const workerPath = sourcePath('sw.js');
+        const workerPath = sourcePath('sw.ts');
         this.addWatchFile(workerPath);
-        const worker = readFileSync(workerPath, 'utf8');
+        const worker = readClassicScript(workerPath);
         const files = Object.keys(bundle).sort();
         const digest = createHash('sha256').update(worker);
         for (const name of files) {
@@ -76,6 +107,7 @@ export default defineConfig({
   root: sourcePath('.'),
   base: './',
   plugins: [
+    inlineStartupScripts(),
     bundlePwa(),
     {
       name: 'patrimoine-dev',

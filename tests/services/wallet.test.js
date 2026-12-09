@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Adresses crypto en self-custody (js/services/wallet.js) : détection, lecture des réponses, alignement des positions, synchro.
+// Adresses crypto en self-custody (js/services/wallet.ts) : détection, lecture des réponses, alignement des positions, synchro.
 const EXP = ['WALLET_CHAINS', 'WALLET_EVM_NETS', 'WALLET_MIN_USD', 'walletDetectChain', 'walletParseBlockscout', 'walletParseEvmRpc', 'walletEvmBatch', 'walletFrozen', 'walletAddressError', 'walletSameAddress', 'walletShort', 'walletUnits',
   'walletParseBtc', 'walletParseSol', 'walletMerge', 'walletTicker', 'walletApply', 'walletSyncAccount', 'walletErrorText'];
-const load = (globals = {}) => loadClassic('js/services/wallet.js', { globals, exports: EXP });
+const load = (globals = {}) => loadClassic('js/services/wallet.ts', { globals, exports: EXP });
 const W = load();
-const PU = loadClassic('utils.js', { exports: ['PU'] }).PU;
+const PU = loadClassic('utils.ts', { exports: ['PU'] }).PU;
 const recalc = h => PU.recalcHolding(h, { EUR: 1, USD: 1 }, 'EUR');
 const TODAY = '2026-12-02';
 const BTC = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', ETH = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', SOL = '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU';

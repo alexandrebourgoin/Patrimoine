@@ -3,7 +3,7 @@
 //   (toujours MA PART : quote-part des comptes, des biens et de chaque dette)
 //   Patrimoine brut = comptes financiers + immobilier brut
 // UNE seule règle décide quels biens comptent (wealthProperties) : l'Accueil et l'Analyse affichent donc toujours le même total.
-// Les snapshots de l'historique (totalWealth, storage.js) et les performances de compte restent FINANCIERS : l'immobilier n'y entre pas.
+// Les snapshots de l'historique (totalWealth, storage.ts) et les performances de compte restent FINANCIERS : l'immobilier n'y entre pas.
 // Dépend de immoCalc (realestate-calc.ts, chargé avant). wealthNow() est le seul accès à l'état (S, biens, date), utilisé À L APPEL.
 
 interface WealthHolding {
@@ -27,17 +27,6 @@ interface WealthAccount {
 
 type WealthAllocation = Record<string, number>;
 
-// Fonctions et état fournis par les scripts JavaScript de l’application.
-declare function accCash(account: WealthAccount): number;
-declare function imRead(): RealEstateProperty[];
-declare function _dayKey(timestamp: number): string;
-declare const S: {
-  accounts: WealthAccount[];
-  currency: string;
-  isDemo: boolean;
-  screen: string;
-  dca: { programs: { lines: DcaIsinLine[] }[] };
-};
 
 // Part détenue d'un compte (0 à 1) : acc.share en % (compte joint à 50 %…), 100 % par défaut. Les montants du compte restent à 100 %.
 // Un type qui ne peut pas être détenu à plusieurs (PEA, livrets…) compte toujours à 100 % (accJointAllowed : account-rules.ts)

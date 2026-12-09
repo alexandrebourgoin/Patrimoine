@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Mise à jour de l'application (js/core/app-update.js) : la page doit recharger quand le nouveau service worker
+// Mise à jour de l'application (js/core/app-update.ts) : la page doit recharger quand le nouveau service worker
 // prend la main, sans vider les caches ni recharger depuis le cache HTTP du navigateur.
 
 function setup({ hadController = true, remoteVersion = '1.11.200', remoteCache = '', busy = false, offline = false, cacheKeys = ['patrimoine-v113'] } = {}) {
@@ -27,7 +27,7 @@ function setup({ hadController = true, remoteVersion = '1.11.200', remoteCache =
   const caches = { keys: vi.fn(async () => cacheKeys), delete: vi.fn() };
   const toasts = [];
   const fetch = vi.fn(async () => { if (offline) throw new Error('offline'); return { ok: true, text: async () => `const APP_VERSION = '${remoteVersion}';\n// APP_CACHE = '${remoteCache}'` }; });
-  const mod = loadClassic('js/core/app-update.js', {
+  const mod = loadClassic('js/core/app-update.ts', {
     globals: { navigator, document, window, location, caches, fetch, toast: m => toasts.push(m), APP_VERSION: '1.11.113', console: { log() {}, warn() {} } },
     exports: ['forceAppUpdate'],
   });
@@ -174,7 +174,7 @@ function setupUi({ hadController = true, busy = false, from = null } = {}) {
   const window = { name: from == null ? '' : 'updated-from:' + from, addEventListener: (ev, fn) => { listeners.win[ev] = fn; } };
   const navigator = { serviceWorker: { controller: hadController ? {} : null, addEventListener: (ev, fn) => { listeners.sw[ev] = fn; }, register: vi.fn(async () => reg), getRegistration: vi.fn(async () => reg) } };
   const location = { reload: vi.fn() };
-  loadClassic('js/core/app-update.js', { globals: { navigator, document, window, location, caches: { keys: async () => ['patrimoine-v113'] }, fetch: vi.fn(), toast() {}, APP_VERSION: '1.11.113', console: { log() {}, warn() {} } }, exports: [] });
+  loadClassic('js/core/app-update.ts', { globals: { navigator, document, window, location, caches: { keys: async () => ['patrimoine-v113'] }, fetch: vi.fn(), toast() {}, APP_VERSION: '1.11.113', console: { log() {}, warn() {} } }, exports: [] });
   return { listeners, location, window, nodes, document, worker, subEl };
 }
 const flush = () => new Promise(r => setTimeout(r, 0));

@@ -15,54 +15,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="mon-patrimoine.css">
-<script>
-/* Pré-boot : arme l'écran de verrouillage et applique le thème AVANT le premier paint
-   (sinon les données s'affichent une fraction de seconde avant le verrou). */
-(function(){try{
-  var s = JSON.parse(localStorage.getItem('patrimoine-settings') || '{}');
-  var dark = s.theme === 'dark' || (s.theme !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  if (['sable','emeraude','graphite'].indexOf(s.theme) >= 0) document.documentElement.setAttribute('data-theme', s.theme);
-  else if (dark) document.documentElement.setAttribute('data-theme','dark');
-  if (s.lockEnabled && s.lockHash) document.documentElement.classList.add('locked');
-}catch(e){}})();
-
-/* Voile de confidentialité : posé AVANT que la fenêtre ne parte en arrière-plan.
-   Le voile est déjà peint (opacity:0 + will-change) → l'afficher n'est qu'un
-   changement de couche côté compositeur, seule opération qui a une chance d'être
-   reprise dans la miniature du sélecteur d'applications Android. Les écouteurs sont
-   ici (et pas dans mon-patrimoine.js) pour être armés avant le parsing du gros script.
-   ⚠️ 'blur'/'focus' SANS capture : en capture, le window recevrait aussi les blur
-   des champs de saisie et voilerait l'écran à chaque perte de focus d'un input. */
-(function(){
-  var st = {}; try { st = JSON.parse(localStorage.getItem('patrimoine-settings') || '{}') || {}; } catch(e){}
-  window.__bgPrivacy = st.bgPrivacy !== false;   // défaut : activé
-  var h = document.documentElement;
-  /* Journal de diagnostic : on ne peut pas savoir depuis le PC ce que le téléphone
-     déclenche réellement (blur ? visibilitychange ? rien ?). Ces lignes sont lisibles
-     dans Réglages → Débogage, section « Arrière-plan ». */
-  window.__bgLog = [];
-  function log(ev){
-    var d = new Date();
-    window.__bgLog.push(('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+':'
-      +('0'+d.getSeconds()).slice(-2)+'.'+('00'+d.getMilliseconds()).slice(-3)
-      +'  '+ev+'  hidden='+document.hidden+'  voile='+h.classList.contains('bgshield'));
-    if (window.__bgLog.length > 24) window.__bgLog.shift();
-    try { localStorage.setItem('patrimoine-bglog', JSON.stringify(window.__bgLog)); } catch(e){}
-  }
-  window.__bgShield = function(on){
-    if (on && !window.__bgPrivacy) return;
-    h.classList.toggle('bgshield', !!on);
-  };
-  function on(ev, val){ return function(){ window.__bgShield(val); log(ev); }; }
-  window.addEventListener('blur',    on('blur',    true));
-  window.addEventListener('focus',   on('focus',   false));
-  window.addEventListener('pagehide',on('pagehide',true));
-  document.addEventListener('visibilitychange', function(){
-    window.__bgShield(document.hidden); log('visibilitychange');
-  });
-  try { window.__bgLog = JSON.parse(localStorage.getItem('patrimoine-bglog') || '[]') || []; } catch(e){}
-})();
-</script>
+<script data-inline="./preboot.ts"></script>
 </head>
 <body>
 <main id="startup-error">
@@ -158,7 +111,7 @@
   </div>
 </div>
 
-<!-- ORDRES LIMITES ET ALERTES (écran : js/screens/orders.js) -->
+<!-- ORDRES LIMITES ET ALERTES (écran : js/screens/orders.ts) -->
 <div id="oa-order-bg" class="add-modal-bg"></div>
 <div id="oa-order-sheet" class="add-modal-sheet">
   <div class="modal-drag"></div>
@@ -206,7 +159,7 @@
   </div>
 </div>
 
-<!-- SUIVRE UNE ADRESSE CRYPTO (self-custody, lecture seule : js/screens/wallet.js) -->
+<!-- SUIVRE UNE ADRESSE CRYPTO (self-custody, lecture seule : js/screens/wallet.ts) -->
 <div id="wal-bg" class="add-modal-bg"></div>
 <div id="wal-sheet" class="add-modal-sheet">
   <div class="modal-drag"></div>
@@ -228,7 +181,7 @@
   </div>
 </div>
 
-<!-- LIQUIDITÉS PAR DEVISE ET INDICE DE COMPARAISON (js/modals/cash-adjust.js, js/screens/account.js) -->
+<!-- LIQUIDITÉS PAR DEVISE ET INDICE DE COMPARAISON (js/modals/cash-adjust.ts, js/screens/account.ts) -->
 <div id="ca-bg" class="add-modal-bg"></div>
 <div id="ca-sheet" class="add-modal-sheet" style="max-height:92vh;overflow-y:auto">
   <div class="modal-drag"></div>
@@ -246,7 +199,7 @@
   </div>
 </div>
 
-<!-- IMMOBILIER (écrans : js/screens/immo.js) -->
+<!-- IMMOBILIER (écrans : js/screens/immo.ts) -->
 <div id="im-bg" class="add-modal-bg"></div>
 <div id="im-sheet" class="add-modal-sheet" style="max-height:92vh;overflow-y:auto">
   <div class="modal-drag"></div>
@@ -285,7 +238,7 @@
     <button class="form-submit" id="im-save">Enregistrer</button>
   </div>
 </div>
-<!-- REMBOURSEMENT ANTICIPÉ ET COMPARAISON (js/screens/early-repay.js, calculs : js/features/early-repay.ts) -->
+<!-- REMBOURSEMENT ANTICIPÉ ET COMPARAISON (js/screens/early-repay.ts, calculs : js/features/early-repay.ts) -->
 <div id="er-bg" class="add-modal-bg"></div>
 <div id="er-sheet" class="add-modal-sheet" style="max-height:92vh;overflow-y:auto">
   <div class="modal-drag"></div>
@@ -319,7 +272,7 @@
   </div>
 </div>
 
-<!-- CRÉDIT (autres crédits : js/screens/credits.js) -->
+<!-- CRÉDIT (autres crédits : js/screens/credits.ts) -->
 <div id="cr-bg" class="add-modal-bg"></div>
 <div id="cr-sheet" class="add-modal-sheet" style="max-height:92vh;overflow-y:auto">
   <div class="modal-drag"></div>
@@ -352,7 +305,7 @@
   <div class="modal-body" id="ima-body"></div>
 </div>
 
-<!-- SAUVEGARDER MES DONNÉES : destination du fichier (js/features/backup.js) -->
+<!-- SAUVEGARDER MES DONNÉES : destination du fichier (js/features/backup.ts) -->
 <div id="bk-bg" class="add-modal-bg"></div>
 <div id="bk-sheet" class="add-modal-sheet">
   <div class="modal-drag"></div>
@@ -364,7 +317,7 @@
   </div>
 </div>
 
-<!-- RAPPEL DE SAUVEGARDE (js/features/backup.js) -->
+<!-- RAPPEL DE SAUVEGARDE (js/features/backup.ts) -->
 <div id="backup-remind-bg" class="modal-bg" style="z-index:211"></div>
 <div id="backup-remind-sheet" class="confirm-sheet">
   <div class="modal-drag"></div>
@@ -420,7 +373,7 @@
   </div>
 </div>
 
-<!-- TROUVER LE COURS d'un titre non synchronisé (écran Non synchro ; choix mémorisé : symbols.js) -->
+<!-- TROUVER LE COURS d'un titre non synchronisé (écran Non synchro ; choix mémorisé : symbols.ts) -->
 <div id="sym-bg" class="add-modal-bg"></div>
 <div id="sym-sheet" class="add-modal-sheet" style="max-height:92dvh;overflow-y:auto;overscroll-behavior:contain">
   <div class="modal-drag"></div>
@@ -488,7 +441,7 @@
   </div>
 </div>
 
-<!-- CHOIX DU TYPE DE COMPTE (js/modals/type-picker.js) : au-dessus des fenêtres de création et de modification -->
+<!-- CHOIX DU TYPE DE COMPTE (js/modals/type-picker.ts) : au-dessus des fenêtres de création et de modification -->
 <div id="tp-bg" class="add-modal-bg" style="z-index:330"></div>
 <div id="tp-sheet" class="add-modal-sheet" style="z-index:331;max-height:92vh;overflow-y:auto">
   <div class="modal-drag"></div>
@@ -553,13 +506,13 @@
       <div class="toggle" id="acc-obs-tog"><div class="toggle-thumb"></div></div>
     </div>
     <button class="form-submit" id="acc-submit">Créer le compte</button>
-    <!-- Compte lié à un service (js/screens/linked.js) : lien discret, puis récap une fois le service choisi -->
+    <!-- Compte lié à un service (js/screens/linked.ts) : lien discret, puis récap une fois le service choisi -->
     <div id="acc-link-api" class="tap" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:12px;font-size:13px;font-weight:600;color:var(--text3);cursor:pointer"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Mettre à jour via un service</div>
     <div id="acc-link-recap" class="hidden" style="display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--card2);font-size:13px;font-weight:600"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-name style="flex:1"></span><span id="acc-link-edit" class="tap" style="color:var(--accent);cursor:pointer">Modifier</span><span id="acc-link-del" class="tap" style="color:var(--text3);cursor:pointer">Retirer</span></div>
   </div>
 </div>
 
-<!-- MISE À JOUR AUTOMATIQUE : compte lié à un service (js/screens/linked.js, registre : js/services/linked.js) -->
+<!-- MISE À JOUR AUTOMATIQUE : compte lié à un service (js/screens/linked.ts, registre : js/services/linked.ts) -->
 <div id="ls-bg" class="add-modal-bg"></div>
 <div id="ls-sheet" class="add-modal-sheet" style="max-height:92dvh;overflow-y:auto;overscroll-behavior:contain">
   <div class="modal-drag"></div>
@@ -986,39 +939,39 @@
   </div>
 </div>
 
-<script src="utils.js"></script>
-<script src="js/core/dom-guard.js"></script>
+<script src="utils.ts"></script>
+<script src="js/core/dom-guard.ts"></script>
 <!-- Ordre de chargement = dépendances (scripts classiques, pas d'ES modules) :
      utils (PU) → dom-guard → data → core → services → features → modales → écrans → application -->
-<script src="js/data/securities.js"></script>
-<script src="js/data/demo.js"></script>
-<script src="js/data/changelog.js"></script>
-<script src="js/core/screens.js"></script>
-<script src="js/core/modals.js"></script>
-<script src="js/core/dirty-guard.js"></script>
-<script src="js/core/storage.js"></script>
-<script src="js/core/themes.js"></script>
-<script src="js/core/ui.js"></script>
-<script src="js/core/navigation.js"></script>
-<script src="js/core/shell.js"></script>
-<script src="js/core/back-handler.js"></script>
-<script src="js/core/app-update.js"></script>
-<script src="js/features/symbols.js"></script>
-<script src="js/services/prices.js"></script>
-<script src="js/services/linked.js"></script>
-<script src="js/services/etoro.js"></script>
-<script src="js/features/csv-full.js"></script>
-<script src="js/services/csv-import.js"></script>
+<script src="js/data/securities.ts"></script>
+<script src="js/data/demo.ts"></script>
+<script src="js/data/changelog.ts"></script>
+<script src="js/core/screens.ts"></script>
+<script src="js/core/modals.ts"></script>
+<script src="js/core/dirty-guard.ts"></script>
+<script src="js/core/storage.ts"></script>
+<script src="js/core/themes.ts"></script>
+<script src="js/core/ui.ts"></script>
+<script src="js/core/navigation.ts"></script>
+<script src="js/core/shell.ts"></script>
+<script src="js/core/back-handler.ts"></script>
+<script src="js/core/app-update.ts"></script>
+<script src="js/features/symbols.ts"></script>
+<script src="js/services/prices.ts"></script>
+<script src="js/services/linked.ts"></script>
+<script src="js/services/etoro.ts"></script>
+<script src="js/features/csv-full.ts"></script>
+<script src="js/services/csv-import.ts"></script>
 <script src="js/features/home-watch.ts"></script>
-<script src="js/features/lock.js"></script>
-<script src="js/features/dca-calc.js"></script>
+<script src="js/features/lock.ts"></script>
+<script src="js/features/dca-calc.ts"></script>
 <script src="js/features/dca-isin.ts"></script>
-<script src="js/features/dca.js"></script>
+<script src="js/features/dca.ts"></script>
 <script src="js/features/order-alert-storage.ts"></script>
 <script src="js/features/order-alert-rules.ts"></script>
 <script src="js/features/transaction-check.ts"></script>
 <script src="js/features/loan-calc.ts"></script>
-<script src="js/features/loan-amort.js"></script>
+<script src="js/features/loan-amort.ts"></script>
 <script src="js/features/credits.ts"></script>
 <script src="js/features/early-repay.ts"></script>
 <script src="js/features/realestate-calc.ts"></script>
@@ -1027,47 +980,47 @@
 <script src="js/features/net-history.ts"></script>
 <script src="js/features/account-perf.ts"></script>
 <script src="js/features/tax-envelope.ts"></script>
-<script src="js/features/savings.js"></script>
+<script src="js/features/savings.ts"></script>
 <script src="js/features/benchmark.ts"></script>
 <script src="js/features/cash-pockets.ts"></script>
 <script src="js/features/account-rules.ts"></script>
-<script src="js/features/assistant.js"></script>
-<script src="js/features/drag.js"></script>
-<script src="js/features/privacy.js"></script>
-<script src="js/features/charts.js"></script>
-<script src="js/features/chart-fullscreen.js"></script>
-<script src="js/features/backup.js"></script>
-<script src="js/modals/fx.js"></script>
-<script src="js/modals/changelog.js"></script>
-<script src="js/modals/confirm.js"></script>
-<script src="js/modals/watchlist.js"></script>
-<script src="js/modals/account.js"></script>
-<script src="js/modals/type-picker.js"></script>
-<script src="js/modals/position.js"></script>
-<script src="js/modals/order.js"></script>
-<script src="js/modals/cashflow.js"></script>
-<script src="js/modals/cash-adjust.js"></script>
-<script src="js/screens/net-chart.js"></script>
-<script src="js/screens/home-links.js"></script>
-<script src="js/screens/dashboard.js"></script>
-<script src="js/screens/accounts.js"></script>
-<script src="js/screens/search.js"></script>
-<script src="js/screens/account.js"></script>
-<script src="js/screens/savings.js"></script>
-<script src="js/screens/linked.js"></script>
-<script src="js/screens/stock.js"></script>
-<script src="js/screens/analysis.js"></script>
-<script src="js/screens/assistant.js"></script>
-<script src="js/screens/settings.js"></script>
-<script src="js/screens/watch.js"></script>
-<script src="js/screens/orders.js"></script>
-<script src="js/screens/stale.js"></script>
-<script src="js/screens/immo.js"></script>
-<script src="js/services/wallet.js"></script>
-<script src="js/screens/wallet.js"></script>
-<script src="js/screens/credits.js"></script>
-<script src="js/screens/early-repay.js"></script>
-<script src="version.js"></script>
-<script src="mon-patrimoine.js"></script>
+<script src="js/features/assistant.ts"></script>
+<script src="js/features/drag.ts"></script>
+<script src="js/features/privacy.ts"></script>
+<script src="js/features/charts.ts"></script>
+<script src="js/features/chart-fullscreen.ts"></script>
+<script src="js/features/backup.ts"></script>
+<script src="js/modals/fx.ts"></script>
+<script src="js/modals/changelog.ts"></script>
+<script src="js/modals/confirm.ts"></script>
+<script src="js/modals/watchlist.ts"></script>
+<script src="js/modals/account.ts"></script>
+<script src="js/modals/type-picker.ts"></script>
+<script src="js/modals/position.ts"></script>
+<script src="js/modals/order.ts"></script>
+<script src="js/modals/cashflow.ts"></script>
+<script src="js/modals/cash-adjust.ts"></script>
+<script src="js/screens/net-chart.ts"></script>
+<script src="js/screens/home-links.ts"></script>
+<script src="js/screens/dashboard.ts"></script>
+<script src="js/screens/accounts.ts"></script>
+<script src="js/screens/search.ts"></script>
+<script src="js/screens/account.ts"></script>
+<script src="js/screens/savings.ts"></script>
+<script src="js/screens/linked.ts"></script>
+<script src="js/screens/stock.ts"></script>
+<script src="js/screens/analysis.ts"></script>
+<script src="js/screens/assistant.ts"></script>
+<script src="js/screens/settings.ts"></script>
+<script src="js/screens/watch.ts"></script>
+<script src="js/screens/orders.ts"></script>
+<script src="js/screens/stale.ts"></script>
+<script src="js/screens/immo.ts"></script>
+<script src="js/services/wallet.ts"></script>
+<script src="js/screens/wallet.ts"></script>
+<script src="js/screens/credits.ts"></script>
+<script src="js/screens/early-repay.ts"></script>
+<script src="version.ts"></script>
+<script src="mon-patrimoine.ts"></script>
 </body>
 </html>

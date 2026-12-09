@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const calc = loadClassic('js/features/dca-calc.js', { exports: ['dcaIsIsin', 'dcaResolveLine'] });
+const calc = loadClassic('js/features/dca-calc.ts', { exports: ['dcaIsIsin', 'dcaResolveLine'] });
 const ISIN_A = 'IE00B4L5Y983', ISIN_B = 'FR0000120073';
 const line = (ticker, extra = {}) => ({ ticker, name: ticker, weight: 50, color: '#1', ...extra });
 

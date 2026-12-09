@@ -23,4 +23,4 @@ Pour illustrer une demande, utiliser les comptes de démonstration ou un petit j
 | Écran ou modale | Rejouer le parcours en mode démo, y compris la fermeture et le retour à l’écran précédent. |
 | Nouveau script livré au navigateur | L’ajouter dans l’ordre requis au [HTML](../src/mon-patrimoine.html). Vite regroupe ces scripts et génère la liste des fichiers à précacher. Le [test de build](../tests/build/pwa.test.js) vérifie le site produit. |
 
-Exécuter le test ciblé pendant le travail, puis `npm test` avant de livrer. Pour publier une nouvelle version, modifier [version.js](../src/version.js). Chaque build reçoit un cache identifié par son contenu. Pour annoncer un changement aux utilisateurs, renseigner la même version dans [le journal des nouveautés](../src/js/data/changelog.js).
+Exécuter le test ciblé pendant le travail, puis `npm test` avant de livrer. Pour publier une nouvelle version, modifier [version.ts](../src/version.ts). Chaque build reçoit un cache identifié par son contenu. Pour annoncer un changement aux utilisateurs, renseigner la même version dans [le journal des nouveautés](../src/js/data/changelog.ts).

@@ -27,7 +27,7 @@ describe('toutes les fenêtres du bas sont couvertes (retour d\'Alexandre : .ren
 });
 
 describe('clavier virtuel', () => {
-  const { viewportKeyboard, applyViewportKeyboard } = loadClassic('js/core/modals.js', { globals: { window: undefined, document: undefined }, exports: ['viewportKeyboard', 'applyViewportKeyboard'] });
+  const { viewportKeyboard, applyViewportKeyboard } = loadClassic('js/core/modals.ts', { globals: { window: undefined, document: undefined }, exports: ['viewportKeyboard', 'applyViewportKeyboard'] });
   const win = (h, vh, top = 0) => ({ innerHeight: h, visualViewport: { height: vh, offsetTop: top } });
   it('clavier ouvert : hauteur du clavier et zone visible', () => {
     expect(viewportKeyboard(win(800, 480))).toEqual({ open: true, kb: 320, vvh: 480 });

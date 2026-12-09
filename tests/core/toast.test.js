@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const U = loadClassic('js/core/ui.js', { exports: ['toastDuration'] });
+const U = loadClassic('js/core/ui.ts', { exports: ['toastDuration'] });
 
 describe('messages (toast)', () => {
   it('un message long s affiche plus longtemps, dans une limite', () => {

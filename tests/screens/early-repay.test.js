@@ -16,7 +16,7 @@ describe('fenêtre remboursement anticipé', () => {
   let dom, api, amort;
   beforeEach(() => {
     dom = makeDom(); amort = [];
-    api = loadClassic('js/screens/early-repay.js', {
+    api = loadClassic('js/screens/early-repay.ts', {
       globals: { ...LOAN, ...ER, document: dom.document, registerModal() {}, esc: s => String(s), masked: v => v.toFixed(2), fmtDate: d => d,
         _dayKey: () => '2026-11-26', openLoanAmort: (t, s) => amort.push([t, s]) },
       exports: ['openEarlyRepay', 'closeEarlyRepay'],

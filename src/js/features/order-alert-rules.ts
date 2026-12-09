@@ -64,7 +64,7 @@ function oaHeldQty(h: Pick<OrderHolding, 'quantity' | 'transactions'>) {
 }
 
 // Compte et position visés par un ordre, ou null si l'un des deux a disparu
-function oaFindTarget(accounts: readonly OrderAccount[], order: OrderTarget) {
+function oaFindTarget<A extends OrderAccount>(accounts: readonly A[], order: OrderTarget): { acc: A; h: A["holdings"][number] } | null {
   const acc = accounts.find(a => String(a.id) === String(order.accId));
   const h = acc ? acc.holdings.find(x => String(x.id) === String(order.holdId)) : null;
   return acc && h ? { acc, h } : null;

@@ -4,7 +4,7 @@
 // L'ordre rejoué est celui de recalcHolding (PU.sortTx : à date égale, achats avant ventes, ordre de saisie conservé).
 // Un historique DÉJÀ incohérent (anciennes données) ne bloque pas les autres modifications : seule une NOUVELLE vente
 // excessive est refusée.
-// Dépend de PU (utils.js) et, à l'appel seulement, de fmtDate (mon-patrimoine.js).
+// Dépend de PU (utils.ts) et, à l'appel seulement, de fmtDate (mon-patrimoine.ts).
 
 interface HoldingTransaction {
   date: string;
@@ -17,13 +17,6 @@ interface Oversell {
   qty: number;
   held: number;
 }
-
-interface PortfolioUtils {
-  oversells(transactions: readonly HoldingTransaction[]): Oversell[];
-}
-
-declare const PU: PortfolioUtils;
-declare function fmtDate(date: string): string;
 
 const _txQty = (q: number) => (Math.round(q * 1e6) / 1e6).toString();
 const _txKey = (v: Oversell) => v.date + '|' + v.qty;

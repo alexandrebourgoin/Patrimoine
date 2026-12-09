@@ -3,7 +3,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 import { appFmt, FX } from '../helpers/app-fmt.js';
 import { parseHTML } from '../helpers/mini-dom.js';
 
-// Écran Comptes (js/screens/accounts.js) : résumé, groupes repliables, cartes en liste ou en grille, clics.
+// Écran Comptes (js/screens/accounts.ts) : résumé, groupes repliables, cartes en liste ou en grille, clics.
 // Règles de groupes et sous-titres : accounts-groups / accounts-sub. Ici : le HTML complet et les interactions.
 
 const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPE_GROUPS', 'accTypeTone'] });
@@ -22,7 +22,7 @@ function make({ accounts, S: s = {}, perf = {}, skip = false } = {}) {
     totalWealth: () => S.accounts.filter(a => !a.observer).reduce((s, a) => s + a.value, 0), accShare: () => 1,
     accTypeBadgeHTML: (t, sz) => `<i class="bdg" data-size="${sz}">${t}</i>`, accPerfPctNow: a => (a.id in perf ? perf[a.id] : null),
     isSavingsAccount: a => a.type === LA, openHoldings: h => h, ACCOUNT_TYPE_INFO: { [PEA]: {}, [CTO]: {}, [CC]: {}, [LA]: {}, [AV]: {} } };
-  const m = loadClassic('js/screens/accounts.js', { globals: g, exports: ['renderComptes', 'setSkip: v => { _skipAccAnim = v; }', 'getSkip: () => _skipAccAnim'] });
+  const m = loadClassic('js/screens/accounts.ts', { globals: g, exports: ['renderComptes', 'setSkip: v => { _skipAccAnim = v; }', 'getSkip: () => _skipAccAnim'] });
   const t = { S, calls, g, ...m, names: () => calls.map(c => c[0]) };
   t.mount = () => { t.html = m.renderComptes(); t.el = parseHTML(t.html); g.SCREEN_BIND.comptes(t.el, 'comptes'); return t; };
   return t;

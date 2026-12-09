@@ -105,7 +105,7 @@ function immoYearsBetween(fromYmd: string, toYmd: string) {
 }
 
 // Échéancier de chaque crédit du bien (1re échéance par défaut : un mois après l'achat). → [{ L, s }]
-function immoLoanSchedules(p: RealEstateProperty, today: string) {
+function immoLoanSchedules(p: Pick<RealEstateProperty, "buyDate" | "loans" | "loan">, today: string) {
   return immoLoans(p).flatMap(L => {
     const s = loanSchedule(L, immoAddMonths(p.buyDate, 1), today);
     return s ? [{ L, s }] : [];
@@ -121,7 +121,7 @@ function immoLoan(p: RealEstateProperty, today: string) {
   const next = all.map(x => x.s.next).filter(row => row !== null).sort((a, b) => (a.date < b.date ? -1 : 1))[0] || null;
   return {
     count: all.length, amount, pmt: sum('pmt'), ins: sum('ins'), repaid, remaining: amount - repaid, pct: repaid / amount * 100,
-    interestPaid: sum('interestPaid'), insPaid: sum('insPaid'), next, end: all.map(x => x.s.end).sort().pop(),
+    interestPaid: sum('interestPaid'), insPaid: sum('insPaid'), next, end: all.map(x => x.s.end).sort().pop()!,
     warn: all.some(x => x.s.warn), parts: all,
   };
 }

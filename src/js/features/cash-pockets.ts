@@ -1,5 +1,5 @@
 // Liquidités par devise : régularisation (acc.cashAdjust) et devise des apports. Fonctions PURES : aucun accès à S, au DOM ni au stockage.
-// Le calcul des poches lui-même est dans utils.js (PU.accCashByCcy / PU.accCash).
+// Le calcul des poches lui-même est dans utils.ts (PU.accCashByCcy / PU.accCash).
 //
 // Une régularisation = « à cette date, le solde réel de chaque poche est celui-ci » (relevé du courtier) :
 //   acc.cashAdjust = [{ id, date:'AAAA-MM-JJ', balances:{ EUR: 1200, USD: -300 } }]  (au plus une par date, triées)
@@ -15,10 +15,6 @@ interface CashAdjustment {
 interface CashPocketAccount extends AccountWithCashFlows {
   holdings?: readonly { currency?: string; transactions?: readonly (HoldingTransaction & { price: number })[] }[];
   cashAdjust?: readonly CashAdjustment[];
-}
-
-interface PortfolioUtils {
-  accCashByCcy(account: CashPocketAccount, upTo?: string): Record<string, number>;
 }
 
 // Lignes du formulaire : une par devise utile (devise du compte, devises des titres, poches existantes), valeurs actuelles à `date`

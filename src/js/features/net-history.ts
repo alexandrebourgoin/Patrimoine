@@ -1,6 +1,6 @@
 // Évolution du patrimoine NET (Accueil et Analyse) : fonctions PURES, l'état est passé en paramètres.
 //   net(jour) = comptes financiers (snapshots quotidiens, ma part) + immobilier (valeur, ma part) − crédits immobiliers − autres crédits
-// Les comptes viennent des snapshots (patrimoine-wealth, storage.js : un point par jour d'ouverture, reporté les jours sans point) ;
+// Les comptes viennent des snapshots (patrimoine-wealth, storage.ts : un point par jour d'ouverture, reporté les jours sans point) ;
 // l'immobilier et les crédits se recalculent à n'importe quelle date (immoCalc, creditTotals). Sans snapshot (démo, première
 // utilisation), la partie comptes est une courbe estimée déterministe, signalée « estimé ».
 // Dépend de wealthProperties (wealth.ts), creditTotals (credits.ts), accFlows (account-perf.ts), accShare (wealth.ts), à l'appel.

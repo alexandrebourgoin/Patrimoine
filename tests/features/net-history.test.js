@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import '../../src/utils.js';
+import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Évolution du patrimoine net (js/features/net-history.ts) : fonctions pures
