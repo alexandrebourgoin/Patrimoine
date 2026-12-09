@@ -59,9 +59,10 @@ const _wAdd = (o, k, v) => { o[k] = (o[k] || 0) + v; };
 //   byPocket / byAsset / byAccType : incluent la valeur nette de l'immobilier saisi (une seule fois) ; tot = patrimoine net
 //   byRaw / totRaw : titres et liquidités SEULEMENT, par type brut (Action, ETF, Obligation, Cash…) : base des objectifs d'allocation
 //   byGeo / bySec : titres seulement
-function analysisData(accounts, properties, today, cashOf, credits = []) {
+//   byCcy : titres (devise du titre) et liquidités (devise du compte), sans l'immobilier : exposition aux devises
+function analysisData(accounts, properties, today, cashOf, credits = [], appCcy = 'EUR') {
   const accs = accounts.filter(a => !a.observer);
-  const byPocket = {}, byAsset = {}, byAccType = {}, byRaw = {}, byGeo = {}, bySec = {};
+  const byPocket = {}, byAsset = {}, byAccType = {}, byRaw = {}, byGeo = {}, bySec = {}, byCcy = {};
   accs.forEach(a => {
     const pk = accPocket(a), k = accShare(a);   // toutes les répartitions comptent MA PART du compte
     // Les supports en fonds euros forment leur propre grande classe ; le reste du compte garde sa classe
@@ -70,7 +71,7 @@ function analysisData(accounts, properties, today, cashOf, credits = []) {
     if (fe) _wAdd(byPocket, 'Fonds euros', fe);
     _wAdd(byAccType, a.type || 'Autre', (a.value || 0) * k);
     const cash = cashOf(a) * k;
-    if (cash) { _wAdd(byAsset, 'Cash', cash); _wAdd(byRaw, 'Cash', cash); }
+    if (cash) { _wAdd(byAsset, 'Cash', cash); _wAdd(byRaw, 'Cash', cash); _wAdd(byCcy, a.currency || appCcy, cash); }
     (a.holdings || []).forEach(h => {
       const hv = (h.valueRef ?? h.value) * k;
       const crypto = h.type === 'Crypto' || pk === 'Crypto';
@@ -78,6 +79,7 @@ function analysisData(accounts, properties, today, cashOf, credits = []) {
       _wAdd(byRaw, h.type, hv);
       _wAdd(byGeo, crypto ? 'Crypto (sans pays)' : (_wUnknown(h.country) ? 'Non renseigné' : h.country), hv);
       _wAdd(bySec, crypto ? 'Crypto' : (_wUnknown(h.sector) ? 'Non renseigné' : h.sector), hv);
+      _wAdd(byCcy, h.currency || a.currency || appCcy, hv);
     });
   });
   const wealth = wealthBreakdown(accounts, properties, today, credits);
@@ -86,9 +88,9 @@ function analysisData(accounts, properties, today, cashOf, credits = []) {
     _wAdd(byPocket, 'Immobilier', immoNet); _wAdd(byAsset, 'Immobilier', immoNet); _wAdd(byAccType, 'Immobilier', immoNet);
   }
   const totRaw = Object.values(byRaw).reduce((s, v) => s + v, 0);
-  return { accs, wealth, propertyCount: wealth.count, tot: wealth.net, totRaw, byPocket, byAsset, byAccType, byRaw, byGeo, bySec };
+  return { accs, wealth, propertyCount: wealth.count, tot: wealth.net, totRaw, byPocket, byAsset, byAccType, byRaw, byGeo, bySec, byCcy };
 }
 
 // Seul accès à l'état : comptes de S, biens du mode courant (imRead), jour d'aujourd'hui
 function wealthNow() { return wealthBreakdown(S.accounts, imRead(), _dayKey(Date.now()), crRead()); }
-function analysisNow() { return analysisData(S.accounts, imRead(), _dayKey(Date.now()), a => accCash(a), crRead()); }
+function analysisNow() { return analysisData(S.accounts, imRead(), _dayKey(Date.now()), a => accCash(a), crRead(), S.currency); }

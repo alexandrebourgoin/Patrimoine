@@ -61,6 +61,13 @@ describe('accPocket (grande classe d\'un compte)', () => {
 });
 
 describe('analysisData', () => {
+  it('byCcy : titres dans leur devise, liquidités dans la devise du compte (sinon devise appli), sans immobilier', () => {
+    const accounts = [{ id: 'x', type: 'Compte-titres', value: 300, currency: 'USD', holdings: [{ ticker: 'A', type: 'Action', valueRef: 200, currency: 'USD' }, { ticker: 'B', type: 'Action', valueRef: 50, currency: 'EUR' }] },
+      { id: 'y', type: 'Livret A', value: 100, holdings: [] }];
+    const cash = a => a.id === 'x' ? 50 : 100;
+    const d = W.analysisData(accounts, [], TODAY, cash, [], 'CHF');
+    expect(d.byCcy).toEqual({ USD: 250, EUR: 50, CHF: 100 });
+  });
   const sum = o => Object.values(o).reduce((s, v) => s + v, 0);
   const accounts = [
     acc({ value: 1500, holdings: [hold({ value: 1000, valueRef: 1000 })] }),   // 1000 de titres + 500 de cash

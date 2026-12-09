@@ -1,46 +1,121 @@
-// Écran Synthèse (ex-Analyse) : patrimoine net, grandes classes, types d'actifs et de compte, géographie, secteurs, objectifs d'allocation + binding.
+// Écran Synthèse (ex-Analyse) : patrimoine (net, financier, immobilier, crédits), « Où est ton argent » (carte en blocs par classe
+// ou par compte), exposition (pays, secteurs, devises), écart aux objectifs d'allocation, projection et objectifs (repliée) + binding.
 // Dépend, À L APPEL seulement, de S et des helpers de mon-patrimoine.js ; enregistre son binding dans SCREEN_BIND (js/core/screens.js, chargé avant).
+// Calculs : analysisData() (js/features/wealth.js, pur). Ici : rendu uniquement. Couleurs : js/features/charts.js.
 
-// ── TARGETS BLOCK ──
-function renderTargetsBlock(byType, tot) {
-  const types = ['Action','ETF','Obligation','Cash'];
-  const colors = { Action:'#4F8EF7', ETF:'#00C2CB', Obligation:'#00D68F', Cash:'#F59E0B' };
-  const rows = types.map(t => {
-    const actual = tot > 0 ? (byType[t] || 0) / tot * 100 : 0;
-    const target = S.targets[t] || 0;
-    const dev = actual - target;
-    const devColor = Math.abs(dev) < 2 ? 'var(--text2)' : dev > 0 ? 'var(--gain)' : 'var(--loss)';
-    const devStr = (dev >= 0 ? '+' : '') + dev.toFixed(1) + '%';
-    const tgtMarkPct = Math.min(100, target);
-    return `<div class="tgt-row">
-      <div class="tgt-label">${t}</div>
-      <div class="tgt-bars">
-        <div class="tgt-bar-bg">
-          <div class="tgt-bar-actual" style="width:${Math.min(100,actual).toFixed(1)}%;background:${colors[t]}"></div>
-          <div class="tgt-mark-line" style="left:${tgtMarkPct.toFixed(1)}%"></div>
-        </div>
-      </div>
-      <input class="tgt-inp" data-type="${t}" type="number" min="0" max="100" value="${target}" title="Objectif %">
-      <span style="font-size:10px;color:var(--text3)">%</span>
-      <div class="tgt-dev" style="color:${devColor}">${devStr}</div>
+// hors sauvegarde : état d'affichage de l'écran (vue choisie, mode édition, sections ouvertes), remis à zéro au rechargement
+const _syn = { map: 'Classes', expo: 'Pays', edit: false, proj: false };
+
+// ── Objectifs d'allocation ──
+// Clés de S.targets (inchangées pour Action, ETF, Obligation, Cash : compatibles avec les sauvegardes et l'assistant),
+// libellé affiché = clé de analysisData().byAsset. S.targets.immo (booléen) : l'immobilier net entre dans la base des objectifs.
+const SYN_TARGETS = [['Action', 'Actions'], ['ETF', 'ETF / Fonds'], ['Obligation', 'Obligations'], ['Fonds euros', 'Fonds euros'], ['Cash', 'Cash'], ['Crypto', 'Crypto'], ['Immobilier', 'Immobilier']];
+// Base : toutes les classes positives (Autres compris), l'immobilier seulement s'il est inclus. → { base, rows:[{ key, label, value, pct, target, gap }] }
+function synTargetsData(byAsset, targets) {
+  const t = targets || {}, withImmo = !!t.immo;
+  const base = Object.entries(byAsset).filter(([k, v]) => v > 0 && (withImmo || k !== 'Immobilier')).reduce((s, [, v]) => s + v, 0);
+  const rows = SYN_TARGETS.filter(([key]) => withImmo || key !== 'Immobilier').map(([key, label]) => {
+    const value = Math.max(0, byAsset[label] || 0), pct = base > 0 ? value / base * 100 : 0, target = +t[key] || 0;
+    return { key, label, value, pct, target, gap: base * target / 100 - value };
+  });
+  return { base, rows };
+}
+function synTargetsTotal(targets) { return SYN_TARGETS.reduce((s, [k]) => s + (k === 'Immobilier' && !(targets || {}).immo ? 0 : (+(targets || {})[k] || 0)), 0); }
+
+function _synGapLabel(gap, dev) {
+  if (Math.abs(dev) < 2) return '≈';
+  const v = S.privacy ? '● ● ●' : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(Math.abs(gap) / 1000) + ' k';
+  return (gap > 0 ? '+ ' : '− ') + v;
+}
+function synTargetsHTML(d) {
+  const { base, rows } = synTargetsData(d.byAsset, S.targets);
+  const total = synTargetsTotal(S.targets), totOk = Math.abs(total - 100) < 0.5;
+  if (_syn.edit) {
+    return `<div class="syn-card" id="syn-tgt">
+      <div class="syn-label">Objectifs d'allocation</div>
+      <label class="syn-check"><input type="checkbox" id="syn-tgt-immo" ${S.targets.immo ? 'checked' : ''}> Inclure l'immobilier net</label>
+      ${SYN_TARGETS.map(([key, label]) => {
+        const r = rows.find(x => x.key === key), cur = r ? r.pct : null;
+        return `<div class="syn-edit-row"${key === 'Immobilier' && !S.targets.immo ? ' hidden' : ''} data-tgt-row="${esc(key)}">
+          <span class="flex1">${esc(label)}<br><span class="t-sm">${cur == null ? 'non compté' : `actuel ${cur.toFixed(0)} %`}</span></span>
+          <input class="form-input syn-tgt-inp" data-tgt="${esc(key)}" type="number" min="0" max="100" step="1" inputmode="numeric" value="${+S.targets[key] || 0}"><span class="t-sm">%</span></div>`;
+      }).join('')}
+      <div class="syn-edit-row"><span class="flex1">Total</span><b id="syn-tgt-total" style="color:${totOk ? 'var(--gain)' : 'var(--loss)'}">${total} %</b></div>
+      <div style="display:flex;gap:10px;margin-top:12px"><button class="oa-act" id="syn-tgt-cancel">Annuler</button><button class="oa-act" id="syn-tgt-save" style="color:var(--accent)">Enregistrer</button></div>
     </div>`;
+  }
+  const shown = rows.filter(r => r.pct >= 0.5 || r.target > 0);
+  const lines = shown.map(r => {
+    const dev = r.pct - r.target, col = Math.abs(dev) < 2 ? 'var(--text2)' : dev > 0 ? '#F5A524' : 'var(--accent)';
+    const pos = 50 + Math.max(-46, Math.min(46, dev * 2.3)), from = Math.min(pos, 50), w = Math.abs(pos - 50);
+    return `<div class="syn-gap-row">
+      <span class="syn-gap-name">${esc(r.label)}<br><span class="t-sm">${r.pct.toFixed(0)} % → ${r.target} %</span></span>
+      <span class="syn-gap-track" aria-hidden="true"><i class="syn-gap-mid"></i><i class="syn-gap-line" style="left:${from.toFixed(1)}%;width:${w.toFixed(1)}%;background:${col}"></i><i class="syn-gap-dot" style="left:${pos.toFixed(1)}%;background:${col}"></i></span>
+      <span class="syn-gap-amt t-num" style="color:${col}">${_synGapLabel(r.gap, dev)}</span></div>`;
   }).join('');
-  const totalTarget = types.reduce((s,t) => s + (S.targets[t]||0), 0);
-  const totColor = Math.abs(totalTarget - 100) < 1 ? 'var(--gain)' : 'var(--loss)';
-  return `<div class="tgt-block anim">
-    <div style="font-size:11px;color:var(--text3);margin-bottom:10px">Cliquez sur les % pour les modifier · barre bleue = objectif</div>
-    ${rows}
-    <div style="display:flex;justify-content:flex-end;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text2)">Total objectifs :</span>
-      <span style="font-size:11px;font-weight:800;color:${totColor}">${totalTarget}%</span>
-    </div>
+  return `<div class="syn-card" id="syn-tgt">
+    <div class="syn-label">Écart aux objectifs</div>
+    ${base > 0 ? lines : '<div class="t-sm">Aucun actif financier.</div>'}
+    ${totOk ? '' : `<div class="t-sm" style="color:var(--loss);margin-top:6px">Total des objectifs : ${total} % (100 % attendu)</div>`}
+    <div class="syn-foot"><span class="t-sm">Centre = objectif · <span style="color:var(--accent)">à renforcer</span> · <span style="color:#F5A524">à alléger</span>${S.targets.immo ? '' : ' · hors immobilier'}</span><button class="syn-link" id="syn-tgt-edit">Modifier</button></div>
   </div>`;
 }
 
-// ── ANALYSIS ──
-// Calculs : analysisData() (js/features/wealth.js, pur). Ici : rendu uniquement.
-// Couleurs, buildSegs et donutBlock : js/features/charts.js (partagés avec l'Accueil).
-// Liste en barres (géographie, secteurs) : 7 premières lignes + « Autres », pourcentage et montant alignés à droite
+// ── Carte « Où est ton argent » : blocs proportionnels (squarified), en % de la carte pour s'adapter à la largeur ──
+// items : [{ name, value, color, acc? }] (valeurs > 0). Renvoie des rectangles { x, y, w, h } en % de la carte (H = ratio hauteur/largeur).
+function synSquarify(items, H = 0.62) {
+  const tot = items.reduce((s, i) => s + i.value, 0), out = [];
+  if (!(tot > 0)) return out;
+  let rect = { x: 0, y: 0, w: 1, h: H }, rest = items.map(i => ({ ...i, area: i.value / tot * H }));
+  const worst = (row, side) => { const s = row.reduce((a, r) => a + r.area, 0), mx = Math.max(...row.map(r => r.area)), mn = Math.min(...row.map(r => r.area)); return Math.max(side * side * mx / (s * s), s * s / (side * side * mn)); };
+  while (rest.length) {
+    const side = Math.min(rect.w, rect.h); let row = [rest[0]], i = 1;
+    while (i < rest.length && worst([...row, rest[i]], side) <= worst(row, side)) row.push(rest[i++]);
+    rest = rest.slice(i);
+    const s = row.reduce((a, r) => a + r.area, 0);
+    if (rect.w >= rect.h) {   // colonne à gauche
+      const cw = s / rect.h; let y = rect.y;
+      row.forEach(r => { const h = r.area / cw; out.push({ ...r, x: rect.x, y, w: cw, h }); y += h; });
+      rect = { x: rect.x + cw, y: rect.y, w: rect.w - cw, h: rect.h };
+    } else {                  // rangée en haut
+      const rh = s / rect.w; let x = rect.x;
+      row.forEach(r => { const w = r.area / rh; out.push({ ...r, x, y: rect.y, w, h: rh }); x += w; });
+      rect = { x: rect.x, y: rect.y + rh, w: rect.w, h: rect.h - rh };
+    }
+  }
+  return out.map(r => ({ ...r, x: r.x * 100, y: r.y / H * 100, w: r.w * 100, h: r.h / H * 100 }));
+}
+function synMapItems(d, view) {
+  if (view === 'Comptes') {
+    const list = d.accs.map((a, i) => ({ name: a.name || a.type || 'Compte', value: (+a.value || 0) * accShare(a), color: ACCTYPE_C[i % ACCTYPE_C.length], acc: a.id }));
+    const immo = d.wealth.property - d.wealth.debt;
+    if (d.wealth.count) list.push({ name: 'Immobilier net', value: immo, color: ASSET_C.Immobilier });
+    return list.filter(x => x.value > 0).sort((a, b) => b.value - a.value);
+  }
+  return Object.entries(d.byAsset).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ name: k === 'Immobilier' ? 'Immobilier net' : k, value: v, color: ASSET_C[k] || '#8A94A6' }));
+}
+function synMapHTML(d) {
+  const items = synMapItems(d, _syn.map), tot = items.reduce((s, i) => s + i.value, 0);
+  const rects = synSquarify(items);
+  const small = [];
+  const blocks = rects.map(r => {
+    const p = tot > 0 ? r.value / tot * 100 : 0, big = r.w > 22 && r.h > 24, mid = !big && r.w > 9 && r.h > 12;
+    if (!big) small.push(`${esc(r.name)} ${p.toFixed(0)} %`);
+    return `<div class="syn-tm-b${r.acc ? ' tap' : ''}" ${r.acc ? `data-syn-acc="${esc(r.acc)}"` : ''} title="${esc(r.name)} · ${p.toFixed(1)} %" style="left:${r.x.toFixed(2)}%;top:${r.y.toFixed(2)}%;width:${r.w.toFixed(2)}%;height:${r.h.toFixed(2)}%;background:${r.color}">
+      ${big ? `<b>${esc(r.name)}</b><span>${p.toFixed(0)} % · ${masked(r.value)}</span>` : mid ? `<span>${p.toFixed(0)} %</span>` : ''}</div>`;
+  }).join('');
+  return `<div class="syn-card">
+    <div class="syn-label">Où est ton argent</div>
+    ${_synChips('map', ['Classes', 'Comptes'])}
+    <div class="syn-tm" role="img" aria-label="Répartition ${_syn.map === 'Comptes' ? 'par compte' : 'par classe'}">${blocks}</div>
+    ${small.length ? `<div class="t-sm" style="margin-top:8px">Aussi : ${small.join(' · ')}</div>` : ''}
+    ${_syn.map === 'Classes' ? pocketNotesHTML(d, '') : '<div class="t-sm" style="margin-top:6px">Touche un compte pour l\'ouvrir.</div>'}
+  </div>`;
+}
+
+// ── Exposition : pays, secteurs, devises (comptes financiers) ──
+const _SYN_CCY = { EUR: 'Euro', USD: 'Dollar US', CHF: 'Franc suisse', GBP: 'Livre sterling', JPY: 'Yen', CAD: 'Dollar canadien' };
+// Liste en barres : 7 premières lignes + « Autres », pourcentage et montant alignés à droite
 function barList(obj) {
   const entries=Object.entries(obj).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
   const tot=entries.reduce((s,[,v])=>s+v,0);
@@ -55,17 +130,37 @@ function barList(obj) {
     </div>`;
   }).join('');
 }
-// Carte de synthèse : patrimoine net, puis brut / crédits / immobilier brut s'il y a des biens, puis le détail financier
+function synExpoHTML(d) {
+  const v = _syn.expo;
+  const data = v === 'Devises' ? Object.fromEntries(Object.entries(d.byCcy || {}).map(([k, x]) => [_SYN_CCY[k] ? `${_SYN_CCY[k]} (${k})` : k, x])) : v === 'Secteurs' ? d.bySec : d.byGeo;
+  const note = v === 'Devises' ? 'Titres dans leur devise de cotation, liquidités dans la devise du compte. Immobilier exclu.' : "Titres seulement : les liquidités n'ont ni pays ni secteur, les cryptos sont regroupées.";
+  return `<div class="syn-card">
+    <div class="syn-label">Exposition</div>
+    ${_synChips('expo', ['Pays', 'Secteurs', 'Devises'])}
+    ${barList(data)}
+    <div class="t-sm">${note}</div>
+  </div>`;
+}
+
+function _synChips(group, labels) {
+  return `<div class="syn-chips" role="tablist">${labels.map(l => `<button role="tab" class="syn-chip${_syn[group] === l ? ' on' : ''}" aria-selected="${_syn[group] === l}" data-syn-${group}="${esc(l)}">${esc(l)}</button>`).join('')}</div>`;
+}
+
+// ── Patrimoine : net, puis financier / immobilier / crédits ──
 function wealthCardHTML(d) {
-  const w=d.wealth, row=(k,v)=>`<div class="wl-row"><span>${k}</span><span class="t-num">${masked(v)}</span></div>`;
-  const parts=`${d.accs.length} compte${d.accs.length===1?'':'s'}${w.count?` · ${w.count} bien${w.count===1?'':'s'} immobilier${w.count===1?'':'s'}`:''}`;
+  const w = d.wealth, debt = w.debt + w.otherDebt;
+  const cell = (k, v, sub, cls = '') => `<div class="syn-cell"><div class="t-sm">${k}</div><div class="syn-cell-v t-num ${cls}">${v}</div><div class="t-sm">${sub}</div></div>`;
+  const nAcc = d.accs.length;
   return `<div class="wl-card">
     <div class="t-label">Patrimoine net</div>
     <div class="wl-amount t-num">${masked(d.tot)}</div>
-    ${(w.count||w.otherDebt)?`${row('Patrimoine brut',w.gross)}${w.count?row('Crédits immobiliers restants',w.debt):''}${w.otherDebt?row('Autres crédits restants',w.otherDebt):''}${w.count?row('Dont immobilier brut',w.property):''}`:''}
-    ${row('Dont comptes financiers',w.financial)}
+    <div class="t-sm">${debt > 0 ? 'dettes déduites' : 'aucune dette'}</div>
+    <div class="syn-cells">
+      ${cell('Financier', masked(w.financial), `${nAcc} compte${nAcc === 1 ? '' : 's'}`)}
+      ${w.count ? cell('Immobilier', masked(w.property), `${w.count} bien${w.count === 1 ? '' : 's'}`) : ''}
+      ${debt > 0 ? cell('Crédits', '− ' + masked(debt), w.gross > 0 ? `${Math.round(debt / w.gross * 100)} % des actifs` : '', 'loss') : ''}
+    </div>
     ${homeReadWarnings().map(x=>`<div class="t-sm" style="margin-top:6px;color:var(--loss)">⚠ ${esc(x.text)}</div>`).join('')}
-    <div class="t-sm" style="margin-top:8px">${parts} · comment le patrimoine est placé aujourd'hui</div>
   </div>`;
 }
 
@@ -77,63 +172,48 @@ function renderAnalysis() {
       <div style="font-size:40px;margin-bottom:12px">📈</div>
       <div style="font-size:15px;font-weight:600">Aucune donnée</div>
     </div>`;
-  const sec=t=>`<div class="t-section px" style="padding-bottom:10px">${t}</div>`;
+  const goals = (S.dca && S.dca.goals) || [];
+  const projSub = goals.length ? `${goals.length} objectif${goals.length > 1 ? 's' : ''} · horizons 1 à 20 ans` : 'Horizons 1 à 20 ans · ajoute un objectif';
+  // La projection (js/features/dca.js) a son propre titre : retiré ici, le résumé de la section repliée le remplace
+  const proj = renderDcaProjectionNow().replace(/<div class="t-section px"[^>]*>Projection du patrimoine<\/div>/, '');
   return `<div class="analysis-top anim">${renderTopBar('', navLabel('analysis'))}</div>
   ${wealthCardHTML(d)}
-  ${netCardHTML(netNow(), { range: true })}
-  ${sec('Grandes classes')}
-  ${donutBlock('',buildSegs(d.byPocket,POCKET_C))}
-  ${pocketNotesHTML(d, 'px pocket-note-an')}
-  ${sec("Par type d'actif")}
-  ${donutBlock('',buildSegs(d.byAsset,ASSET_C))}
-  ${sec('Par type de compte')}
-  ${donutBlock('',buildSegs(d.byAccType,ACCTYPE_C))}
-  ${sec('Répartition géographique')}
-  <div class="px" style="padding-bottom:6px">${barList(d.byGeo)}</div>
-  ${sec('Par secteur')}
-  <div class="px" style="padding-bottom:6px">${barList(d.bySec)}</div>
-  <div class="t-sm px" style="padding-bottom:10px">Titres seulement : les liquidités n'ont ni pays ni secteur, les cryptos sont regroupées.</div>
-  ${renderDcaProjectionNow()}
-  <details style="margin:10px 20px"><summary class="t-section" style="cursor:pointer;padding:8px 0">Objectifs d'allocation ⓘ</summary>${renderTargetsBlock(d.byRaw,d.totRaw)}</details>`;
+  ${synMapHTML(d)}
+  ${synExpoHTML(d)}
+  ${synTargetsHTML(d)}
+  <details class="syn-fold" id="syn-proj"${_syn.proj ? ' open' : ''}><summary><span><b>Projection et objectifs</b><br><span class="t-sm">${projSub}</span></span></summary>${proj}</details>`;
 }
 
+function _synReadTargets(el) {
+  const t = { ...S.targets };
+  el.querySelectorAll('.syn-tgt-inp').forEach(i => { const v = Number(String(i.value).replace(',', '.')); t[i.dataset.tgt] = Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0; });
+  t.immo = !!el.querySelector('#syn-tgt-immo')?.checked;
+  return t;
+}
 
 SCREEN_BIND.analysis = function (el, id) {
     el.querySelector('#js-settings-btn')?.addEventListener('click', ()=>go('settings'));
     el.querySelector('#js-assistant-btn')?.addEventListener('click', ()=>go('assistant'));
-    bindNetCard(el, { range: true });   // évolution du patrimoine net (js/screens/net-chart.js)
-    bindDcaProjection(el);   // projection du patrimoine (js/features/dca.js)
-    // Délégation : un seul écouteur par élément écran (l'élément persiste entre les rendus)
-    if (el._tgtBound) return;
-    el._tgtBound = true;
-    el.addEventListener('input', e => {
-      const inp = e.target.closest('.tgt-inp');
-      if (!inp) return;
-      S.targets[inp.dataset.type] = Math.max(0, Math.min(100, parseFloat(inp.value) || 0));
-      // Refresh bars + totals in-place without losing focus
-      const d = analysisNow(), byType = d.byRaw, tot = d.totRaw;
-      ['Action','ETF','Obligation','Cash'].forEach(t => {
-        const actual = tot > 0 ? (byType[t] || 0) / tot * 100 : 0;
-        const target = S.targets[t] || 0;
-        const dev = actual - target;
-        const row = el.querySelector(`.tgt-inp[data-type="${t}"]`)?.closest('.tgt-row');
-        if (!row) return;
-        const bar = row.querySelector('.tgt-bar-actual');
-        if (bar) bar.style.width = Math.min(100, actual).toFixed(1) + '%';
-        const mark = row.querySelector('.tgt-mark-line');
-        if (mark) mark.style.left = Math.min(100, target).toFixed(1) + '%';
-        const devEl = row.querySelector('.tgt-dev');
-        if (devEl) {
-          devEl.textContent = (dev >= 0 ? '+' : '') + dev.toFixed(1) + '%';
-          devEl.style.color = Math.abs(dev) < 2 ? 'var(--text2)' : dev > 0 ? 'var(--gain)' : 'var(--loss)';
-        }
+    bindDcaProjection(el);   // projection du patrimoine et objectifs (js/features/dca.js)
+    const rer = () => typeof renderKeepScroll === 'function' ? renderKeepScroll('analysis') : renderScreen('analysis');
+    el.querySelectorAll('[data-syn-map]').forEach(b => b.addEventListener('click', () => { _syn.map = b.dataset.synMap; rer(); }));
+    el.querySelectorAll('[data-syn-expo]').forEach(b => b.addEventListener('click', () => { _syn.expo = b.dataset.synExpo; rer(); }));
+    el.querySelectorAll('[data-syn-acc]').forEach(b => b.addEventListener('click', () => { S.accountId = b.dataset.synAcc; go('account'); }));
+    el.querySelector('#syn-proj')?.addEventListener('toggle', e => { _syn.proj = e.target.open; });
+    el.querySelector('#syn-tgt-edit')?.addEventListener('click', () => { _syn.edit = true; rer(); });
+    el.querySelector('#syn-tgt-cancel')?.addEventListener('click', () => { _syn.edit = false; rer(); });
+    const box = el.querySelector('#syn-tgt');
+    if (box && _syn.edit) {
+      const upd = () => {
+        const t = _synReadTargets(box), tot = synTargetsTotal(t), out = box.querySelector('#syn-tgt-total');
+        box.querySelector('[data-tgt-row="Immobilier"]')?.toggleAttribute('hidden', !t.immo);
+        if (out) { out.textContent = tot + ' %'; out.style.color = Math.abs(tot - 100) < 0.5 ? 'var(--gain)' : 'var(--loss)'; }
+      };
+      box.addEventListener('input', upd); box.addEventListener('change', upd);
+      box.querySelector('#syn-tgt-save')?.addEventListener('click', () => {
+        const t = _synReadTargets(box), tot = synTargetsTotal(t);
+        if (Math.abs(tot - 100) >= 0.5) return toast(`Le total fait ${tot} % : il doit faire 100 %`);
+        S.targets = t; saveData(); _syn.edit = false; rer(); toast('Objectifs enregistrés ✓');
       });
-      // Update total
-      const totalTarget = ['Action','ETF','Obligation','Cash'].reduce((s,t) => s + (S.targets[t]||0), 0);
-      const totEl = el.querySelector('.tgt-block > div:last-child span:last-child');
-      if (totEl) {
-        totEl.textContent = totalTarget + '%';
-        totEl.style.color = Math.abs(totalTarget - 100) < 1 ? 'var(--gain)' : 'var(--loss)';
-      }
-    });
+    }
 };

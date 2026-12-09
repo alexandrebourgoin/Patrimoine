@@ -58,52 +58,73 @@ describe('Analyse', () => {
     expect(html.match(/Patrimoine net/g)).toHaveLength(1);
     expect(html.includes('Comptes financiers</div>')).toBe(false);
   });
-  it('avec un bien : brut, crédits restants, immobilier brut et comptes financiers sont affichés avec les bons montants', () => {
+  const load = () => loadClassic('js/screens/analysis.js', { globals: netG(), exports: ['renderAnalysis', 'synSquarify', 'synTargetsData', 'synTargetsTotal', 'synMapItems'] });
+  it('carte Patrimoine : net, financier, immobilier et crédits (en % des actifs)', () => {
     props = [prop()];
     const html = render();
-    expect(html).toContain('Patrimoine brut</span><span class="t-num">101000.00');
-    expect(html).toContain('Crédits immobiliers restants</span><span class="t-num">');
-    expect(html).toContain('Dont immobilier brut</span><span class="t-num">100000.00');
-    expect(html).toContain('Dont comptes financiers</span><span class="t-num">1000.00');
-    expect(html).toContain('1 bien immobilier');
+    expect(html).toContain('Financier</div><div class="syn-cell-v t-num ">1000.00');
+    expect(html).toContain('Immobilier</div><div class="syn-cell-v t-num ">100000.00');
+    expect(html).toMatch(/Crédits<\/div><div class="syn-cell-v t-num loss">− \d/);
+    expect(html).toContain('% des actifs');
+    expect(html).toContain('1 bien');
   });
-  it('sans bien : pas de lignes brut / crédits', () => {
+  it('sans bien ni crédit : ni immobilier ni crédits, « aucune dette »', () => {
     const html = render();
-    expect(html.includes('Crédits immobiliers')).toBe(false);
-    expect(html).toContain('Dont comptes financiers');
+    expect(html.includes('>Crédits<')).toBe(false);
+    expect(html.includes('>Immobilier<')).toBe(false);
+    expect(html).toContain('aucune dette');
   });
-  it('courbe du patrimoine net avec ses périodes, juste après la synthèse', () => {
+  it('plus de courbe ni de camemberts (déjà sur l\'Accueil) ; carte des avoirs, exposition, écarts, projection repliée', () => {
     const html = render();
-    expect(html).toContain('Évolution du patrimoine net');
-    expect(html).toContain('data-nperiod="YTD"');
-    expect(html.indexOf('wl-card')).toBeLessThan(html.indexOf('js-net-card'));
-    expect(html).toContain('hist-range');
+    expect(html).not.toContain('js-net-card');
+    expect(html).not.toContain('Par type de compte');
+    for (const t of ['Où est ton argent', 'Exposition', 'Écart aux objectifs', 'Projection et objectifs']) expect(html).toContain(t);
+    expect(html).toContain('<details class="syn-fold"');
+    expect(html).toContain('<PROJECTION/>');
+    expect(html).toContain('data-syn-map="Comptes"');
+    expect(html).toContain('data-syn-expo="Devises"');
   });
-  it('contient les répartitions et les objectifs repliés', () => {
+  it('patrimoine net négatif : la synthèse reste affichée, l\'immobilier négatif est signalé sous la carte', () => {
+    props = [prop({ loan: { amount: 300000, rate: 2, years: 20, payment: 0, first: '' } })];
     const html = render();
-    for (const t of ['Grandes classes', "Par type d'actif", 'Par type de compte', 'Répartition géographique', 'Par secteur', "Objectifs d'allocation"])
-      expect(html).toContain(t);
-    expect(html).toContain('<details');
-    expect(html).toContain('<PROJECTION/>');           // projection du patrimoine, déplacée depuis le DCA
-    expect(html).not.toContain('DCA et projection');   // ancien lien supprimé
+    expect(html).toContain('Où est ton argent');
+    expect(html).toMatch(/Immobilier : -?−?\d.*net \(crédits supérieurs à la valeur\)/);
   });
-  it('légende des donuts : le montant est sous le nom (aucune troncature de nom à cause du montant)', () => {
-    const html = render();
-    expect(html).toContain('class="leg-line"><span class="leg-name">Bourse</span>');
+  it('carte en blocs : les rectangles couvrent toute la carte, proportionnels aux valeurs', () => {
+    const r = load().synSquarify([{ name: 'A', value: 50 }, { name: 'B', value: 30 }, { name: 'C', value: 15 }, { name: 'D', value: 5 }]);
+    expect(r).toHaveLength(4);
+    const area = r.reduce((s, x) => s + x.w * x.h, 0);
+    expect(area).toBeCloseTo(10000, 0);
+    expect(r[0].w * r[0].h / 10000).toBeCloseTo(0.5, 3);
+    r.forEach(x => { expect(x.x).toBeGreaterThanOrEqual(-1e-9); expect(x.x + x.w).toBeLessThanOrEqual(100 + 1e-6); expect(x.y + x.h).toBeLessThanOrEqual(100 + 1e-6); });
   });
-  it('liste en barres : au plus 7 lignes + « Autres »', () => {
+  it('vue Comptes : un bloc par compte (ma part) + immobilier net, cliquable vers le compte', () => {
+    props = [prop()];
+    const m = load();
+    const items = m.synMapItems(wealth.analysisData(S.accounts, props, TODAY, () => 0), 'Comptes');
+    expect(items.map(i => i.name)).toEqual(['Immobilier net', 'PEA']);
+    expect(items[1].acc).toBe('a');
+  });
+  it('objectifs : tous les types d\'actifs, écart en euros, immobilier seulement s\'il est inclus', () => {
+    const m = load();
+    const byAsset = { Actions: 600, 'ETF / Fonds': 200, 'Fonds euros': 100, Crypto: 100, Immobilier: 1000 };
+    const t = m.synTargetsData(byAsset, { Action: 50, ETF: 30, 'Fonds euros': 10, Crypto: 10 });
+    expect(t.base).toBe(1000);
+    expect(t.rows.map(r => r.label)).toEqual(['Actions', 'ETF / Fonds', 'Obligations', 'Fonds euros', 'Cash', 'Crypto']);
+    expect(t.rows.find(r => r.key === 'ETF').gap).toBe(100);
+    expect(t.rows.find(r => r.key === 'Action').gap).toBe(-100);
+    const ti = m.synTargetsData(byAsset, { Immobilier: 50, immo: true });
+    expect(ti.base).toBe(2000);
+    expect(ti.rows.at(-1).label).toBe('Immobilier');
+    expect(m.synTargetsTotal({ Action: 60, Immobilier: 40 })).toBe(60);
+    expect(m.synTargetsTotal({ Action: 60, Immobilier: 40, immo: true })).toBe(100);
+  });
+  it('exposition par pays : au plus 7 lignes + « Autres »', () => {
     S.accounts[0].holdings = Array.from({ length: 10 }, (_, i) => hold({ country: 'Pays' + i, valueRef: 100 - i }));
     S.accounts[0].value = 1000;
     const html = render();
-    expect((html.match(/class="bar-name"/g) || []).length).toBeGreaterThanOrEqual(8);   // géographie : 7 + Autres (+ secteurs)
+    expect((html.match(/class="bar-name"/g) || []).length).toBe(8);
     expect(html).toContain('<span class="bar-name">Autres</span>');
-  });
-  it('patrimoine net négatif (crédits supérieurs aux actifs) : l\'analyse reste affichée, la classe négative est signalée', () => {
-    props = [prop({ loan: { amount: 300000, rate: 2, years: 20, payment: 0, first: '' } })];
-    const html = render();
-    expect(html.includes('Aucune donnée</div>\n    </div>')).toBe(false);
-    expect(html).toContain('Grandes classes');
-    expect(html).toMatch(/Immobilier : -?−?\d.*net \(crédits supérieurs à la valeur\)/);
   });
   it('aucune donnée : message vide avec la barre du haut', () => {
     S.accounts = [];
