@@ -590,7 +590,10 @@ function commitDcaPurchase(program, date, result, accounts) {
       if (i < acc.holdings.length) Object.assign(acc.holdings[i], h);
       else acc.holdings.push(h);
     });
-    if (next.cashflows) acc.cashflows = next.cashflows;
+    if (next.cashflows) {
+      const flows = acc.cashflows ??= [];
+      next.cashflows.forEach((flow, i) => { flows[i] = flow; });
+    }
     acc.value = next.value;
   });
   S.lastDcaBooking = token;
