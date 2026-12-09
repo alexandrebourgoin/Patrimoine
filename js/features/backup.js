@@ -101,7 +101,7 @@ function validateBackupData(rawData) {
         if (h.transactions !== undefined && !recordList(h.transactions)) invalid();
       }
     }
-    if (legacy && 'patrimoine-accounts' in data) continue;
+    if (legacy && (emptyRecord || 'patrimoine-accounts' in data)) continue;
     // Sans indicateur, le démarrage historique utilise le mode démo.
     const demo = slot ? key === 'patrimoine-accounts-demo' : !bareAccounts && value.isDemo !== false;
     counts[demo ? 'demo' : 'real'] = accounts.length;
