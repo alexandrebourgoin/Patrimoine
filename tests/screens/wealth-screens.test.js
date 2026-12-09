@@ -240,6 +240,13 @@ describe('Accueil', () => {
     expect(html.indexOf('Patrimoine net')).toBeLessThan(html.indexOf('js-net-card'));
     expect(html.indexOf('js-net-card')).toBeLessThan(html.indexOf('À surveiller'));
   });
+  it('« À surveiller » en mode discret : le montant masqué s\'affiche (span), pas son code HTML', () => {
+    HW = { d: () => [{ level: 'info', text: 'DCA « Mon <DCA> »', go: 'dca', sub: '<span class="prv">● ● ●</span> assurance comprise' }] };
+    const html = render();
+    expect(html).toContain('<div class="t-sm"><span class="prv">● ● ●</span> assurance comprise</div>');
+    expect(html).not.toContain('&lt;span class=');
+    expect(html).toContain('Mon &lt;DCA&gt;');
+  });
   it('toucher une tuile ou un élément ouvre son module ; un compte précis s ouvre directement', () => {
     HW = { t: () => [{ level: 'info', text: 'PEA 5 ans', go: 'account', accountId: 'a' }] };
     const calls = [];
