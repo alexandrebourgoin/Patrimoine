@@ -18,7 +18,7 @@ function openLoanAmort(title, L) {
   document.getElementById('ima-body').innerHTML = `<div class="oa-head" style="margin-bottom:10px">
       <div class="modal-title" style="margin-bottom:0">Amortissement — ${title}</div>
       <div id="ima-close" class="oa-x">✕</div></div>
-    <div class="t-sm" style="margin-bottom:8px">${L.n} échéances · mensualité ${masked(L.pmt)}${L.ins > 0.005 ? ` + assurance ≈ ${masked(L.ins)}` : ''} · échéances passées en gris, prochaine en couleur. Touche une année pour voir les mois.</div>
+    <div class="t-sm" style="margin-bottom:8px">${L.n} échéances · ${L.paliers && L.steps ? 'mensualités ' + L.steps.map(st => masked(st.pmt)).join(' puis ') : 'mensualité ' + masked(L.pmt)}${L.ins > 0.005 ? ` + assurance ≈ ${masked(L.ins)}` : ''} · échéances passées en gris, prochaine en couleur. Touche une année pour voir les mois.</div>
     <div class="ima-grid ima-head"><span>Date</span><span>Capital</span><span>Intérêts</span><span>Reste dû</span></div>${body}`;
   document.getElementById('ima-bg').classList.add('show');
   document.getElementById('ima-sheet').classList.add('show');

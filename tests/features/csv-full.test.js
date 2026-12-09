@@ -148,6 +148,43 @@ describe('import', () => {
   });
 });
 
+describe('prêt à paliers', () => {
+  // version qui gère les paliers : loanIsSteps et la validation des paliers (immoValid → loanStepsPlan)
+  const loan2 = loadClassic('js/features/loan-calc.js', { exports: ['loanSchedule', 'loanAddMonths', 'loanIsInFine', 'loanIsSteps', 'loanStepsPlan'] });
+  const im2 = loadClassic('js/features/realestate-calc.js', { globals: { ...loan2 }, exports: ['immoValid', 'immoLoans', 'IMMO_KINDS'] });
+  const F2 = loadClassic('js/features/csv-full.js', { globals: { ...G, ...im2, ...loan2 }, exports: ['csvfTable', 'csvfParse', 'csvfPlan', 'csvfExport', 'CSVF_COLS'] });
+  const row2 = o => F2.CSVF_COLS.map(([k]) => o[k] ?? '').join(';');
+  const HDR2 = F2.CSVF_COLS.map(([, l]) => l).join(';');
+  const plan2 = lines => F2.csvfPlan(F2.csvfParse(F2.csvfTable([HDR2, ...lines].join('\n'))), st());
+  const bien = row2({ nature: 'Bien', nom: 'Appart', categorie: 'Résidence principale', date: '2024-12-05', prix: '300000' });
+  it('import : colonne Paliers « mois:mensualité / … », export puis réimport identiques', () => {
+    const p = plan2([bien, row2({ nature: 'Crédit immobilier', bien: 'Appart', montant: '255000', taux: '3,2', duree: '20', assurance: '34,18',
+      typecredit: 'à paliers', paliers: '120:732,25' })]);
+    expect(p.errors).toEqual([]);
+    expect(p.properties[0].loans[0]).toMatchObject({ type: 'paliers', steps: [{ months: 120, payment: 732.25 }], amount: 255000 });
+    const out = F2.csvfExport(p);
+    expect(out.text).toContain(';à paliers;');
+    expect(out.text).toMatch(/;120:732,25\r?$/m);
+    const again = F2.csvfPlan(F2.csvfParse(F2.csvfTable(out.text)), st());
+    expect(again.errors).toEqual([]);
+    expect(again.properties[0].loans[0].steps).toEqual([{ months: 120, payment: 732.25 }]);
+  });
+  it('paliers absents, illisibles ou trop longs : ligne refusée avec un message clair', () => {
+    const L = paliers => row2({ nature: 'Crédit immobilier', bien: 'Appart', montant: '100000', taux: '3', duree: '10', typecredit: 'paliers', paliers });
+    const p = plan2([bien, L(''), L('120-500'), L('120:500')]);
+    expect(p.errors).toEqual([
+      { line: 3, msg: expect.stringContaining('colonne Paliers obligatoire') },
+      { line: 4, msg: expect.stringContaining('Palier illisible') },
+      { line: 5, msg: 'Crédit incomplet ou invalide' },   // 120 mois de paliers pour un crédit de 120 mois : plus de dernier palier
+    ]);
+  });
+  it('version sans prêt à paliers : ligne refusée', () => {
+    const p = F.csvfPlan(F.csvfParse(F.csvfTable([HDR2, row2({ nature: 'Bien', nom: 'Appart', date: '2024-12-05', prix: '300000' }),
+      row2({ nature: 'Crédit immobilier', bien: 'Appart', montant: '100000', taux: '3', duree: '10', typecredit: 'à paliers', paliers: '60:500' })].join('\n'))), st());
+    expect(p.errors).toEqual([{ line: 3, msg: "Prêt à paliers : pas encore géré par cette version de l'application" }]);
+  });
+});
+
 describe('export puis réimport', () => {
   const source = () => {
     const p = plan([
@@ -169,7 +206,7 @@ describe('export puis réimport', () => {
   it('on retrouve exactement les mêmes données dans un appareil vide', () => {
     const p = source();
     const out = F.csvfExport(p);
-    expect(out.text.split('\r\n')[0]).toBe(HDR);
+    expect(out.text.split('\r\n')[0]).toBe(HDR + ';Paliers');   // colonne ajoutée en dernier : les anciens fichiers (HDR) restent lisibles
     expect(out.count).toBe(9);
     const again = F.csvfPlan(F.csvfParse(F.csvfTable(out.text)), st());
     expect(again.errors).toEqual([]);

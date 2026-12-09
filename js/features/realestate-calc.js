@@ -3,7 +3,7 @@
 // annuelle constante) et combien du crédit est remboursé.
 // Bien : { id, name, kind:'main'|'secondary'|'rental', buyDate:'AAAA-MM-JJ', price, notary, works, otherFees, growth (%/an),
 //          loans: [ { id, label, amount, rate (%/an), years, first (1re échéance 'AAAA-MM-JJ', optionnelle),
-//                     insurance (€/mois, optionnelle) } ] }   ← plusieurs crédits par bien (prêt principal, PTZ, prêt employeur…)
+//                     insurance (€/mois, optionnelle), type ('infine' | 'paliers', optionnel), steps (paliers, voir loan-calc.js) } ] }   ← plusieurs crédits par bien (prêt principal, PTZ, prêt employeur…)
 // Quote-part (facultative) : share = % du bien détenu (défaut 100) ; chaque crédit : debtShare = % de la dette supportée
 // (défaut = share du bien, modifiable : 60 % du bien et 50 % du crédit, par exemple). Les montants restent saisis à 100 %.
 // Ancien format, toujours lu : loan: null | { amount, rate, years, payment (mensualité totale, assurance comprise), first }.
@@ -23,7 +23,7 @@ function _imLoanValid(L) {
   return !!L && typeof L === 'object' && _imPct(L.debtShare) && _imFinite(L.amount) && L.amount > 0 && _imFinite(L.years) && L.years > 0
     && _imNonNeg(L.rate ?? 0) && _imNonNeg(L.payment ?? 0) && _imNonNeg(L.insurance ?? 0)
     && (!L.first || IMMO_DATE_RE.test(L.first)) && (L.label === undefined || typeof L.label === 'string')
-    && (L.type === undefined || L.type === 'amort' || L.type === 'infine');
+    && (L.type === undefined || L.type === 'amort' || L.type === 'infine' || (L.type === 'paliers' && !!loanStepsPlan(L)));
 }
 // Crédits d'un bien, quel que soit le format enregistré (liste « loans » ou ancien « loan » unique)
 function immoLoans(p) {
@@ -59,6 +59,14 @@ function immoFormError(p, others) {
     if (!_imNonNeg(L.rate)) return msg('le taux du crédit doit être positif ou nul');
     if (!_imNonNeg(L.insurance ?? 0)) return msg("l'assurance doit être positive ou nulle");
     if (!_imPct(L.debtShare)) return msg('la part de dette doit être comprise entre 1 et 100 %');
+    if (L.type === 'paliers') {
+      const steps = Array.isArray(L.steps) ? L.steps : [];
+      if (!steps.length) return msg('indique au moins un palier (durée et mensualité)');
+      if (steps.some(x => !(Number.isInteger(x.months) && x.months > 0))) return msg('la durée de chaque palier doit être un nombre entier de mois');
+      if (steps.some(x => !(x.payment >= 0))) return msg('la mensualité de chaque palier doit être positive ou nulle');
+      if (steps.reduce((t, x) => t + x.months, 0) >= Math.round(L.years * 12)) return msg('les paliers saisis doivent durer moins que le crédit (le dernier palier est calculé)');
+      if (!loanStepsPlan(L)) return msg('avec ces mensualités, le crédit est soldé avant le dernier palier : vérifie les montants');
+    }
   }
   if (p.kind === 'main' && others.some(x => x.kind === 'main')) return 'Une résidence principale existe déjà';
   return null;

@@ -249,6 +249,18 @@ describe('type de crédit', () => {
     expect(R.immoValid({ ...base, loans: [{ amount: 1000, years: 5, rate: 2, type: 'amort' }] })).toBe(true);
     expect(R.immoValid({ ...base, loans: [{ amount: 1000, years: 5, rate: 2, type: 'balloon' }] })).toBe(false);
   });
+  it('« à paliers » : accepté si les paliers sont cohérents ; messages du formulaire', () => {
+    const L = (steps, years = 20) => ({ amount: 255000, years, rate: 3.2, type: 'paliers', steps });
+    expect(R.immoValid({ ...base, loans: [L([{ months: 120, payment: 732.25 }])] })).toBe(true);
+    expect(R.immoValid({ ...base, loans: [L([{ months: 240, payment: 732.25 }])] })).toBe(false);
+    const err = L => R.immoFormError({ ...base, notary: 0, works: 0, otherFees: 0, loans: [L] }, []);
+    expect(err(L([{ months: 120, payment: 732.25 }]))).toBeNull();
+    expect(err(L([]))).toBe('Indique au moins un palier (durée et mensualité)');
+    expect(err(L([{ months: NaN, payment: 700 }]))).toBe('La durée de chaque palier doit être un nombre entier de mois');
+    expect(err(L([{ months: 120, payment: NaN }]))).toBe('La mensualité de chaque palier doit être positive ou nulle');
+    expect(err(L([{ months: 120, payment: 700 }], 10))).toMatch(/^Les paliers saisis doivent durer moins que le crédit/);
+    expect(err(L([{ months: 120, payment: 9000 }]))).toMatch(/soldé avant le dernier palier/);
+  });
   it('bien financé in fine : dette = tout le capital jusqu\'à la fin', () => {
     const c = R.immoCalc({ ...base, buyDate: '2025-09-11', price: 300000, growth: 0, loans: [{ amount: 250000, years: 15, rate: 3.4, type: 'infine' }] }, '2026-12-03');
     expect(c.debt).toBe(250000); expect(c.equity).toBe(50000);

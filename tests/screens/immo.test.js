@@ -58,7 +58,9 @@ describe('Écrans Immobilier', () => {
     api.openImmoForm();
     Object.entries(f).forEach(([id, value]) => { dom.els[id].value = value; });
     dom.loanBlocks.length = 0;
-    loans.forEach(L => dom.loanBlocks.push({ dataset: { lid: '' }, querySelector: s => ({ value: L[/data-lf="(\w+)"/.exec(s)[1]] ?? '' }) }));
+    loans.forEach(L => dom.loanBlocks.push({ dataset: { lid: '' }, querySelector: s => ({ value: L[/data-lf="(\w+)"/.exec(s)[1]] ?? '' }),
+      // paliers saisis : une ligne [data-step] par palier, champs data-sf
+      querySelectorAll: sel => (sel === '[data-step]' ? (L.steps || []).map(st => ({ querySelector: q => ({ value: st[/data-sf="(\w+)"/.exec(q)[1]] ?? '' }) })) : []) }));
   };
   const save = () => dom.handlers['im-save'].click();
 
@@ -243,6 +245,33 @@ describe('Écrans Immobilier', () => {
       expect(html).toContain('Capital à rembourser le 2035-09-11');
       expect(html).not.toContain('Simuler un remboursement anticipé');
       expect(html).toContain("Tableau d'amortissement");
+    });
+    it('prêt à paliers : paliers enregistrés (ligne vide ignorée), fiche avec mensualité actuelle et paliers datés, sans simulateur', () => {
+      fillForm({ 'im-date': '2024-12-05', loans: [{ label: 'Prêt', amount: '255000', rate: '3,2', years: '20', insurance: '34,18', type: 'paliers',
+        steps: [{ months: '120', payment: '732,25' }, { months: '', payment: '' }] }] }); save();
+      const p = store().read()[0];
+      expect(p.loans[0]).toMatchObject({ type: 'paliers', steps: [{ months: 120, payment: 732.25 }] });
+      S.immoId = p.id;
+      const html = api.renderImmoDetail();
+      expect(html).toContain('Mensualité actuelle');
+      expect(html).toContain('766.43');                                     // 732,25 + 34,18 d'assurance
+      expect(html).toContain('3,2 % · 20 ans · à paliers');
+      expect(html).toMatch(/<b>732\.25<\/b>\/mois pendant 120 mois \(2025-01-05 → 2034-12-05\)<br>puis <b>2413\.99<\/b>\/mois \(calculée\) pendant 120 mois/);
+      expect(html).not.toContain('Simuler un remboursement anticipé');
+    });
+    it('prêt à paliers sans palier saisi : refusé avec un message', () => {
+      fillForm({ loans: [{ amount: '100000', rate: '3', years: '20', type: 'paliers', steps: [] }] }); save();
+      expect(store().read()).toEqual([]);
+      expect(toasts.at(-1)).toBe('Indique au moins un palier (durée et mensualité)');
+    });
+    it('« Modifier » un prêt à paliers : type présélectionné, paliers remplis et visibles', () => {
+      store().save([prop({ loans: [{ id: 'l1', amount: 100000, rate: 3, years: 20, type: 'paliers', steps: [{ months: 60, payment: 400 }] }] })]);
+      api.openImmoForm('im1');
+      const h = dom.els['im-loans'].innerHTML;
+      expect(h).toContain('<option value="paliers" selected>');
+      expect(h).toContain('class="im-steps" data-steps');
+      expect(h).toContain('data-sf="months" type="number" min="1" step="1" inputmode="numeric" placeholder="120" value="60"');
+      expect(h).toContain('value="400"');
     });
     it('« Modifier » un bien in fine : le type est présélectionné', () => {
       store().save([prop({ loans: [{ id: 'l1', amount: 80000, rate: 3, years: 10, type: 'infine' }] })]);
