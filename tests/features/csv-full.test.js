@@ -46,6 +46,9 @@ describe('lecture des cellules', () => {
     expect(F.csvfDate('01/03/2026')).toBe('2026-03-01');
     expect(F.csvfDate('1.3.2026')).toBe('2026-03-01');
     expect(F.csvfDate('31/02/2026')).toBe(null);
+    expect(F.csvfDate('2024-03-15T23:30-05:00')).toBe('2024-03-15');
+    expect(F.csvfDate('2024-03-15 9:30')).toBe('2024-03-15');
+    expect(F.csvfDate('2024-02-30 10:00')).toBeNull();
     expect(F.csvfDate('')).toBe('');
   });
   it('guillemets, "" échappés, BOM, numéros de ligne conservés', () => {

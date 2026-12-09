@@ -7,7 +7,7 @@ const { ISIN_MAP, SECURITIES_DB } = loadClassic('js/data/securities.js', { expor
 const toast = vi.fn();
 const { parseCsvText, parseCSV, _csvParseLine, _csvCleanNum, _csvParseDate } = loadClassic('js/services/csv-import.js', {
   globals: {
-    S: { accounts: [] }, ISIN_MAP, SECURITIES_DB, toast, esc: s => String(s),
+    ...loadClassic('js/features/csv-full.js', { exports: ['csvfDate'] }), S: { accounts: [] }, ISIN_MAP, SECURITIES_DB, toast, esc: s => String(s),
     // format complet (js/features/csv-full.js) : seul l'aiguillage est testé ici
     csvfTable: t => String(t).split(/\r?\n/).map(l => l.split(/[;,]/)), csvfIsFormat: h => h.some(x => /^nature$/i.test(String(x).trim())),
     registerModal() {}, recalcHolding() {}, refreshMain() {}, haptic() {},
@@ -43,14 +43,16 @@ describe('_csvParseDate', () => {
     expect(_csvParseDate('15-03-2024')).toBe('2024-03-15');
     expect(_csvParseDate('15/03/2024')).toBe('2024-03-15');
   });
-  it('ISO conservé, heure ignorée ; format inconnu renvoyé tel quel', () => {
+  it('ISO conservé, heure ignorée ; format inconnu refusé', () => {
     expect(_csvParseDate('2024-03-15')).toBe('2024-03-15');
     expect(_csvParseDate('2024-03-15T10:00:00Z')).toBe('2024-03-15');
-    expect(_csvParseDate('hier')).toBe('hier');
+    for (const suffix of ['T23:30-05:00', ' 9:30', ', 10:00:00 UTC']) expect(_csvParseDate('2024-03-15' + suffix)).toBe('2024-03-15');
+    expect(_csvParseDate('hier')).toBeNull();
   });
   it('date absente : jour LOCAL, pas UTC (00h30 locale = encore le même jour)', () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 10, 27, 0, 30));
     expect(_csvParseDate('')).toBe('2026-11-27');
+    expect(parseCsvText('ticker;qty;prix\nMC;1;10').rows[0].date).toBe('2026-11-27');
   });
   it('vide → date du jour', () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date(2024, 5, 15, 12));
@@ -69,6 +71,14 @@ describe('_csvParseLine', () => {
 });
 
 describe('parseCsvText — erreurs', () => {
+  it.each([
+    ['ticker;date;qty;prix', 'MC;31/02/2026;1;10', 'MC;29/02/2024;1;10'],
+    ['Date;Produit;ISIN;Quantité;Cours', '31/02/2026;Apple;US0378331005;1;10', '29/02/2024;Apple;US0378331005;1;10'],
+  ])('signale la ligne physique et conserve le mouvement valide (%s)', (hdr, bad, good) => {
+    const r = parseCsvText([hdr, '', bad, good].join('\n'));
+    expect(r.rows[0]).toEqual({ _skip: true, line: 3, invalidDate: '31/02/2026' });
+    expect(r.rows[1].date).toBe('2024-02-29');
+  });
   it('vide ou une seule ligne', () => {
     expect(parseCsvText('')).toEqual({ error: 'CSV vide ou invalide' });
     expect(parseCsvText('Date;Produit')).toEqual({ error: 'CSV vide ou invalide' });
