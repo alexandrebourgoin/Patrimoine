@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { readClassicScript } from '../../scripts/read-classic-script.js';
 import { webcrypto } from 'node:crypto';
 
 // Les fichiers de js/ sont des scripts classiques (const/let/function globaux, pas d'exports ES),
@@ -33,7 +35,7 @@ function navCatalog() {
 export function loadClassic(relPath, { globals = {}, exports = [] } = {}) {
   // navLabel (js/core/shell.js) : libellé unique d'un module, lu dans le vrai catalogue NAV_CATALOG.
   globals = { navLabel: key => (key === 'privacy' ? 'Masquer' : navCatalog()[key]?.label ?? key), ...globals };
-  const src = readFileSync(new URL(`../../src/${relPath}`, import.meta.url), 'utf8');
+  const src = readClassicScript(fileURLToPath(new URL(`../../src/${relPath}`, import.meta.url)));
   // Les modules enregistrent leurs modales dès l'évaluation (registerModal) : ce défaut ne simule pas leur comportement,
   // les tests de modales injectent leur propre registre.
   // backBarHTML (js/core/shell.js) : barre « Retour » + burger des écrans secondaires, simplifiée ici.

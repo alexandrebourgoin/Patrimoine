@@ -1,5 +1,5 @@
 // Autres crédits (consommation, auto, travaux, étudiant…) : validation, calculs et stockage. Fonctions PURES sauf le magasin,
-// qui reçoit son « localStorage » en paramètre. Échéancier : loanSchedule (js/features/loan-calc.js, chargé avant).
+// qui reçoit son « localStorage » en paramètre. Échéancier : loanSchedule (js/features/loan-calc.ts, chargé avant).
 // Crédit : { id, name, kind, amount, rate (%/an nominal), years, signDate 'AAAA-MM-JJ', first ('AAAA-MM-JJ', optionnelle :
 //            défaut = signature + 1 mois), insurance (€/mois), debtShare (% de la dette supportée, défaut 100) }
 // Stockage : patrimoine-credits-demo | patrimoine-credits-real → [ crédit, … ] (sauvegardé automatiquement : préfixe « patrimoine- »).

@@ -9,7 +9,7 @@ const txc = loadClassic('js/features/transaction-check.js', { globals: { PU, fmt
 const perf = loadClassic('js/features/account-perf.js', { globals: { PU }, exports: ['accFlows'] });
 const env = loadClassic('js/features/tax-envelope.js', { globals: { PU, ...perf }, exports: ['envelopeDepositError'] });
 const cash = loadClassic('js/features/cash-pockets.js', { globals: { PU }, exports: ['cashAdjustApply', 'cashAdjustDateError'] });
-const loan = loadClassic('js/features/loan-calc.js', { exports: ['loanSchedule', 'loanAddMonths'] });
+const loan = loadClassic('js/features/loan-calc.ts', { exports: ['loanSchedule', 'loanAddMonths'] });
 const im = loadClassic('js/features/realestate-calc.js', { globals: { ...loan }, exports: ['immoValid', 'immoLoans', 'IMMO_KINDS'] });
 const cr = loadClassic('js/features/credits.js', { globals: { ...loan, S: {} }, exports: ['creditValid', 'CREDIT_KINDS'] });
 const SECURITIES_DB = { CW8: { name: 'Amundi MSCI World', type: 'ETF', country: 'Europe', currency: 'EUR' }, AAPL: { name: 'Apple', type: 'Action', country: 'États-Unis', currency: 'USD' } };
@@ -153,7 +153,7 @@ describe('import', () => {
 
 describe('prêt à paliers', () => {
   // version qui gère les paliers : loanIsSteps et la validation des paliers (immoValid → loanStepsPlan)
-  const loan2 = loadClassic('js/features/loan-calc.js', { exports: ['loanSchedule', 'loanAddMonths', 'loanIsInFine', 'loanIsSteps', 'loanStepsPlan'] });
+  const loan2 = loadClassic('js/features/loan-calc.ts', { exports: ['loanSchedule', 'loanAddMonths', 'loanIsInFine', 'loanIsSteps', 'loanStepsPlan'] });
   const im2 = loadClassic('js/features/realestate-calc.js', { globals: { ...loan2 }, exports: ['immoValid', 'immoLoans', 'IMMO_KINDS'] });
   const F2 = loadClassic('js/features/csv-full.js', { globals: { ...G, ...im2, ...loan2 }, exports: ['csvfTable', 'csvfParse', 'csvfPlan', 'csvfExport', 'CSVF_COLS'] });
   const row2 = o => F2.CSVF_COLS.map(([k]) => o[k] ?? '').join(';');

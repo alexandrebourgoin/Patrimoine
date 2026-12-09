@@ -146,7 +146,7 @@ describe('cas de référence des captures : comptes financiers 102 738,83 € + 
 });
 
 describe('autres crédits dans le patrimoine', () => {
-  const LOAN = loadClassic('js/features/loan-calc.js', { exports: ['loanSchedule', 'loanAddMonths'] });
+  const LOAN = loadClassic('js/features/loan-calc.ts', { exports: ['loanSchedule', 'loanAddMonths'] });
   const CR = loadClassic('js/features/credits.js', { globals: LOAN, exports: ['creditTotals', 'creditSchedule'] });
   const W2 = loadClassic('js/features/wealth.js', { globals: { ...calc, ...CR }, exports: ['wealthBreakdown'] });
   const credit = (o = {}) => ({ id: 'c1', name: 'Auto', kind: 'auto', amount: 12000, rate: 0, years: 4, signDate: '2026-10-22', ...o });

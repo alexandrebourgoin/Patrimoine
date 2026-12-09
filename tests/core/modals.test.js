@@ -43,7 +43,7 @@ const walk = d => readdirSync(join(root, d)).flatMap(n => {
   const rel = `${d}/${n}`;
   return statSync(join(root, rel)).isDirectory() ? walk(rel) : [rel];
 });
-const jsFiles = walk('js').filter(f => f.endsWith('.js'));
+const jsFiles = walk('js').filter(f => /\.[jt]s$/.test(f));
 const SHEETS_NOT_REGISTERED = ['tp-sheet']; // choix du type, empilé au-dessus des fenêtres de compte : gardé à part dans les handlers
 
 const registrations = jsFiles.flatMap(f =>

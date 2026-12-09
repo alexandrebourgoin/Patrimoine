@@ -19,7 +19,7 @@ function walk(dir) {
 
 it('chaque script de js/ est chargé une fois dans le HTML source', () => {
   expect(new Set(SCRIPTS).size).toBe(SCRIPTS.length);
-  for (const file of walk('js').filter(file => file.endsWith('.js'))) expect(SCRIPTS).toContain(file);
+  for (const file of walk('js').filter(file => /\.[jt]s$/.test(file))) expect(SCRIPTS).toContain(file);
 });
 
 describe('ordre de chargement des scripts', () => {

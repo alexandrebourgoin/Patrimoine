@@ -3,12 +3,12 @@
 // annuelle constante) et combien du crédit est remboursé.
 // Bien : { id, name, kind:'main'|'secondary'|'rental', buyDate:'AAAA-MM-JJ', price, notary, works, otherFees, growth (%/an),
 //          loans: [ { id, label, amount, rate (%/an), years, first (1re échéance 'AAAA-MM-JJ', optionnelle),
-//                     insurance (€/mois, optionnelle), type ('infine' | 'paliers', optionnel), steps (paliers, voir loan-calc.js) } ] }   ← plusieurs crédits par bien (prêt principal, PTZ, prêt employeur…)
+//                     insurance (€/mois, optionnelle), type ('infine' | 'paliers', optionnel), steps (paliers, voir loan-calc.ts) } ] }   ← plusieurs crédits par bien (prêt principal, PTZ, prêt employeur…)
 // Quote-part (facultative) : share = % du bien détenu (défaut 100) ; chaque crédit : debtShare = % de la dette supportée
 // (défaut = share du bien, modifiable : 60 % du bien et 50 % du crédit, par exemple). Les montants restent saisis à 100 %.
 // Ancien format, toujours lu : loan: null | { amount, rate, years, payment (mensualité totale, assurance comprise), first }.
 // immoLoans(p) renvoie toujours la liste ; un bien enregistré par le formulaire passe au format « loans ».
-// Échéanciers de crédit : js/features/loan-calc.js (chargé avant ce fichier).
+// Échéanciers de crédit : js/features/loan-calc.ts (chargé avant ce fichier).
 // Les valeurs estimées dépendent du JOUR (pas de l'heure) : deux écrans affichés à quelques secondes d'écart donnent les mêmes montants.
 
 const IMMO_KINDS = { main: 'Résidence principale', secondary: 'Résidence secondaire', rental: 'Bien locatif' };
@@ -73,7 +73,7 @@ function immoFormError(p, others) {
 }
 
 // Date + n mois, en gardant le jour (ramené à la fin du mois si besoin) : 31 janv. + 1 mois = 28/29 févr.
-function immoAddMonths(ymd, n) { return loanAddMonths(ymd, n); }   // moteur commun : js/features/loan-calc.js
+function immoAddMonths(ymd, n) { return loanAddMonths(ymd, n); }   // moteur commun : js/features/loan-calc.ts
 // Années écoulées entre deux jours (365,25 j/an), jamais négatives ; calcul en UTC : insensible aux changements d'heure
 function immoYearsBetween(fromYmd, toYmd) {
   const utc = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };

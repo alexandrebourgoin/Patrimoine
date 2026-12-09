@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { readClassicScript } from './scripts/read-classic-script.js';
 import { minify } from 'rolldown/utils';
 import { defineConfig } from 'vite';
 
@@ -27,7 +28,7 @@ function bundlePwa() {
         const inputs = scripts.map(([, name]) => {
           const path = sourcePath(name);
           this.addWatchFile(path);
-          return readFileSync(path, 'utf8');
+          return readClassicScript(path);
         });
         probe = readFileSync(sourcePath(versionFile), 'utf8').trim();
         version = /^const APP_VERSION = '(\d+\.\d+\.\d+)';$/.exec(probe)?.[1];

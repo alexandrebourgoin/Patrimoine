@@ -1,5 +1,5 @@
 // Remboursement anticipé (E08) et comparaison « rembourser ou placer » (E09). Fonctions PURES (aucun accès à S ni au DOM).
-// Dépend, À L'APPEL, de loanSchedule (js/features/loan-calc.js).
+// Dépend, À L'APPEL, de loanSchedule (js/features/loan-calc.ts).
 //
 // Indemnités de remboursement anticipé (IRA) : plafonds légaux vérifiés en novembre 2026 (service-public.gouv.fr,
 // economie.gouv.fr ; Code de la consommation) :

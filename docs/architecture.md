@@ -18,6 +18,6 @@ Le dernier script, [mon-patrimoine.js](../src/mon-patrimoine.js), initialise l�
 
 ## Un exemple à suivre : modifier un crédit
 
-Pour changer l’arrondi d’une échéance, commencer par `loanSchedule`. La fonction reçoit le prêt et les dates, puis retourne l’échéancier. Elle est partagée par les crédits immobiliers et les autres emprunts. Un changement à cet endroit atteint les deux parcours. [Calcul de l’échéancier](../src/js/features/loan-calc.js) · [Tests de calcul](../tests/features/loan-calc.test.js)
+Pour changer l’arrondi d’une échéance, commencer par `loanSchedule`. La fonction reçoit le prêt et les dates, puis retourne l’échéancier. Elle est partagée par les crédits immobiliers et les autres emprunts. Un changement à cet endroit atteint les deux parcours. [Calcul de l’échéancier](../src/js/features/loan-calc.ts) · [Tests de calcul](../tests/features/loan-calc.test.js)
 
 Pour changer les champs acceptés à la saisie, suivre `creditFormError` et `creditValid`. Pour déplacer le bouton ou changer son libellé, partir de l’écran. Cette répartition permet de modifier la présentation tout en conservant le même calcul. [Validation et stockage des crédits](../src/js/features/credits.js) · [Écran des crédits](../src/js/screens/credits.js)

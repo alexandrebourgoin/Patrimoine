@@ -40,7 +40,7 @@ function taxEnvelopeProblems(types) {
   return [...new Set([...keys, ...shared])].filter(k => !types.includes(k));
 }
 
-// Dépend (à l'appel) de loanAddMonths (js/features/loan-calc.js) et accFlows, _apDay (js/features/account-perf.js), chargés avant.
+// Dépend (à l'appel) de loanAddMonths (js/features/loan-calc.ts) et accFlows, _apDay (js/features/account-perf.js), chargés avant.
 function _teUsed(acc, rule, conv) {
   if (rule.basis === 'balance') return Math.max(0, acc.value || 0);
   const fl = accFlows(acc, conv);

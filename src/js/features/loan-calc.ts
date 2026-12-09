@@ -6,15 +6,47 @@
 // les intérêts seuls, tout le capital à la dernière échéance) ou 'paliers' (prêt à paliers, voir loanStepsPlan).
 // Pas de différé ni de taux variable.
 const LOAN_TYPES = { amort: 'Amortissable', infine: 'In fine', paliers: 'À paliers' };
-const loanIsInFine = L => !!L && L.type === 'infine';
-const loanIsSteps = L => !!L && L.type === 'paliers';
+interface LoanStep {
+  months: number;
+  payment: number;
+}
+
+interface LoanInput {
+  amount: number;
+  years: number;
+  rate?: number;
+  type?: keyof typeof LOAN_TYPES;
+  first?: string;
+  insurance?: number;
+  payment?: number;
+  steps?: LoanStep[];
+}
+
+interface LoanInstallment {
+  k: number;
+  date: string;
+  pmt: number;
+  princ: number;
+  interest: number;
+  ins: number;
+  bal: number;
+  past: boolean;
+}
+
+interface LoanStepsPlan {
+  n: number;
+  steps: (LoanStep & { computed?: boolean })[];
+}
+
+const loanIsInFine = (L: LoanInput | null | undefined) => !!L && L.type === 'infine';
+const loanIsSteps = (L: LoanInput | null | undefined) => !!L && L.type === 'paliers';
 
 // Prêt à paliers : L.steps = [{ months, payment }] = les premiers paliers, mensualité HORS assurance, dans l'ordre.
 // Le dernier palier n'est pas saisi : il couvre les mois restants et sa mensualité est calculée pour solder exactement le crédit
 // (c'est ainsi que se lisent les tableaux des banques : la dernière mensualité « équilibre » le prêt).
 // → { steps: [{ months, payment }] (dernier palier compris), n } ; null si les paliers sont incohérents
 //   (durée des paliers saisis ≥ durée du crédit, mois non entiers, mensualité négative, ou capital déjà soldé avant le dernier palier).
-function loanStepsPlan(L) {
+function loanStepsPlan(L: LoanInput | null | undefined): LoanStepsPlan | null {
   if (!L || !(L.amount > 0) || !(L.years > 0) || !Array.isArray(L.steps) || !L.steps.length) return null;
   const n = Math.round(L.years * 12), r = (L.rate || 0) / 1200;
   let used = 0, bal = L.amount;
@@ -30,7 +62,7 @@ function loanStepsPlan(L) {
 }
 
 // Date + n mois, en gardant le jour (ramené à la fin du mois si besoin) : 31 janv. + 1 mois = 28/29 févr. Calcul en UTC.
-function loanAddMonths(ymd, n) {
+function loanAddMonths(ymd: string, n: number): string {
   const [y, m, d] = ymd.split('-').map(Number);
   const first = new Date(Date.UTC(y, m - 1 + n, 1));
   const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
@@ -38,26 +70,28 @@ function loanAddMonths(ymd, n) {
 }
 
 // Assurance mensuelle : montant saisi (€/mois) ; à défaut, ancienne saisie « mensualité totale » − mensualité calculée.
-function loanInsurance(L, pmt) {
-  if (L.insurance > 0) return L.insurance;
-  return L.payment > 0 ? Math.max(0, L.payment - pmt) : 0;
+function loanInsurance(L: LoanInput, pmt: number): number {
+  const { insurance = 0, payment = 0 } = L;
+  if (insurance > 0) return insurance;
+  return payment > 0 ? Math.max(0, payment - pmt) : 0;
 }
 
 // Échéancier complet. defaultFirst : 1re échéance si L.first est absente. Échéance « passée » = datée au plus tard d'aujourd'hui.
 // null si le crédit n'est pas calculable (montant ou durée manquants).
-function loanSchedule(L, defaultFirst, today) {
+function loanSchedule(L: LoanInput | null | undefined, defaultFirst: string | null, today: string) {
   if (!L || !(L.amount > 0) || !(L.years > 0)) return null;
   const n = Math.round(L.years * 12), r = (L.rate || 0) / 1200, inFine = loanIsInFine(L);
   const plan = loanIsSteps(L) ? loanStepsPlan(L) : null;
   if (loanIsSteps(L) && !plan) return null;
   // Mensualité de chaque mois (1 à n) pour un prêt à paliers
-  const stepPmt = [];
+  const stepPmt: number[] = [];
   if (plan) plan.steps.forEach(st => { for (let k = 0; k < st.months; k++) stepPmt.push(st.payment); });
   // In fine : la mensualité « courante » est celle des intérêts ; le capital part en une fois à la fin
   const pmt0 = inFine ? L.amount * r : plan ? stepPmt[0] : r > 0 ? L.amount * r / (1 - Math.pow(1 + r, -n)) : L.amount / n;
   const ins = loanInsurance(L, pmt0);
   const first = L.first || defaultFirst;
-  const rows = [];
+  if (!first || n < 1) return null;
+  const rows: LoanInstallment[] = [];
   let bal = L.amount;
   for (let k = 1; k <= n; k++) {
     const interest = bal * r;
@@ -79,6 +113,6 @@ function loanSchedule(L, defaultFirst, today) {
     n, pmt, ins, rows, repaid, remaining: L.amount - repaid, pct: repaid / L.amount * 100, inFine, paliers: !!plan, steps,
     interestPaid: past.reduce((s, x) => s + x.interest, 0), insPaid: past.reduce((s, x) => s + x.ins, 0),
     next, end: rows[rows.length - 1].date,
-    warn: !(L.insurance > 0) && L.payment > 0 && L.payment < pmt - 1,   // mensualité saisie inférieure à la mensualité calculée
+    warn: !((L.insurance ?? 0) > 0) && L.payment !== undefined && L.payment > 0 && L.payment < pmt - 1,   // mensualité saisie inférieure à la mensualité calculée
   };
 }

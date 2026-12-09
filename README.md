@@ -30,6 +30,7 @@ Avec Node.js 22 et npm, utiliser les mêmes commandes que l’intégration conti
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
+npm run typecheck
 npm test
 ```
 
