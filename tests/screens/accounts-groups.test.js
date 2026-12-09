@@ -5,7 +5,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 const S = { accGroupsClosed: [] };
 
 describe('groupes de comptes', () => {
-  const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPE_GROUPS', 'accTypeTone'] });
+  const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPE_GROUPS', 'accTypeTone'] });
   const G = loadClassic('js/screens/accounts.js', { globals: { S, SCREEN_BIND: {}, accShare: a => (a.share || 100) / 100, ...rules }, exports: ['accGroup', 'accGroups', 'accGroupList'] });
   it('les 4 catégories du choix du type à la création, dans le même ordre et avec leur couleur', () => {
     expect(G.accGroupList().map(x => x.label)).toEqual(rules.ACCOUNT_TYPE_GROUPS.map(x => x.label));

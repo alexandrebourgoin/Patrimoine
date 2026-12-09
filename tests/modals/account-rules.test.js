@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import '../../src/utils.js';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 
-// Modales de compte et de position avec les VRAIES règles (js/features/account-rules.js).
-const rules = loadClassic('js/features/account-rules.js', {
+// Modales de compte et de position avec les VRAIES règles (js/features/account-rules.ts).
+const rules = loadClassic('js/features/account-rules.ts', {
   exports: ['ACCOUNT_TYPES', 'ACCOUNT_TYPE_GROUPS', 'accountRulesProblems', 'allowedAssetTypes', 'assetTypeError', 'accTypeViolations', 'accCurrencyForType', 'assetTypeOptions', 'accJointAllowed', 'accTypeLimitError', 'accTypeLimitProblems', 'accDefaultName', 'accApplyTypeChange', 'accToReclassify', 'accTypeBlockReason'],
 });
 const wealthF = loadClassic('js/features/wealth.ts', { globals: { ...rules }, exports: ['accShare'] });
 const cashPockets = loadClassic('js/features/cash-pockets.ts', { globals: { PU: globalThis.PU }, exports: ['cfStampCcy'] });
 const taxEnv = loadClassic('js/features/tax-envelope.ts', { exports: ['TAX_ENVELOPES', 'taxEnvelopeProblems'] });
-const accPerf = loadClassic('js/features/account-perf.js', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
+const accPerf = loadClassic('js/features/account-perf.ts', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
 const savings = loadClassic('js/features/savings.js', { globals: { ...taxEnv, ...accPerf },
   exports: ['SAVINGS_RATES', 'isSavingsType', 'isSavingsAccount', 'savingsRateInput', 'savingsOpeningFlows', 'savingsSummary', 'savingsCeiling', 'savingsDepositError'] });
 const PEA = "Plan d'Épargne en Actions (PEA)", CTO = 'Compte-Titres Ordinaire';

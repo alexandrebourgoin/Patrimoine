@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const R = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPE_GROUPS', 'ACCOUNT_TYPES', 'ACCOUNT_TYPE_INFO', 'accTypeTone', 'accountRulesProblems'] });
+const R = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPE_GROUPS', 'ACCOUNT_TYPES', 'ACCOUNT_TYPE_INFO', 'accTypeTone', 'accountRulesProblems'] });
 const T = loadClassic('js/modals/type-picker.js', {
   globals: { ...R, esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), SAVINGS_RATES: { 'Livret A': 1.7, 'LEP': 2.5 } },
   exports: ['typePickerHTML', 'typePickerButtonHTML', 'accTypeSub', 'accTypeBadgeHTML'],

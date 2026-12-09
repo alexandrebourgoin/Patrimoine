@@ -13,7 +13,7 @@ function accListSub(a, hideBank) {
   return [known ? '' : (a.type || ''), what, hideBank ? '' : a.bank || ''].filter(Boolean).join(' · ');
 }
 
-// ── GROUPES ── les 4 catégories du choix du type à la création (ACCOUNT_TYPE_GROUPS, js/features/account-rules.js) :
+// ── GROUPES ── les 4 catégories du choix du type à la création (ACCOUNT_TYPE_GROUPS, js/features/account-rules.ts) :
 // Bourse et crypto, Assurance-vie et retraite, Comptes courants, Livrets. Couleur = celle de la catégorie (--tp-<tone>).
 // Un type hors liste (données anciennes : SCPI, saisie libre…) est rangé d'après son nom. L'ordre des comptes est conservé dans chaque groupe.
 const _ACC_GROUPS_FALLBACK = [{ label: 'Bourse et crypto', tone: 'bourse' }, { label: 'Assurance-vie et retraite', tone: 'retraite' }, { label: 'Comptes courants', tone: 'courant' }, { label: 'Livrets', tone: 'livret' }];

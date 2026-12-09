@@ -174,11 +174,11 @@ describe('notes sous le camembert des grandes classes (Accueil et Analyse)', () 
 });
 
 describe('Accueil', () => {
-  // Tuiles cliquables et bloc « À surveiller » : vrais modules (js/features/home-watch.js, js/screens/home-links.js) ;
+  // Tuiles cliquables et bloc « À surveiller » : vrais modules (js/features/home-watch.ts, js/screens/home-links.js) ;
   // courbe et « Ce qui a changé » : vrais calculs (js/features/net-history.ts, js/screens/net-chart.js)
   let HW;
   const links = () => {
-    const hw = loadClassic('js/features/home-watch.js', { exports: ['HOME_WATCH', 'homeWatchItems'] });
+    const hw = loadClassic('js/features/home-watch.ts', { exports: ['HOME_WATCH', 'homeWatchItems'] });
     Object.assign(hw.HOME_WATCH, HW);
     return loadClassic('js/screens/home-links.js', { globals: { ...globals(), ...hw }, exports: ['homeTilesHTML', 'homeWatchHTML', 'bindHomeLinks', 'homeReadWarningsHTML'] });
   };
@@ -216,7 +216,7 @@ describe('Accueil', () => {
     expect(html).toContain(`data-wgo="immo"><span class="home-tile-k">Immobilier net</span><span class="home-tile-v t-num">${(wl.property - wl.debt).toFixed(2)}`);
   });
   it('crédits ou biens illisibles : avertissement dans la carte du patrimoine', () => {
-    const hw = loadClassic('js/features/home-watch.js', { exports: ['HOME_WATCH', 'homeWatchItems'] });
+    const hw = loadClassic('js/features/home-watch.ts', { exports: ['HOME_WATCH', 'homeWatchItems'] });
     const mk = g => loadClassic('js/screens/home-links.js', { globals: { ...globals(), ...hw, ...g }, exports: ['homeReadWarningsHTML', 'homeReadWarnings'] });
     expect(mk({ crReadError: () => '' }).homeReadWarnings()).toEqual([]);
     const bad = mk({ crReadError: () => 'JSON invalide' });
@@ -251,7 +251,7 @@ describe('Accueil', () => {
     HW = { t: () => [{ level: 'info', text: 'PEA 5 ans', go: 'account', accountId: 'a' }] };
     const calls = [];
     const L = loadClassic('js/screens/home-links.js', {
-      globals: { ...globals(), ...(() => { const hw = loadClassic('js/features/home-watch.js', { exports: ['HOME_WATCH', 'homeWatchItems'] }); Object.assign(hw.HOME_WATCH, HW); return hw; })(),
+      globals: { ...globals(), ...(() => { const hw = loadClassic('js/features/home-watch.ts', { exports: ['HOME_WATCH', 'homeWatchItems'] }); Object.assign(hw.HOME_WATCH, HW); return hw; })(),
         runShortcut: k => calls.push(['module', k]), go: k => calls.push(['go', k, S.accountId]) },
       exports: ['bindHomeLinks'],
     });

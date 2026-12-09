@@ -30,7 +30,7 @@ const _oaQuoteOf = ticker => oaQuote(S.accounts, S.watchlist, ticker);
 // Pastille : ordres en cours + alertes déclenchées + DCA ayant une échéance à valider (dcaDueCount : js/features/dca.js)
 function orderAlertBadgeCount() { return oaBadgeCount(S.accounts, S.watchlist, oaRead()) + (typeof dcaDueCount === 'function' ? dcaDueCount() : 0); }
 NAV_BADGES.orders = orderAlertBadgeCount;
-// Accueil « À surveiller » : alertes de cours atteintes, ordres en attente (registre : js/features/home-watch.js)
+// Accueil « À surveiller » : alertes de cours atteintes, ordres en attente (registre : js/features/home-watch.ts)
 HOME_WATCH.orders = () => {
   const d = oaRead(), out = [];
   const hit = d.alerts.filter(a => oaAlertTriggered(a, _oaQuoteOf(a.ticker)));

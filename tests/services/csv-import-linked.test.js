@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
 const { SECURITIES_DB } = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB'] });
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'allowedAssetTypes', 'csvRejectedTickers'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'allowedAssetTypes', 'csvRejectedTickers'] });
 const FR = Object.entries(SECURITIES_DB).find(([, s]) => s.type === 'Action' && s.country === 'France')[0];
 
 function setup(acc) {

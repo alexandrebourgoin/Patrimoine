@@ -1,7 +1,7 @@
 // Modales de position : ajout d un titre (autocomplete ticker/ISIN) et modification d un titre.
 // Dépend, À L APPEL seulement, de S et des helpers de mon-patrimoine.js. Les écouteurs du DOM sont attachés à l évaluation (le DOM existe : scripts en fin de body).
 
-// Grise dans une liste déroulante les types d'actifs interdits sur le compte (règles : js/features/account-rules.js).
+// Grise dans une liste déroulante les types d'actifs interdits sur le compte (règles : js/features/account-rules.ts).
 // keepValue = true : ne touche pas à la valeur courante (titre déjà présent, qui peut ne plus être conforme).
 function _applyAssetTypeRules(selectEl,acc,keepValue){
   const r=assetTypeOptions(acc&&acc.type,[...selectEl.options].map(o=>o.value),selectEl.value,keepValue);

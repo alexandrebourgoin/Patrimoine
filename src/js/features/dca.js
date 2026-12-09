@@ -118,7 +118,7 @@ function _dcaLineQuote(l) {
 
 // Comptes qui peuvent recevoir ce titre : comptes d'investissement (bourse, crypto, assurance-vie, retraite), ni observés ni
 // synchronisés, et règles du compte (crypto, PEA…). Un pays encore inconnu n'écarte pas le PEA : il sera demandé au besoin.
-// (lu à l'appel : js/features/account-rules.js est chargé APRÈS ce fichier)
+// (lu à l'appel : js/features/account-rules.ts est chargé APRÈS ce fichier)
 function dcaLineAccounts(line) {
   const types = ACCOUNT_TYPE_GROUPS.filter(g => g.tone !== 'livret' && g.tone !== 'courant').flatMap(g => g.types);
   // exclus : observés, synchronisés par un service (a.sync) ou par une adresse crypto (a.wallets : la blockchain corrigerait l'achat)

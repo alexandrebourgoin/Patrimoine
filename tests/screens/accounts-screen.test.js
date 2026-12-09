@@ -6,7 +6,7 @@ import { parseHTML } from '../helpers/mini-dom.js';
 // Écran Comptes (js/screens/accounts.js) : résumé, groupes repliables, cartes en liste ou en grille, clics.
 // Règles de groupes et sous-titres : accounts-groups / accounts-sub. Ici : le HTML complet et les interactions.
 
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPE_GROUPS', 'accTypeTone'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPE_GROUPS', 'accTypeTone'] });
 const PEA = "Plan d'Épargne en Actions (PEA)", CTO = 'Compte-Titres Ordinaire', CC = 'Compte courant', LA = 'Livret A', AV = 'Assurance-vie';
 const hold = (o = {}) => ({ id: 'h' + Math.random(), ticker: 'X', quantity: 1, avgBuyPrice: 100, currency: 'EUR', pnlRef: 10, pnl: 10, ...o });
 const acc = (o) => ({ id: 'a', name: 'Compte', type: PEA, value: 1000, currency: 'EUR', holdings: [hold()], ...o });

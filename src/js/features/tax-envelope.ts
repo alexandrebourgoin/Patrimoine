@@ -2,19 +2,12 @@
 // Règles vérifiées sur service-public.gouv.fr (PEA : fiche F2385 ; assurance-vie : F22414 ; livrets réglementés), novembre 2026.
 // Un type absent de la table n'a pas d'enveloppe : aucune information n'est affichée.
 //
-// Clés : libellés EXACTS de ACCOUNT_TYPES (js/features/account-rules.js) ; une faute de frappe est détectée par taxEnvelopeProblems().
+// Clés : libellés EXACTS de ACCOUNT_TYPES (js/features/account-rules.ts) ; une faute de frappe est détectée par taxEnvelopeProblems().
 //   years   : durée de détention qui change la fiscalité (point de départ : date d'ouverture du compte, sinon 1er versement connu)
 //   ceiling : plafond des versements (€), hors intérêts / plus-values
 //   shared  : plafond commun avec d'autres types (PEA + PEA-PME : 225 000 € au total)
 //   basis   : 'deposits' = versements cumulés (PEA : un retrait ne libère pas de plafond) ; 'balance' = solde, intérêts compris (livrets : plus aucun versement dès que le solde atteint le plafond ;
 //             les intérêts capitalisés peuvent, eux, le dépasser)
-type ConvertFlowAmount = (value: number, currency: string) => number;
-
-interface AccountWithCashFlows {
-  currency?: string;
-  cashflows?: readonly { date: string; type: string; amount: number; ccy?: string }[];
-}
-
 interface TaxAccount extends AccountWithCashFlows {
   id: string | number;
   type: string;
@@ -38,10 +31,6 @@ type TaxEnvelopeRule = {
   | { years: number; before: string; after: string }
   | { years?: never; before?: never; after?: never }
 );
-
-// Signatures des calculs de performance chargés par le script classique account-perf.js.
-declare function accFlows(account: AccountWithCashFlows, conv: ConvertFlowAmount): { date: string; amt: number }[];
-declare function _apDay(ymd: string): number;
 
 const TAX_ENVELOPES: Record<string, TaxEnvelopeRule> = {
   "Plan d'Épargne en Actions (PEA)": {
@@ -75,7 +64,7 @@ function taxEnvelopeProblems(types: readonly string[]) {
   return [...new Set([...keys, ...shared])].filter(k => !types.includes(k));
 }
 
-// Dépend (à l'appel) de loanAddMonths (js/features/loan-calc.ts) et accFlows, _apDay (js/features/account-perf.js), chargés avant.
+// Dépend (à l'appel) de loanAddMonths (js/features/loan-calc.ts) et accFlows, _apDay (js/features/account-perf.ts), chargés avant.
 function _teUsed(acc: TaxAccount, rule: TaxEnvelopeRule, conv: ConvertFlowAmount) {
   if (rule.basis === 'balance') return Math.max(0, acc.value || 0);
   const fl = accFlows(acc, conv);

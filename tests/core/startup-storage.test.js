@@ -22,7 +22,7 @@ function startApp(store) {
     renderScreen: vi.fn(), renderNav() {}, bioAvailable: async () => false, _lockState: null,
     lockArmed: () => false, setTimeout() {}, maybeRemindBackup() {}, CHANGELOG: {},
   });
-  for (const file of ['utils.js', 'js/features/account-rules.js', 'js/features/wealth.ts', 'js/core/storage.js', 'version.js', 'mon-patrimoine.js']) {
+  for (const file of ['utils.js', 'js/features/account-rules.ts', 'js/features/wealth.ts', 'js/core/storage.js', 'version.js', 'mon-patrimoine.js']) {
     runInContext(readClassicScript(fileURLToPath(new URL('../../src/' + file, import.meta.url))), context, { filename: file });
   }
   return context;

@@ -4,7 +4,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 // Import CSV : les règles du compte de destination sont vérifiées mais ne bloquent plus (05/12) : on prévient, on importe, on signale.
 const { SECURITIES_DB, ISIN_MAP } = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB', 'ISIN_MAP'] });
 const { csvfDate } = loadClassic('js/features/csv-full.js', { exports: ['csvfDate'] });
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'allowedAssetTypes', 'csvRejectedTickers', 'accTypeLimitError', 'csvGuessSecurity', 'accRuleProblems'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'allowedAssetTypes', 'csvRejectedTickers', 'accTypeLimitError', 'csvGuessSecurity', 'accRuleProblems'] });
 const PEA = "Plan d'Épargne en Actions (PEA)";
 const row = (ticker, over = {}) => ({ ticker, name: ticker, date: '2024-01-10', type: 'BUY', qty: 1, price: 10, ...over });
 

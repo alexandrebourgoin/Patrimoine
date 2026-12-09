@@ -1,5 +1,5 @@
 // Accueil cliquable : tuiles (comptes, immobilier, crédits) qui ouvrent leur module, et bloc « À surveiller ».
-// Sources du bloc : HOME_WATCH (js/features/home-watch.js), enregistrées par chaque module. Chargé avant js/screens/dashboard.js.
+// Sources du bloc : HOME_WATCH (js/features/home-watch.ts), enregistrées par chaque module. Chargé avant js/screens/dashboard.js.
 // Dépend, À L'APPEL seulement, de S, masked, esc, go, runShortcut.
 
 // Tuiles sous la courbe : comptes financiers, immobilier net (valeur − crédits immobiliers), autres crédits s'il y en a.

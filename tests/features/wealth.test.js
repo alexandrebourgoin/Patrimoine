@@ -181,7 +181,7 @@ describe('quotes-parts dans le patrimoine (E04, E05)', () => {
 });
 
 describe('part d un compte : seulement pour les types détenus à plusieurs', () => {
-  const rules = loadClassic('js/features/account-rules.js', { exports: ['accJointAllowed'] });
+  const rules = loadClassic('js/features/account-rules.ts', { exports: ['accJointAllowed'] });
   const W2 = loadClassic('js/features/wealth.ts', { globals: { ...calc, ...rules }, exports: ['accShare'] });
   it('compte-titres joint à 50 % : 0,5 ; PEA ou livret avec une part saisie avant : compté à 100 %', () => {
     expect(W2.accShare({ type: 'Compte-Titres Ordinaire', share: 50 })).toBe(0.5);

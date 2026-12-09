@@ -19,7 +19,7 @@ function accHeroValHTML(acc) {
   return `${accNative(acc, acc.value)}<div class="t-sm" style="font-size:13px;font-weight:600;margin-top:2px">≈ ${masked(acc.value)}</div>${part}`;
 }
 
-// ── Performance : le calcul est pur (js/features/account-perf.js) ; ici seulement le contexte de l'appli ──
+// ── Performance : le calcul est pur (js/features/account-perf.ts) ; ici seulement le contexte de l'appli ──
 // Mode d'affichage mémorisé : 'ytd' (depuis le 1er janvier) ou 'all' (historique)
 function _perfModeGet() { try { return localStorage.getItem('accPerfMode') === 'all' ? 'all' : 'ytd'; } catch (e) { return 'ytd'; } }
 function _perfModeSet(m) { try { localStorage.setItem('accPerfMode', m); } catch (e) {} }

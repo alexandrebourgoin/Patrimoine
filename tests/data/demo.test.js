@@ -4,7 +4,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 
 // Les données de démonstration doivent respecter les règles des comptes (sinon elles les contournent en silence :
 // un type de compte au libellé inexact n'a ni devise imposée ni types d'actifs contrôlés).
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'ACC_TYPE_CCY'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'ACC_TYPE_CCY'] });
 const FX_RATES = { EUR: 1, USD: 1.08, GBP: 1.16, CHF: 1.05, JPY: 163 };
 const { genDemo } = loadClassic('js/data/demo.js', {
   globals: { PU: globalThis.PU, FX_RATES, toRefCcy: (v, c) => globalThis.PU.toRefCcy(v, c, FX_RATES, 'EUR') },

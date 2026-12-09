@@ -4,7 +4,7 @@ import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 import { El } from '../helpers/mini-dom.js';
 
 // Règles des livrets (vrais modules) : plafond de versements, intérêts
-const accPerf = loadClassic('js/features/account-perf.js', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
+const accPerf = loadClassic('js/features/account-perf.ts', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
 const taxEnv = loadClassic('js/features/tax-envelope.ts', { globals: { ...accPerf }, exports: ['TAX_ENVELOPES', 'envelopeDepositRoom', 'envelopeDepositError'] });
 const SAV = loadClassic('js/features/savings.js', { globals: { ...taxEnv, ...accPerf }, exports: ['isSavingsAccount', 'savingsCeiling', 'savingsSummary', 'savingsDepositError', 'savingsRoomAt'] });
 

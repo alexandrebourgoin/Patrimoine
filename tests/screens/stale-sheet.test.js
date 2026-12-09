@@ -8,7 +8,7 @@ import { parseHTML, El } from '../helpers/mini-dom.js';
 // écrans : doublures. Complète stale.test.js (règles de péremption, libellés) sans le dupliquer.
 
 const sec = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB'] });
-const rules = loadClassic('js/features/account-rules.js', { exports: ['assetTypeError'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['assetTypeError'] });
 const PEA = "Plan d'Épargne en Actions (PEA)", CTO = 'Compte-Titres Ordinaire';
 const NOW = new Date(2026, 5, 15, 12).getTime();
 const DAY = 86400000;

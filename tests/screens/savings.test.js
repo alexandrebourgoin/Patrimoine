@@ -4,7 +4,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 
 // Écran d'un livret : vrais calculs (savings.js), rendu sans portefeuille.
 const taxEnv = loadClassic('js/features/tax-envelope.ts', { exports: ['TAX_ENVELOPES'] });
-const accPerf = loadClassic('js/features/account-perf.js', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
+const accPerf = loadClassic('js/features/account-perf.ts', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
 const SV = loadClassic('js/features/savings.js', { globals: { ...taxEnv, ...accPerf }, exports: ['SAVINGS_RATES', 'SAVINGS_RATES_DATE', 'savingsSummary'] });
 const screen = rate => loadClassic('js/screens/savings.js', {
   globals: { ...SV, masked: v => v.toFixed(2), fmtDate: d => d, esc: s => String(s), accTypeBadgeHTML: t => '[' + t + ']', toRefCcy: v => v,

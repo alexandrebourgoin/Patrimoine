@@ -28,7 +28,6 @@ interface WealthAccount {
 type WealthAllocation = Record<string, number>;
 
 // Fonctions et état fournis par les scripts JavaScript de l’application.
-declare function accJointAllowed(type: WealthAccount['type']): boolean;
 declare function accCash(account: WealthAccount): number;
 declare function imRead(): RealEstateProperty[];
 declare function _dayKey(timestamp: number): string;
@@ -41,7 +40,7 @@ declare const S: {
 };
 
 // Part détenue d'un compte (0 à 1) : acc.share en % (compte joint à 50 %…), 100 % par défaut. Les montants du compte restent à 100 %.
-// Un type qui ne peut pas être détenu à plusieurs (PEA, livrets…) compte toujours à 100 % (accJointAllowed : account-rules.js)
+// Un type qui ne peut pas être détenu à plusieurs (PEA, livrets…) compte toujours à 100 % (accJointAllowed : account-rules.ts)
 function accShare(acc: Pick<WealthAccount, 'type' | 'share'>) {
   if (typeof accJointAllowed === 'function' && !accJointAllowed(acc.type)) return 1;
   const s = Number(acc.share); return s > 0 && s <= 100 ? s / 100 : 1;

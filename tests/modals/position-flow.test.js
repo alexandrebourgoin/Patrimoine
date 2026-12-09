@@ -9,7 +9,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 
 const PU = globalThis.PU;
 const FX = { EUR: 1, USD: 1.08, GBP: 1.16, CHF: 1.05, JPY: 163 };
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'assetTypeOptions', 'allowedAssetTypes', 'accTypeLimitError'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'assetTypeOptions', 'allowedAssetTypes', 'accTypeLimitError'] });
 const sec = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB', 'ISIN_MAP'] });
 const symbols = loadClassic('js/features/symbols.js', { globals: { S: {}, ...sec }, exports: ['symbolEntry', 'symbolCountryOf'] });
 const PEA = "Plan d'Épargne en Actions (PEA)", CTO = 'Compte-Titres Ordinaire';

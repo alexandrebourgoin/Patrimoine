@@ -398,7 +398,7 @@ function closeCsvModal() {
 }
 
 // ── Confirmation d import + écouteurs de la modale CSV (déplacés depuis mon-patrimoine.js) ──
-// Les règles du compte de destination (types d'actifs autorisés, PEA européen… : js/features/account-rules.js) ne bloquent pas l'import :
+// Les règles du compte de destination (types d'actifs autorisés, PEA européen… : js/features/account-rules.ts) ne bloquent pas l'import :
 // un NOUVEAU titre non conforme est importé, l'utilisateur est prévenu avant, puis il est signalé dans « À surveiller ».
 // Un nouveau compte se prépare d'abord avec la fenêtre de création (csvCreateAccount) et n'est ajouté qu'ici, si l'import a lieu.
 function confirmImport() {

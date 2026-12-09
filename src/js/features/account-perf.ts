@@ -11,30 +11,72 @@
 // ctx = { today:'AAAA-MM-JJ', conv:(montant, devise) → devise appli, value: valeur actuelle du compte (devise appli) }
 // Les jours sont comptés en UTC à partir des clés AAAA-MM-JJ : aucune dépendance au fuseau ni à l'heure d'été.
 
-const _apDay = ymd => { const [y, m, d] = ymd.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
-const _apPye = today => (Number(today.slice(0, 4)) - 1) + '-12-31';   // 31 décembre précédent : base du YTD
+type ConvertFlowAmount = (value: number, currency: string) => number;
+
+interface AccountWithCashFlows {
+  currency?: string;
+  cashflows?: readonly { date: string; type: string; amount: number | string; ccy?: string }[];
+}
+
+interface PortfolioUtils {
+  cfCcy(account: Pick<AccountWithCashFlows, 'currency'>, flow: { ccy?: string }): string;
+}
+
+interface PerformanceAccount extends AccountWithCashFlows {
+  startDate?: string;
+  holdings?: readonly { transactions?: readonly Pick<HoldingTransaction, 'date'>[] }[];
+}
+
+interface PerformanceContext {
+  today: string;
+  value: number;
+  conv: ConvertFlowAmount;
+}
+
+interface HistoricalHolding {
+  ticker: string;
+  currentPrice: number;
+  currency: string;
+  transactions?: readonly (HoldingTransaction & { price: number })[];
+}
+
+interface ValuationAccount extends CashPocketAccount {
+  holdings?: readonly HistoricalHolding[];
+}
+
+interface ValuationSources {
+  qtyOnDay(holding: HistoricalHolding, day: string): number;
+  closeOn(ticker: string, day: string): number | null;
+  conv: ConvertFlowAmount;
+  cashOn(account: ValuationAccount, day: string): number;
+}
+
+type AccountValueOnDay = (day: string) => { v: number; approx: boolean; unknown?: boolean };
+
+const _apDay = (ymd: string) => { const [y, m, d] = ymd.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+const _apPye = (today: string) => (Number(today.slice(0, 4)) - 1) + '-12-31';   // 31 décembre précédent : base du YTD
 
 // Apports (+) et retraits (−) saisis : [{ date, amt }] en devise appli
-function accFlows(acc, conv) {
+function accFlows(acc: AccountWithCashFlows, conv: ConvertFlowAmount) {
   return (acc.cashflows || [])
     .filter(c => c.date && (c.type === 'DEP' || c.type === 'WIT'))
     .map(c => ({ date: c.date, amt: (c.type === 'WIT' ? -1 : 1) * conv(+c.amount || 0, PU.cfCcy(acc, c)) }));
 }
 
 // Flux de la performance : les apports et retraits saisis, rien d'autre (les régularisations de liquidités n'en sont pas, voir en tête).
-function accPerfFlows(acc, conv) {
+function accPerfFlows(acc: AccountWithCashFlows, conv: ConvertFlowAmount) {
   return accFlows(acc, conv);
 }
 
 // Premier jour connu du compte : le plus ancien apport, retrait ou mouvement
-function _apFirstDay(acc, flows) {
+function _apFirstDay(acc: PerformanceAccount, flows: readonly { date: string }[]): string | null {
   const ds = [...flows.map(f => f.date), ...(acc.holdings || []).flatMap(h => (h.transactions || []).map(t => t.date))].filter(Boolean).sort();
   return ds[0] || null;
 }
 
 // Apports et retraits cumulés, plus-value brute (valeur − apports nets) et date de début. null sans apport net positif.
 // Date de début : date d'ouverture saisie (acc.startDate), sinon le premier mouvement connu.
-function accPerfInfo(acc, ctx) {
+function accPerfInfo(acc: PerformanceAccount, ctx: PerformanceContext) {
   const fl = accFlows(acc, ctx.conv);
   if (!fl.length) return null;
   const dep = fl.filter(f => f.amt > 0).reduce((s, f) => s + f.amt, 0);
@@ -48,7 +90,7 @@ function accPerfInfo(acc, ctx) {
 
 // Performance depuis t0Day. v0 = valeur du compte à t0Day ; inclusive : les flux datés de t0Day comptent (période « depuis le début »).
 // → { pct, gain } ou null (période vide ou base nulle)
-function accPerfPeriod(acc, t0Day, v0, inclusive, ctx) {
+function accPerfPeriod(acc: AccountWithCashFlows, t0Day: string, v0: number, inclusive: boolean, ctx: PerformanceContext) {
   const T = _apDay(ctx.today), t0 = _apDay(t0Day);
   if (!(T > t0)) return null;
   let F = 0, W = 0, P = 0;
@@ -68,7 +110,9 @@ function accPerfPeriod(acc, t0Day, v0, inclusive, ctx) {
 // Résumé : « all » (depuis le début du compte), « ytd » (depuis le 31 décembre précédent) et performance annuelle moyenne.
 // valueOnDay(jour) → { v, approx } : valeur du compte à une date passée (approx = historique de cours incomplet).
 // Un compte plus récent que l'année : le YTD est l'historique. annual : taux annuel équivalent de la performance affichée, à partir d'un an.
-function accPerfSummary(acc, perf, ctx, valueOnDay) {
+function accPerfSummary(
+  acc: PerformanceAccount, perf: ReturnType<typeof accPerfInfo>, ctx: PerformanceContext, valueOnDay: AccountValueOnDay,
+) {
   if (!perf) return null;
   const first = _apFirstDay(acc, accFlows(acc, ctx.conv));
   const t0 = perf.start && first ? (perf.start < first ? perf.start : first) : (perf.start || first);
@@ -76,7 +120,7 @@ function accPerfSummary(acc, perf, ctx, valueOnDay) {
   const pye = _apPye(ctx.today);
   const all = accPerfPeriod(acc, t0, 0, true, ctx);
   if (!all) return null;
-  let ytd = all, approx = false;
+  let ytd: ReturnType<typeof accPerfPeriod> = all, approx = false;
   if (t0 <= pye) {
     const v0 = valueOnDay(pye); approx = v0.approx;
     ytd = v0.unknown ? null : accPerfPeriod(acc, pye, v0.v, false, ctx);   // aucun cours au 31/12 : YTD inconnu (« — »)
@@ -87,7 +131,7 @@ function accPerfSummary(acc, perf, ctx, valueOnDay) {
 }
 
 // Pourcentage affiché pour un mode ('ytd' | 'all'), ou null. Utilisé à l'identique par l'écran du compte et la liste des comptes.
-function accPerfPct(acc, mode, ctx, valueOnDay) {
+function accPerfPct(acc: PerformanceAccount, mode: 'ytd' | 'all', ctx: PerformanceContext, valueOnDay: AccountValueOnDay) {
   const sum = accPerfSummary(acc, accPerfInfo(acc, ctx), ctx, valueOnDay);
   if (!sum) return null;
   const cur = mode === 'all' ? sum.all : sum.ytd;
@@ -97,7 +141,7 @@ function accPerfPct(acc, mode, ctx, valueOnDay) {
 // Valeur d'un compte à une date passée (devise appli) : quantités détenues ce jour-là × dernière clôture connue + liquidités du jour.
 // env = { qtyOnDay(position, jour), closeOn(ticker, jour) → cours | null, conv(montant, devise), cashOn(compte, jour) }
 // approx = true si un titre n'a pas d'historique de cours à cette date (son cours actuel est alors utilisé).
-function accValueOnDay(acc, day, env) {
+function accValueOnDay(acc: ValuationAccount, day: string, env: ValuationSources) {
   let tot = 0, approx = false, known = 0, held = 0;
   (acc.holdings || []).forEach(h => {
     const q = env.qtyOnDay(h, day);

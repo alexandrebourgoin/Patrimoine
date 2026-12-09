@@ -8,7 +8,7 @@ function manualDueHoldings(now = Date.now()) {
   return S.accounts.flatMap(acc => (acc.holdings || []).filter(h => manualPriceDue(h, now)).map(h => ({ acc, h })));
 }
 NAV_BADGES.stale = () => staleHoldings().length + manualDueHoldings().length;
-// Accueil « À surveiller » (registre HOME_WATCH, js/features/home-watch.js), s'il est présent
+// Accueil « À surveiller » (registre HOME_WATCH, js/features/home-watch.ts), s'il est présent
 if (typeof HOME_WATCH !== 'undefined') HOME_WATCH.stale = () => {
   const n = staleHoldings().length;
   const m = manualDueHoldings().length;

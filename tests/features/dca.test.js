@@ -8,7 +8,7 @@ const CALC = ['dcaYmd', 'dcaParseYmd', 'dcaValidYmd', 'DCA_FREQS', 'DCA_WEEKDAYS
   'dcaAmountsToWeights', 'dcaIsIsin', 'dcaResolveLine', 'dcaMigrate', 'dcaProgramError', 'dcaGoalError', 'dcaCapitalProjection', 'dcaGoalCalc',
   'dcaDataError', 'dcaV1DataError', 'dcaProjectionSettings', 'dcaProjectionBase', 'dcaProjectionRows', 'DCA_RETURN_MIN', 'DCA_RETURN_MAX'];
 const calc = loadClassic('js/features/dca-calc.js', { exports: CALC });
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPE_GROUPS', 'assetTypeError'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPE_GROUPS', 'assetTypeError'] });
 const PEA = "Plan d'Épargne en Actions (PEA)", CTO = 'Compte-Titres Ordinaire';
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const TODAY = ymd(new Date());
@@ -87,7 +87,7 @@ const prog = (over = {}) => ({ id: 'p1', name: 'ETF Monde', freq: 'month', day: 
   lines: [{ ticker: 'CW8', name: 'MSCI World', accId: 'pea', amount: 1000, type: 'ETF' }], ...over });
 
 describe('DCA : chargement', () => {
-  it('se charge sans les règles des comptes (account-rules.js vient après dans la page) : rien n\'est lu à l\'évaluation', () => {
+  it('se charge sans les règles des comptes (account-rules.ts vient après dans la page) : rien n\'est lu à l\'évaluation', () => {
     const el = () => ({ classList: { add() {}, remove() {} }, addEventListener() {} });
     expect(() => loadClassic('js/features/dca.js', {
       globals: { S: { isDemo: false, dca: { v: 2, programs: [], goals: [] } }, HOME_WATCH: {}, SCREEN_BIND: {}, registerModal() {}, document: { ...fakeDocument(), getElementById: el } },

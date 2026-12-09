@@ -4,9 +4,9 @@ import { loadClassic } from '../helpers/load-classic.js';
 
 // Import / export CSV « Mon Patrimoine » (js/features/csv-full.js), avec les VRAIES règles de l'application
 const PU = globalThis.PU;
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'accTypeLimitError', 'assetTypeError'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPES', 'accTypeLimitError', 'assetTypeError'] });
 const txc = loadClassic('js/features/transaction-check.ts', { globals: { PU, fmtDate: d => d }, exports: ['txCheckAdd'] });
-const perf = loadClassic('js/features/account-perf.js', { globals: { PU }, exports: ['accFlows'] });
+const perf = loadClassic('js/features/account-perf.ts', { globals: { PU }, exports: ['accFlows'] });
 const env = loadClassic('js/features/tax-envelope.ts', { globals: { PU, ...perf }, exports: ['envelopeDepositError'] });
 const cash = loadClassic('js/features/cash-pockets.ts', { globals: { PU }, exports: ['cashAdjustApply', 'cashAdjustDateError'] });
 const loan = loadClassic('js/features/loan-calc.ts', { exports: ['loanSchedule', 'loanAddMonths'] });

@@ -8,8 +8,8 @@ import { parseHTML, El } from '../helpers/mini-dom.js';
 // fiscale, indices, règles de comptes) sont les VRAIS fichiers ; services, fenêtres et graphiques sont des doublures qui enregistrent leurs appels.
 
 const PU = globalThis.PU;
-const rules = loadClassic('js/features/account-rules.js', { exports: ['accToReclassify', 'accRetiredHint', 'ACCOUNT_TYPES'] });
-const perf = loadClassic('js/features/account-perf.js', { exports: ['accFlows', 'accPerfInfo', 'accPerfSummary', 'accPerfPct', 'accValueOnDay', '_apDay', '_apPye', '_apFirstDay'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['accToReclassify', 'accRetiredHint', 'ACCOUNT_TYPES'] });
+const perf = loadClassic('js/features/account-perf.ts', { exports: ['accFlows', 'accPerfInfo', 'accPerfSummary', 'accPerfPct', 'accValueOnDay', '_apDay', '_apPye', '_apFirstDay'] });
 const loan = loadClassic('js/features/loan-calc.ts', { exports: ['loanAddMonths'] });
 const tax = loadClassic('js/features/tax-envelope.ts', { globals: { ...perf, ...loan }, exports: ['taxEnvelopeInfo', 'taxMilestonesSoon'] });
 const bench = loadClassic('js/features/benchmark.ts', { globals: { S: {} }, exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchSeries', 'benchRet', 'benchCovers', '_benchTried'] });

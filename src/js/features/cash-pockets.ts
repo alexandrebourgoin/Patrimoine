@@ -4,7 +4,7 @@
 // Une régularisation = « à cette date, le solde réel de chaque poche est celui-ci » (relevé du courtier) :
 //   acc.cashAdjust = [{ id, date:'AAAA-MM-JJ', balances:{ EUR: 1200, USD: -300 } }]  (au plus une par date, triées)
 // Elle CORRIGE le niveau de liquidités à partir de cette date. Ce n'est ni un apport ni un retrait : elle n'entre jamais dans les flux
-// de la performance (voir account-perf.js), donc ne crée ni gain ni perte.
+// de la performance (voir account-perf.ts), donc ne crée ni gain ni perte.
 
 interface CashAdjustment {
   id: string;

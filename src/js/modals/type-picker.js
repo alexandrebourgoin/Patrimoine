@@ -2,7 +2,7 @@
 // La pastille du type (accTypeBadgeHTML) sert aussi d'icône du compte partout : liste des comptes, écran du compte, recherche.
 // Le <select> d'origine (#acc-type, #rename-acc-type) reste la source de vérité, caché : la fenêtre en change la valeur et
 // déclenche son onchange (règles de devise, livret, compte joint… : fillAccTypeSelect, js/modals/account.js).
-// Données : ACCOUNT_TYPE_GROUPS, ACCOUNT_TYPE_INFO, accTypeTone (js/features/account-rules.js) ; taux : SAVINGS_RATES (sous garde).
+// Données : ACCOUNT_TYPE_GROUPS, ACCOUNT_TYPE_INFO, accTypeTone (js/features/account-rules.ts) ; taux : SAVINGS_RATES (sous garde).
 // Dépend, À L'APPEL seulement, de esc.
 
 let _tpSelId = null;

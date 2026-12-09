@@ -8,9 +8,9 @@ import { loadClassic } from '../helpers/load-classic.js';
 
 const PU = globalThis.PU;
 const FX = { EUR: 1, USD: 1.08, GBP: 1.16, CHF: 1.05, JPY: 163 };
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'accTypeLimitError', 'assetTypeError', 'csvRejectedTickers', 'csvGuessSecurity'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPES', 'accTypeLimitError', 'assetTypeError', 'csvRejectedTickers', 'csvGuessSecurity'] });
 const txc = loadClassic('js/features/transaction-check.ts', { globals: { PU, fmtDate: d => d }, exports: ['txCheckAdd'] });
-const perf = loadClassic('js/features/account-perf.js', { globals: { PU }, exports: ['accFlows'] });
+const perf = loadClassic('js/features/account-perf.ts', { globals: { PU }, exports: ['accFlows'] });
 const env = loadClassic('js/features/tax-envelope.ts', { globals: { PU, ...perf }, exports: ['envelopeDepositError'] });
 const cash = loadClassic('js/features/cash-pockets.ts', { globals: { PU }, exports: ['cashAdjustApply', 'cashAdjustDateError'] });
 const loan = loadClassic('js/features/loan-calc.ts', { exports: ['loanSchedule', 'loanAddMonths'] });
