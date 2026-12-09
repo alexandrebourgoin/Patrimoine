@@ -40,4 +40,20 @@ describe('groupes de comptes', () => {
     expect(out[0].pct).toBeCloseTo(75);
     expect(out[1].accs.map(a => a.id)).toEqual(['3a']);
   });
+  it('par établissement : casse, accents et espaces ignorés ; du plus gros au plus petit, « Sans établissement » en dernier', () => {
+    const accs = [
+      { id: 'x', value: 9000 },
+      { id: 'a', bank: 'Crédit Agricole', value: 100 },
+      { id: 'b', bank: 'Boursorama', value: 1000, share: 50 },
+      { id: 'c', bank: '  credit   agricole ', value: 300 },
+      { id: 'o', bank: 'Boursorama', value: 9999, observer: true },
+    ];
+    const out = G.accGroups(accs, 9900, 'bank');
+    expect(out.map(x => x.label)).toEqual(['Boursorama', 'Crédit Agricole', 'Sans établissement']);
+    expect(out.map(x => x.k)).toEqual(['bank:boursorama', 'bank:credit agricole', 'bank:']);
+    expect(out.map(x => x.value)).toEqual([500, 400, 9000]);
+    expect(out[1].accs.map(a => a.id)).toEqual(['a', 'c']);
+    expect(out[2].color).toBe('var(--text2)');
+    expect(out[0].color).not.toBe(out[1].color);
+  });
 });

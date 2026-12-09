@@ -278,10 +278,24 @@ describe('DCA : « C\'est fait »', () => {
     next.api.loadDca();
     return next;
   }
+  it.each(['absents', 'supprimés'])('valide sur les flux du compte au moment du clic (%s)', state => {
+    const t = setup(), acc = t.S.accounts[0];
+    t.S.dca.programs = [due()];
+    if (state === 'absents') delete acc.cashflows;
+    else acc.cashflows.push({ id: 'ancien', type: 'DEP', amount: 10, date: TODAY });
+    t.api.openDcaDone('p1');
+    if (state === 'supprimés') acc.cashflows.pop();
+    t.modal.setDone([[2, 500]]);
+    t.modal.f('#dd-dep').checked = true;
+    later(); t.api.saveDcaDone();
+    expect(acc.cashflows).toHaveLength(1);
+    expect(acc.cashflows[0].amount).toBe(1000);
+    expect(reload(t).S.accounts[0].cashflows).toEqual(acc.cashflows);
+  });
   it('refus de la première écriture : réessai depuis la même saisie, références du compte et du titre conservées', () => {
     const t = setup();
     t.S.dca.programs = [due()];
-    const account = t.S.accounts[0], holding = account.holdings[0];
+    const account = t.S.accounts[0], holding = account.holdings[0], flows = account.cashflows;
     t.storage.fail = true;
     book(t);
     expect(t.storage.data.size).toBe(0);
@@ -292,6 +306,7 @@ describe('DCA : « C\'est fait »', () => {
     expect(t.S.accounts[0]).toBe(account);
     expect(account.holdings[0]).toBe(holding);
     expect(holding.transactions).toHaveLength(2);
+    expect(account.cashflows).toBe(flows);
     expect(account.cashflows).toHaveLength(1);
   });
   it('refus du portefeuille : échéance disponible après rechargement, un seul achat et un seul apport après réessai', () => {
@@ -359,10 +374,12 @@ describe('DCA : « C\'est fait »', () => {
     const t = setup();
     t.S.dca.programs = [due()];
     t.S.dca.programs[0].lines = [{ ticker: 'AI', name: 'Air Liquide', accId: 'cto', amount: 300, type: 'Action', country: 'France' }];
+    const holdings = t.S.accounts[1].holdings;
     t.api.openDcaDone('p1');
     t.modal.setDone([[2, 160]]); t.modal.f('#dd-total'); t.modal.f('#dd-dep').checked = true;
     later(); t.api.saveDcaDone();
     const h = t.S.accounts[1].holdings[0];
+    expect(t.S.accounts[1].holdings).toBe(holdings);
     expect(h).toMatchObject({ ticker: 'AI', name: 'Air Liquide', type: 'Action', country: 'France', sector: 'Chimie', currency: 'EUR', quantity: 2 });
     expect(t.S.accounts[1].cashflows.at(-1)).toMatchObject({ date: TODAY, type: 'DEP', amount: 320, ccy: 'EUR', note: 'DCA ETF Monde' });
   });

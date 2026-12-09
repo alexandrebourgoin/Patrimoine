@@ -2,6 +2,10 @@
 // La clé doit correspondre à APP_VERSION (version.js). Sans entrée pour la version courante, aucun popup.
 
 const CHANGELOG = {
+  '1.11.137': [
+    { type:'new', text:"Comptes : regroupement au choix, par type de compte ou par établissement, avec le total de chaque groupe." },
+    { type:'improve', text:"Comptes : regroupement et « Tout replier / Tout déplier » sont des boutons en haut de l'écran, à côté de liste / grille." },
+  ],
   '1.11.134': [
     { type:'new', text:"Analyse devient Synthèse : une carte « Où est ton argent » en blocs (par classe ou par compte), l'exposition par pays, secteur et devise, et l'écart à tes objectifs d'allocation avec le montant à renforcer ou alléger." },
     { type:'new', text:"Objectifs de patrimoine et projection à 1, 3, 5, 10, 15 et 20 ans : ensemble dans la Synthèse, dans une section repliée." },

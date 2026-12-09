@@ -330,3 +330,17 @@ describe('reconstructWealthOnDay / backfillWealthHistory', () => {
     expect(store.has('patrimoine-wealth')).toBe(false);
   });
 });
+
+describe('regroupement de l’écran Comptes', () => {
+  it('enregistré et relu ; réglage absent ou illisible : la valeur par défaut est gardée', () => {
+    const { api, store, S } = fresh();
+    S.accountsGroupBy = 'bank'; api.saveSettings();
+    expect(json(store, api.STORE_SETTINGS).accountsGroupBy).toBe('bank');
+    S.accountsGroupBy = 'type'; api.loadData();
+    expect(S.accountsGroupBy).toBe('bank');
+    for (const saved of [{}, { accountsGroupBy: 'autre' }, { accountsGroupBy: 42 }]) {
+      store.set(api.STORE_SETTINGS, JSON.stringify(saved)); S.accountsGroupBy = 'type'; api.loadData();
+      expect(S.accountsGroupBy).toBe('type');
+    }
+  });
+});
