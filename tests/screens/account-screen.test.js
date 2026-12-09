@@ -349,7 +349,7 @@ describe('Compte : relevé des mouvements', () => {
     t.els['js-moves'].querySelector('[data-mvhold="h2"]').click();
     expect(t.S.holdingId).toBe('h2'); expect(t.calls).toEqual([['go', 'stock']]);
     t.calls.length = 0; t.els['js-moves'].querySelector('[data-mvcf]').click();
-    expect(t.calls).toEqual([['openCfModal', 'a1']]);
+    expect(t.calls).toEqual([['openCfModal', 'a1', t.acc.cashflows[2]]]);
   });
 });
 
