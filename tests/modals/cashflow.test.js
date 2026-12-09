@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import '../../utils.js';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
+import { El } from '../helpers/mini-dom.js';
 
 // Règles des livrets (vrais modules) : plafond de versements, intérêts
 const accPerf = loadClassic('js/features/account-perf.js', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
@@ -133,6 +134,17 @@ describe('Apports / retraits : devise par mouvement', () => {
     dom.btns[0].click();   // Apport
     dom.handlers['cf-submit'].click();
     expect(acc.cashflows[0]).toMatchObject({ id: 'c2', type: 'DEP', amount: 300, ccy: 'USD' });
+  });
+  it('édite puis supprime la ligne touchée dans la liste triée, même sans identifiant', () => {
+    const older = { type: 'WIT', date: '2024-01-01', amount: 10 };
+    acc.cashflows = [older, { type: 'WIT', date: '2024-02-01', amount: 20 }];
+    const list = dom.els['cf-list'] = new El('div');
+    api.openCfModal('a1');
+    list.querySelector('[data-cfedit]').click();
+    expect(dom.els['cf-amount'].value).toBe('20');
+    list.querySelector('[data-cfdel]').click();
+    expect(acc.cashflows).toEqual([older]);
+    expect(dom.els['cf-submit'].textContent).toBe('Enregistrer');
   });
   it('« Annuler la modification » et la réouverture repartent sur un nouveau mouvement', () => {
     acc.cashflows = [{ id: 'c1', date: '2024-03-04', type: 'DEP', amount: 15000, ccy: 'EUR' }];
