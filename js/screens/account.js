@@ -384,7 +384,7 @@ function renderMovesHTML(acc) {
   el.innerHTML=`<div style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);margin:0 20px;overflow:hidden">`+
     shown.map(m=>{
       const st=MOVE_STYLE[m.kind]||MOVE_STYLE.BUY;
-      const nav=m.holdId?`data-mvhold="${esc(m.holdId)}"`:`data-mvcf="1"`;
+      const nav=m.holdId?`data-mvhold="${esc(m.holdId)}"`:`data-mvcf="${esc(m.cfId ?? '')}"`;
       return `<div class="tx-item tap" ${nav} style="cursor:pointer">
         <div class="tx-dot ${st.cls}">${st.dot}</div>
         <div class="flex1 col gap4" style="min-width:0">
@@ -405,7 +405,7 @@ function renderMovesHTML(acc) {
   el.querySelectorAll('[data-mvhold]').forEach(r=>r.addEventListener('click',()=>{
     S.holdingId=r.dataset.mvhold; go('stock');
   }));
-  el.querySelectorAll('[data-mvcf]').forEach(r=>r.addEventListener('click',()=>openCfModal(acc.id)));
+  el.querySelectorAll('[data-mvcf]').forEach(r=>r.addEventListener('click',()=>openCfModal(acc.id, r.dataset.mvcf)));
   el.querySelector('#js-moves-more')?.addEventListener('click',()=>{
     _movesAll=!_movesAll;
     renderMovesHTML(acc);

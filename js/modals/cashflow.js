@@ -88,11 +88,13 @@ function cfEdit(id){
   _cfEditId=id; _cfFill(acc,c); renderCfList();
   document.getElementById('cf-modal-sheet')?.scrollTo?.({top:0,behavior:'smooth'});
 }
-function openCfModal(accId){
-  if(typeof linkedGuard==='function'&&linkedGuard(S.accounts.find(a=>a.id===accId))) return;   // compte lié : lecture seule
-  _cfAccId=accId; _cfEditId=null;
+function openCfModal(accId, movementId = null){
   const acc=S.accounts.find(a=>a.id===accId);
-  _cfFill(acc,null);
+  if(!acc || (typeof linkedGuard==='function' && linkedGuard(acc))) return;
+  const movement = movementId === null ? null : (acc.cashflows || []).find(c => c.id != null && String(c.id) === movementId);
+  if (movementId !== null && !movement) return toast('Mouvement introuvable');
+  _cfAccId=accId; _cfEditId=movement?.id ?? null;
+  _cfFill(acc,movement);
   renderCfList();
   document.getElementById('cf-modal-bg').classList.add('show');
   document.getElementById('cf-modal-sheet').classList.add('show');
@@ -123,14 +125,15 @@ document.getElementById('cf-submit').addEventListener('click',()=>{
   if(!acc.cashflows) acc.cashflows=[];
   const ccy=document.getElementById('cf-ccy').value||acc.currency||S.currency;
   // Modification : les plafonds se vérifient SANS l'ancien montant du mouvement modifié
-  const editing=_cfEditId&&acc.cashflows.some(c=>c.id===_cfEditId)?_cfEditId:null;
-  const chk=editing?{...acc,cashflows:acc.cashflows.filter(c=>c.id!==editing)}:acc;
+  const editing=_cfEditId !== null;
+  if (editing && !acc.cashflows.some(c=>c.id===_cfEditId)) return toast('Mouvement introuvable');
+  const chk=editing?{...acc,cashflows:acc.cashflows.filter(c=>c.id!==_cfEditId)}:acc;
   const accs=editing?S.accounts.map(a=>a===acc?chk:a):S.accounts;
   // Livret : un versement ne peut pas dépasser le plafond (les intérêts, eux, peuvent le dépasser)
   if(_cfType==='DEP'){ const err=savingsDepositError(chk,toRefCcy(amount,ccy),(v,c)=>toRefCcy(v,c),date); if(err){toast(err);return;} }
   // PEA, PEA-PME : le total des apports ne dépasse jamais le plafond, quels que soient les retraits
   if(_cfType==='DEP'){ const err=envelopeDepositError(chk,toRefCcy(amount,ccy),accs,(v,c)=>toRefCcy(v,c)); if(err){toast(err);return;} }
-  if(editing) acc.cashflows=acc.cashflows.map(c=>c.id===editing?{...c,date,type:_cfType,amount,ccy,note}:c);
+  if(editing) acc.cashflows=acc.cashflows.map(c=>c.id===_cfEditId?{...c,date,type:_cfType,amount,ccy,note}:c);
   else acc.cashflows.push({id:'cf_'+Date.now().toString(36),date,type:_cfType,amount,ccy,note});
   acc.cashflows.sort((a,b)=>a.date.localeCompare(b.date));
   acc.value=accTotal(acc); // le solde intègre désormais les apports/retraits non investis

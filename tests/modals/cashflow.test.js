@@ -105,8 +105,7 @@ describe('Apports / retraits : devise par mouvement', () => {
   });
   it('modifier un mouvement : le formulaire se remplit, l\'enregistrement le REMPLACE (même identifiant, aucun doublon)', () => {
     acc.cashflows = [{ id: 'c1', date: '2024-03-04', type: 'DEP', amount: 15000, ccy: 'EUR', note: 'Ouverture' }];
-    api.openCfModal('a1');
-    api.cfEdit('c1');
+    api.openCfModal('a1', 'c1');
     expect(dom.els['cf-amount'].value).toBe('15000');
     expect(dom.els['cf-date'].value).toBe('2024-03-04');
     expect(dom.els['cf-note'].value).toBe('Ouverture');
