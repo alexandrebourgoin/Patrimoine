@@ -1,8 +1,8 @@
 // Autres crédits (section du module « Immo & crédits »), fiche d'un crédit, formulaire de saisie.
-// Calculs et stockage : js/features/credits.js. Tableau d'amortissement : js/features/loan-amort.js.
+// Calculs et stockage : js/features/credits.ts. Tableau d'amortissement : js/features/loan-amort.js.
 // Dépend, À L'APPEL seulement, de S et des helpers de mon-patrimoine.js ; enregistre ses bindings (SCREEN_BIND).
 
-// Lecture : crRead() / crStore() (js/features/credits.js)
+// Lecture : crRead() / crStore() (js/features/credits.ts)
 function crSave(list) {
   try { crStore().save(list); return true; }
   catch (e) { toast('Enregistrement impossible : ' + ((e && e.message) || 'erreur')); return false; }

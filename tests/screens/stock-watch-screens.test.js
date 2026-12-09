@@ -7,7 +7,7 @@ import { parseHTML } from '../helpers/mini-dom.js';
 // (chiffres, états, confidentialité, échappement) puis les clics attachés par SCREEN_BIND sur ce HTML.
 // Graphiques et récupération de cours : doublures qui enregistrent leurs appels (testés ailleurs).
 
-const txCheck = loadClassic('js/features/transaction-check.js', { globals: { fmtDate: s => globalThis.PU.fmtDate(s) }, exports: ['txCheckDelete'] });
+const txCheck = loadClassic('js/features/transaction-check.ts', { globals: { fmtDate: s => globalThis.PU.fmtDate(s) }, exports: ['txCheckDelete'] });
 const buy = (qty, price, date = '2024-01-10') => ({ date, type: 'BUY', qty, price });
 const sell = (qty, price, date = '2024-06-10') => ({ date, type: 'SELL', qty, price });
 const div = (qty, price, date = '2024-09-10') => ({ date, type: 'DIV', qty, price });

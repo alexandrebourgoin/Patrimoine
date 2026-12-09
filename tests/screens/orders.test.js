@@ -7,7 +7,7 @@ const { createOrderAlertStore } = loadClassic('js/features/order-alert-storage.t
 const RULE_NAMES = ['OA_EPS', 'oaHeldQty', 'oaFindTarget', 'oaOrderableAccounts', 'oaQuote', 'oaAlertTriggered', 'oaBadgeCount', 'oaPriceHint',
   'oaOrderError', 'oaExecutionError', 'oaQtyAfter', 'oaIsDuplicateAlert', 'oaFmtQty', 'oaNewId', 'oaGapPct'];
 const rules = loadClassic('js/features/order-alert-rules.ts', { exports: RULE_NAMES });
-const txCheck = loadClassic('js/features/transaction-check.js', { globals: { PU: globalThis.PU, fmtDate: d => d }, exports: ['txCheckAdd'] });
+const txCheck = loadClassic('js/features/transaction-check.ts', { globals: { PU: globalThis.PU, fmtDate: d => d }, exports: ['txCheckAdd'] });
 
 // DOM minimal : chaque élément retient sa valeur ; les écouteurs posés à l'évaluation sont conservés pour être déclenchés.
 function makeDom() {

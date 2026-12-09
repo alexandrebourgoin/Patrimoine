@@ -3,7 +3,7 @@ import '../../src/utils.js';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 
 // Modale d'ajout / modification d'un mouvement (js/modals/order.js), avec le VRAI contrôle chronologique.
-const check = loadClassic('js/features/transaction-check.js', {
+const check = loadClassic('js/features/transaction-check.ts', {
   globals: { PU: globalThis.PU, fmtDate: d => d },
   exports: ['txCheckAdd', 'txCheckEdit', 'txCheckDelete'],
 });

@@ -3,7 +3,7 @@
 // Les comptes viennent des snapshots (patrimoine-wealth, storage.js : un point par jour d'ouverture, reporté les jours sans point) ;
 // l'immobilier et les crédits se recalculent à n'importe quelle date (immoCalc, creditTotals). Sans snapshot (démo, première
 // utilisation), la partie comptes est une courbe estimée déterministe, signalée « estimé ».
-// Dépend de wealthProperties (wealth.ts), creditTotals (credits.js), accFlows (account-perf.js), accShare (wealth.ts), à l'appel.
+// Dépend de wealthProperties (wealth.ts), creditTotals (credits.ts), accFlows (account-perf.js), accShare (wealth.ts), à l'appel.
 
 const NET_PERIODS = ['1M', '3M', '6M', '1A', 'YTD', 'Tout'];
 const NET_PERIOD_LABEL = { '1M': 'sur 1 mois', '3M': 'sur 3 mois', '6M': 'sur 6 mois', '1A': 'sur 1 an', YTD: 'depuis le 1er janvier', Tout: 'depuis le début' };

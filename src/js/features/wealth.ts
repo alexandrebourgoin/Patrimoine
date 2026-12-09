@@ -25,21 +25,14 @@ interface WealthAccount {
   currency?: string;
 }
 
-interface WealthCredit extends LoanInput {
-  signDate: string;
-  debtShare?: number;
-}
-
 type WealthAllocation = Record<string, number>;
 
 // Fonctions et état fournis par les scripts JavaScript de l’application.
 declare function accJointAllowed(type: WealthAccount['type']): boolean;
-declare function creditTotals(credits: readonly WealthCredit[], today: string): { myRemaining: number };
 declare function accCash(account: WealthAccount): number;
 declare function imRead(): RealEstateProperty[];
-declare function crRead(): WealthCredit[];
 declare function _dayKey(timestamp: number): string;
-declare const S: { accounts: WealthAccount[]; currency: string };
+declare const S: { accounts: WealthAccount[]; currency: string; isDemo: boolean; screen: string };
 
 // Part détenue d'un compte (0 à 1) : acc.share en % (compte joint à 50 %…), 100 % par défaut. Les montants du compte restent à 100 %.
 // Un type qui ne peut pas être détenu à plusieurs (PEA, livrets…) compte toujours à 100 % (accJointAllowed : account-rules.js)
@@ -59,8 +52,8 @@ function financialWealth(accounts: readonly WealthAccount[]) {
   return accounts.filter(a => !a.observer).reduce((s, a) => s + (Number(a.value) || 0) * accShare(a), 0);
 }
 
-// credits : autres crédits (consommation, auto…) ; seule la part de dette supportée est déduite (creditTotals, credits.js)
-function wealthBreakdown(accounts: readonly WealthAccount[], properties: readonly RealEstateProperty[], today: string, credits: readonly WealthCredit[] = []) {
+// credits : autres crédits (consommation, auto…) ; seule la part de dette supportée est déduite (creditTotals, credits.ts)
+function wealthBreakdown(accounts: readonly WealthAccount[], properties: readonly RealEstateProperty[], today: string, credits: readonly CreditTerms[] = []) {
   // Toujours MA PART : comptes × part détenue, biens × part de propriété, crédits × part de dette (E04, E05)
   const financial = financialWealth(accounts);
   const list = wealthProperties(properties, today);
@@ -103,7 +96,7 @@ const _wAdd = (o: WealthAllocation, k: string, v: number) => { o[k] = (o[k] || 0
 //   byCcy : titres (devise du titre) et liquidités (devise du compte), sans l'immobilier : exposition aux devises
 function analysisData<A extends WealthAccount>(
   accounts: readonly A[], properties: readonly RealEstateProperty[], today: string,
-  cashOf: (account: A) => number, credits: readonly WealthCredit[] = [], appCcy = 'EUR',
+  cashOf: (account: A) => number, credits: readonly CreditTerms[] = [], appCcy = 'EUR',
 ) {
   const accs = accounts.filter(a => !a.observer);
   const byPocket: WealthAllocation = {}, byAsset: WealthAllocation = {}, byAccType: WealthAllocation = {};

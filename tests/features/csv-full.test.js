@@ -5,13 +5,13 @@ import { loadClassic } from '../helpers/load-classic.js';
 // Import / export CSV « Mon Patrimoine » (js/features/csv-full.js), avec les VRAIES règles de l'application
 const PU = globalThis.PU;
 const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'accTypeLimitError', 'assetTypeError'] });
-const txc = loadClassic('js/features/transaction-check.js', { globals: { PU, fmtDate: d => d }, exports: ['txCheckAdd'] });
+const txc = loadClassic('js/features/transaction-check.ts', { globals: { PU, fmtDate: d => d }, exports: ['txCheckAdd'] });
 const perf = loadClassic('js/features/account-perf.js', { globals: { PU }, exports: ['accFlows'] });
 const env = loadClassic('js/features/tax-envelope.ts', { globals: { PU, ...perf }, exports: ['envelopeDepositError'] });
 const cash = loadClassic('js/features/cash-pockets.js', { globals: { PU }, exports: ['cashAdjustApply', 'cashAdjustDateError'] });
 const loan = loadClassic('js/features/loan-calc.ts', { exports: ['loanSchedule', 'loanAddMonths'] });
 const im = loadClassic('js/features/realestate-calc.ts', { globals: { ...loan }, exports: ['immoValid', 'immoLoans', 'IMMO_KINDS'] });
-const cr = loadClassic('js/features/credits.js', { globals: { ...loan, S: {} }, exports: ['creditValid', 'CREDIT_KINDS'] });
+const cr = loadClassic('js/features/credits.ts', { globals: { ...loan, S: {} }, exports: ['creditValid', 'CREDIT_KINDS'] });
 const SECURITIES_DB = { CW8: { name: 'Amundi MSCI World', type: 'ETF', country: 'Europe', currency: 'EUR' }, AAPL: { name: 'Apple', type: 'Action', country: 'États-Unis', currency: 'USD' } };
 const G = { ...rules, ...txc, ...env, ...cash, ...im, ...cr, SECURITIES_DB, ISIN_MAP: { FR0010315770: { ticker: 'CW8', name: 'Amundi MSCI World' } }, FX_RATES: { EUR: 1, USD: 1.08, GBP: 1.16, CHF: 1.05, JPY: 163 } };
 // version sans prêt in fine (main) : pas de loanIsInFine, les lignes « in fine » sont refusées

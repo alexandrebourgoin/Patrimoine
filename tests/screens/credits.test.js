@@ -20,7 +20,7 @@ describe('écrans Crédits', () => {
   beforeEach(() => {
     S = { isDemo: false, screen: 'credits' };
     storage = memoryStorage(); dom = makeDom(); toasts = [];
-    const feat = loadClassic('js/features/credits.js', { globals: { ...LOAN, S, localStorage: storage }, exports: CRF });
+    const feat = loadClassic('js/features/credits.ts', { globals: { ...LOAN, S, localStorage: storage }, exports: CRF });
     api = loadClassic('js/screens/credits.js', {
       globals: {
         ...LOAN, ...feat, S, localStorage: storage, document: dom.document, SCREEN_BIND: {}, registerModal() {},

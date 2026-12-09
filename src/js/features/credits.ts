@@ -8,17 +8,32 @@
 const CREDIT_KINDS = { conso: 'Crédit à la consommation', auto: 'Crédit auto', works: 'Crédit travaux', student: 'Prêt étudiant', personal: 'Prêt personnel', other: 'Autre crédit' };
 const STORE_CREDITS_PREFIX = 'patrimoine-credits-';
 const _CR_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const _crNum = n => typeof n === 'number' && Number.isFinite(n);
+interface CreditTerms extends LoanInput {
+  signDate: string;
+  debtShare?: number;
+}
 
-function creditValid(c) {
-  return !!c && typeof c === 'object' && typeof c.id === 'string' && c.id !== '' && typeof c.name === 'string'
-    && !!CREDIT_KINDS[c.kind] && _crNum(c.amount) && c.amount > 0 && _crNum(c.years) && c.years > 0
+interface StoredCredit extends CreditTerms {
+  id: string;
+  name: string;
+  kind: keyof typeof CREDIT_KINDS;
+}
+
+type CreditForm = CreditTerms & Required<Pick<CreditTerms, 'rate' | 'insurance' | 'debtShare'>>;
+
+const _crNum = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+
+function creditValid(input: unknown): input is StoredCredit {
+  if (!input || typeof input !== 'object') return false;
+  const c = input as Partial<StoredCredit>;
+  return typeof c.id === 'string' && c.id !== '' && typeof c.name === 'string'
+    && c.kind !== undefined && !!CREDIT_KINDS[c.kind] && _crNum(c.amount) && c.amount > 0 && _crNum(c.years) && c.years > 0
     && _crNum(c.rate ?? 0) && (c.rate ?? 0) >= 0 && _crNum(c.insurance ?? 0) && (c.insurance ?? 0) >= 0
     && _CR_DATE.test(c.signDate || '') && (!c.first || _CR_DATE.test(c.first))
     && (c.debtShare === undefined || (_crNum(c.debtShare) && c.debtShare > 0 && c.debtShare <= 100));
 }
 // Saisie du formulaire → message d'erreur ou null
-function creditFormError(c) {
+function creditFormError(c: CreditForm): string | null {
   if (!(c.amount > 0)) return 'Indique le montant emprunté';
   if (!(c.years > 0)) return 'Indique la durée du crédit';
   if (!(c.rate >= 0)) return 'Le taux doit être positif ou nul';
@@ -29,11 +44,11 @@ function creditFormError(c) {
   return null;
 }
 // Échéancier d'un crédit au jour « today » (1re échéance par défaut : un mois après la signature)
-function creditSchedule(c, today) { return loanSchedule(c, loanAddMonths(c.signDate, 1), today); }
+function creditSchedule(c: CreditTerms, today: string) { return loanSchedule(c, loanAddMonths(c.signDate, 1), today); }
 // Part de la dette supportée (0 à 1)
-function creditShare(c) { return (c.debtShare ?? 100) / 100; }
+function creditShare(c: Pick<CreditTerms, 'debtShare'>) { return (c.debtShare ?? 100) / 100; }
 // Totaux : capital restant dû à 100 % et part supportée, mensualités assurance comprise (part supportée)
-function creditTotals(list, today) {
+function creditTotals(list: readonly CreditTerms[], today: string) {
   return list.reduce((t, c) => {
     const s = creditSchedule(c, today); if (!s) return t;
     const k = creditShare(c);
@@ -44,28 +59,28 @@ function creditTotals(list, today) {
   }, { remaining: 0, myRemaining: 0, myMonthly: 0, count: 0 });
 }
 
-function _crCheckList(list) {
+function _crCheckList(list: unknown): StoredCredit[] {
   if (!Array.isArray(list)) throw new Error('Crédits : liste attendue');
-  const seen = new Set();
-  list.forEach((c, i) => {
+  const seen = new Set<string>();
+  list.forEach((c: unknown, i) => {
     if (!creditValid(c)) throw new Error(`Crédit n°${i + 1} invalide`);
     if (seen.has(c.id)) throw new Error(`Crédits : identifiant en double (${c.id})`);
     seen.add(c.id);
   });
   return list;
 }
-function createCreditStore(storage, mode) {
+function createCreditStore(storage: Pick<Storage, 'getItem' | 'setItem'>, mode: 'demo' | 'real') {
   if (mode !== 'demo' && mode !== 'real') throw new Error('Mode inconnu : ' + mode);
   const key = STORE_CREDITS_PREFIX + mode;
   function read() {
     const raw = storage.getItem(key);
     if (raw === null || raw === undefined) return [];
-    let list;
+    let list: unknown;
     try { list = JSON.parse(raw); } catch (e) { throw new Error('Crédits : JSON invalide'); }
     return _crCheckList(list).map(c => ({ ...c }));
   }
   // Relit d'abord : des données corrompues déjà enregistrées bloquent l'écriture au lieu d'être écrasées
-  function save(list) { read(); storage.setItem(key, JSON.stringify(_crCheckList(list))); }
+  function save(list: readonly StoredCredit[]) { read(); storage.setItem(key, JSON.stringify(_crCheckList(list))); }
   return { read, save };
 }
 
@@ -75,6 +90,6 @@ let _crError = '';
 // Des données illisibles sont signalées (bandeau de l'écran Crédits), jamais effacées ; le patrimoine les ignore alors
 function crRead() {
   try { const l = crStore().read(); _crError = ''; return l; }
-  catch (e) { _crError = (e && e.message) || 'erreur'; return []; }
+  catch (e) { _crError = (e as { message?: string } | null)?.message || 'erreur'; return []; }
 }
 function crReadError() { return _crError; }   // message de la dernière lecture en échec ('' si tout va bien)

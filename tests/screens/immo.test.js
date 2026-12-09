@@ -42,7 +42,7 @@ describe('Écrans Immobilier', () => {
         toast: m => toasts.push(m), esc: s => String(s), masked: v => v.toFixed(2), fmtDate: d => d, _dayKey: () => '2026-11-22',
         renderScreen: id => calls.render.push(id), go: id => calls.go.push(id), back() { calls.back++; },
         openConfirm: (m, cb) => { calls.confirm = { m, cb }; },
-        // Autres crédits (js/screens/credits.js, js/features/credits.js)
+        // Autres crédits (js/screens/credits.js, js/features/credits.ts)
         crRead: () => [], creditTotals: () => ({ myRemaining: 0, myMonthly: 0, remaining: 0 }), crSectionHTML: () => '<AUTRES-CREDITS/>',
         openCreditForm: () => { calls.crnew = true; },
       },
