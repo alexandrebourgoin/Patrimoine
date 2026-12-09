@@ -62,10 +62,10 @@ describe('Analyse', () => {
   it('carte Patrimoine : net, financier, immobilier et crédits (en % des actifs)', () => {
     props = [prop()];
     const html = render();
-    expect(html).toMatch(/Financier<br><span class="t-sm">1 compte<\/span><\/span><span class="syn-cell-v t-num ">1000.00/);
-    expect(html).toMatch(/Immobilier<br><span class="t-sm">1 bien<\/span><\/span><span class="syn-cell-v t-num ">100000.00/);
-    expect(html).toMatch(/Crédits<br><span class="t-sm">\d+ % des actifs<\/span><\/span><span class="syn-cell-v t-num loss">− \d/);
-    expect(html).toContain('% des actifs');
+    expect(html).toMatch(/Financier<br><span class="t-sm"><b>1 %<\/b> des actifs · 1 compte<\/span><\/span><span class="syn-cell-v t-num ">1000.00/);
+    expect(html).toMatch(/Immobilier<br><span class="t-sm"><b>99 %<\/b> des actifs · 1 bien<\/span><\/span><span class="syn-cell-v t-num ">100000.00/);
+    expect(html).toMatch(/Crédits<br><span class="t-sm"><b>\d+ %<\/b> des actifs<\/span><\/span><span class="syn-cell-v t-num loss">− \d/);
+    expect(html).toContain('%</b> des actifs');
     expect(html).toContain('1 bien');
   });
   it('sans bien ni crédit : ni immobilier ni crédits, « aucune dette »', () => {

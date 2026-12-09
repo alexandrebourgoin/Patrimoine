@@ -155,14 +155,16 @@ function wealthCardHTML(d) {
   // Une ligne par composante (libellé + détail à gauche, montant à droite) : aucun montant tronqué, même à 6 chiffres
   const cell = (k, v, sub, cls = '') => `<div class="syn-cell"><span>${k}<br><span class="t-sm">${sub}</span></span><span class="syn-cell-v t-num ${cls}">${v}</span></div>`;
   const nAcc = d.accs.length;
+  // Part des actifs (brut = financier + immobilier) : affichée dès qu'il y a de l'immobilier ou des dettes
+  const pctOf = v => (w.count || debt > 0) && w.gross > 0 ? `<b>${Math.round(v / w.gross * 100)} %</b> des actifs · ` : '';
   return `<div class="wl-card">
     <div class="t-label">Patrimoine net</div>
     <div class="wl-amount t-num">${masked(d.tot)}</div>
     <div class="t-sm">${debt > 0 ? 'dettes déduites' : 'aucune dette'}</div>
     <div class="syn-cells">
-      ${cell('Financier', masked(w.financial), `${nAcc} compte${nAcc === 1 ? '' : 's'}`)}
-      ${w.count ? cell('Immobilier', masked(w.property), `${w.count} bien${w.count === 1 ? '' : 's'}`) : ''}
-      ${debt > 0 ? cell('Crédits', '− ' + masked(debt), w.gross > 0 ? `${Math.round(debt / w.gross * 100)} % des actifs` : '', 'loss') : ''}
+      ${cell('Financier', masked(w.financial), `${pctOf(w.financial)}${nAcc} compte${nAcc === 1 ? '' : 's'}`)}
+      ${w.count ? cell('Immobilier', masked(w.property), `${pctOf(w.property)}${w.count} bien${w.count === 1 ? '' : 's'}`) : ''}
+      ${debt > 0 ? cell('Crédits', '− ' + masked(debt), w.gross > 0 ? `<b>${Math.round(debt / w.gross * 100)} %</b> des actifs` : '', 'loss') : ''}
     </div>
     ${homeReadWarnings().map(x=>`<div class="t-sm" style="margin-top:6px;color:var(--loss)">⚠ ${esc(x.text)}</div>`).join('')}
   </div>`;
