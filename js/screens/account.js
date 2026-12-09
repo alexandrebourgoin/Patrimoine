@@ -324,13 +324,28 @@ const MOVES_PAGE = 15;
 let _movesAll = false;
 
 function getAccountMoves(acc) {
+  const mv = collectAccountMoves(acc);
+  mv.sort((a,b) => b.date.localeCompare(a.date));
+  for (const m of mv) m.detail = moveDetail(m);
+  if (!S.search) return mv;
+  const q = S.search.toLowerCase();
+  return mv.filter(m => (m.label||'').toLowerCase().includes(q)
+                     || (m.ticker||'').toLowerCase().includes(q)
+                     || (m.detail||'').toLowerCase().includes(q));
+}
+
+function moveDetail(m) {
+  return m.tx ? `${m.tx.qty} × ${fmtNative(m.tx.price, m.ccy)}` : m.detail;
+}
+
+function collectAccountMoves(acc) {
   const mv = [];
   (acc.holdings||[]).forEach(h => {
     (h.transactions||[]).forEach((tx, idx) => {
       mv.push({
         date: tx.date, kind: tx.type, holdId: h.id, txIdx: idx,
         label: h.name || h.ticker, ticker: h.ticker,
-        detail: `${tx.qty} × ${fmtNative(tx.price, h.currency||'EUR')}`,
+        tx,
         amount: (+tx.qty||0)*(+tx.price||0), ccy: h.currency||'EUR',
       });
     });
@@ -342,12 +357,7 @@ function getAccountMoves(acc) {
       detail: c.note || '', amount: +c.amount||0, ccy: PU.cfCcy(acc, c),
     });
   });
-  mv.sort((a,b) => b.date.localeCompare(a.date)); // du plus récent au plus ancien
-  if (!S.search) return mv;
-  const q = S.search.toLowerCase();
-  return mv.filter(m => (m.label||'').toLowerCase().includes(q)
-                     || (m.ticker||'').toLowerCase().includes(q)
-                     || (m.detail||'').toLowerCase().includes(q));
+  return mv;
 }
 
 const MOVE_STYLE = {
