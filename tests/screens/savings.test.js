@@ -3,7 +3,7 @@ import '../../src/utils.js';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Écran d'un livret : vrais calculs (savings.js), rendu sans portefeuille.
-const taxEnv = loadClassic('js/features/tax-envelope.js', { exports: ['TAX_ENVELOPES'] });
+const taxEnv = loadClassic('js/features/tax-envelope.ts', { exports: ['TAX_ENVELOPES'] });
 const accPerf = loadClassic('js/features/account-perf.js', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
 const SV = loadClassic('js/features/savings.js', { globals: { ...taxEnv, ...accPerf }, exports: ['SAVINGS_RATES', 'SAVINGS_RATES_DATE', 'savingsSummary'] });
 const screen = rate => loadClassic('js/screens/savings.js', {

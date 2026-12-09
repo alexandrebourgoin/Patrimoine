@@ -11,7 +11,7 @@ const PU = globalThis.PU;
 const rules = loadClassic('js/features/account-rules.js', { exports: ['accToReclassify', 'accRetiredHint', 'ACCOUNT_TYPES'] });
 const perf = loadClassic('js/features/account-perf.js', { exports: ['accFlows', 'accPerfInfo', 'accPerfSummary', 'accPerfPct', 'accValueOnDay', '_apDay', '_apPye', '_apFirstDay'] });
 const loan = loadClassic('js/features/loan-calc.ts', { exports: ['loanAddMonths'] });
-const tax = loadClassic('js/features/tax-envelope.js', { globals: { ...perf, ...loan }, exports: ['taxEnvelopeInfo', 'taxMilestonesSoon'] });
+const tax = loadClassic('js/features/tax-envelope.ts', { globals: { ...perf, ...loan }, exports: ['taxEnvelopeInfo', 'taxMilestonesSoon'] });
 const bench = loadClassic('js/features/benchmark.js', { globals: { S: {} }, exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchSeries', 'benchRet', 'benchCovers', '_benchTried'] });
 const savings = loadClassic('js/features/savings.js', { globals: { S: {} }, exports: ['savingsView', 'isSavingsAccount'] });
 const PEA = "Plan d'Épargne en Actions (PEA)", CTO = 'Compte-Titres Ordinaire', LA = 'Livret A';

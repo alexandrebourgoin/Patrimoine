@@ -3,7 +3,7 @@ import '../../src/utils.js';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 
 // L'écran dépend du stockage et des règles : on charge les VRAIS fichiers (comme le navigateur) et on les injecte en globales.
-const { createOrderAlertStore } = loadClassic('js/features/order-alert-storage.js', { exports: ['createOrderAlertStore'] });
+const { createOrderAlertStore } = loadClassic('js/features/order-alert-storage.ts', { exports: ['createOrderAlertStore'] });
 const RULE_NAMES = ['OA_EPS', 'oaHeldQty', 'oaFindTarget', 'oaOrderableAccounts', 'oaQuote', 'oaAlertTriggered', 'oaBadgeCount', 'oaPriceHint',
   'oaOrderError', 'oaExecutionError', 'oaQtyAfter', 'oaIsDuplicateAlert', 'oaFmtQty', 'oaNewId', 'oaGapPct'];
 const rules = loadClassic('js/features/order-alert-rules.ts', { exports: RULE_NAMES });

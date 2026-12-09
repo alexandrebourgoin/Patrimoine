@@ -1,6 +1,6 @@
 // Écran « Ordres » : ordres limites en cours (en haut) et alertes de prix (en bas).
 // Nom du module : NAV_CATALOG.orders.label via navLabel(), identique dans la barre du bas, le menu et le titre.
-// Données : createOrderAlertStore (js/features/order-alert-storage.js), une clé par mode démo / réel.
+// Données : createOrderAlertStore (js/features/order-alert-storage.ts), une clé par mode démo / réel.
 // Règles : js/features/order-alert-rules.ts (fonctions pures, testées seules). Ici : rendu et événements uniquement.
 // Une alerte est « déclenchée » tant que le dernier cours connu est du bon côté du prix ; vérifiée au rendu et à chaque
 // actualisation des cours (refreshMain), pas quand l'appli est fermée.

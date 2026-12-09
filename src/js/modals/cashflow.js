@@ -69,7 +69,7 @@ function _cfSyncSavings(acc){
     const left=savingsRoomAt(acc,day,(v,c)=>toRefCcy(v,c));
     cap.textContent=`Plafond ${masked(max)} · encore ${masked(left)} à verser au ${day.split('-').reverse().join('/')} (solde, intérêts compris).`;
   }
-  // PEA, PEA-PME : plafond d'apports (un retrait ne libère pas de place), js/features/tax-envelope.js
+  // PEA, PEA-PME : plafond d'apports (un retrait ne libère pas de place), js/features/tax-envelope.ts
   const room=!max&&envelopeDepositRoom(acc,S.accounts,(v,c)=>toRefCcy(v,c));
   if(room) cap.textContent=`Plafond ${room.short} ${masked(room.ceiling)} d'apports · déjà versé ${masked(room.used)} · encore ${masked(room.left)}${room.shared?` (plafond commun PEA + PEA-PME ${masked(room.shared)})`:''}. Un retrait ne libère pas de place.`;
   cap.classList.toggle('hidden',!max&&!room);

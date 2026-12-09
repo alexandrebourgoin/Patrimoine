@@ -36,7 +36,7 @@ function accTypeTone(type) { const g = ACCOUNT_TYPE_GROUPS.find(g => g.types.inc
 const ACCOUNT_TYPES = ACCOUNT_TYPE_GROUPS.flatMap(g => g.types);
 
 // Types retirés de la liste le 26/11/2026 (SCPI / Immobilier, Métaux précieux, Compte à terme ; « Compte courant » a été remis le 27/11/2026, saisie libre « Autre… »).
-// Migration guidée, jamais automatique : le compte garde son type et sa valeur (accPocket le classe toujours, js/features/wealth.js)
+// Migration guidée, jamais automatique : le compte garde son type et sa valeur (accPocket le classe toujours, js/features/wealth.ts)
 // jusqu'à ce que l'utilisateur choisisse un nouveau type ou décide de garder l'ancien (acc.keepType = le type gardé).
 // En cas de changement, l'ancien type est conservé dans acc.formerType.
 const ACC_RETIRED_HINTS = [

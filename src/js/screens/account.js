@@ -88,7 +88,7 @@ function accCashDetailHTML(acc, perf) {
     h += `<div class="t-sm" style="margin-top:6px;display:flex;gap:4px 14px;flex-wrap:wrap"><span>Apports cumulés <b class="t-num">${accNative(acc, perf.dep)}</b></span><span>Retraits cumulés <b class="t-num">${accNative(acc, perf.wit)}</b></span></div>`;
   return h;
 }
-// Enveloppe fiscale (E11) : jalon de durée (PEA 5 ans, assurance-vie 8 ans) et plafond de versements. Règles pures : js/features/tax-envelope.js
+// Enveloppe fiscale (E11) : jalon de durée (PEA 5 ans, assurance-vie 8 ans) et plafond de versements. Règles pures : js/features/tax-envelope.ts
 function accEnvelopeHTML(acc) {
   const info = taxEnvelopeInfo(acc, { today: _dayKey(Date.now()), conv: (v, c) => toRefCcy(v, c), accounts: S.accounts });
   if (!info) return '';

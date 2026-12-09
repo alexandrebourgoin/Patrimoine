@@ -1,7 +1,7 @@
 // Écran Synthèse (ex-Analyse) : patrimoine (net, financier, immobilier, crédits), « Où est ton argent » (carte en blocs par classe
 // ou par compte), exposition (pays, secteurs, devises), écart aux objectifs d'allocation, projection et objectifs (repliée) + binding.
 // Dépend, À L APPEL seulement, de S et des helpers de mon-patrimoine.js ; enregistre son binding dans SCREEN_BIND (js/core/screens.js, chargé avant).
-// Calculs : analysisData() (js/features/wealth.js, pur). Ici : rendu uniquement. Couleurs : js/features/charts.js.
+// Calculs : analysisData() (js/features/wealth.ts, pur). Ici : rendu uniquement. Couleurs : js/features/charts.js.
 
 // hors sauvegarde : état d'affichage de l'écran (vue choisie, mode édition, sections ouvertes), remis à zéro au rechargement
 const _syn = { map: 'Classes', expo: 'Pays', edit: false, proj: false, tgt: false };

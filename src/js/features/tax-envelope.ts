@@ -8,7 +8,42 @@
 //   shared  : plafond commun avec d'autres types (PEA + PEA-PME : 225 000 € au total)
 //   basis   : 'deposits' = versements cumulés (PEA : un retrait ne libère pas de plafond) ; 'balance' = solde, intérêts compris (livrets : plus aucun versement dès que le solde atteint le plafond ;
 //             les intérêts capitalisés peuvent, eux, le dépasser)
-const TAX_ENVELOPES = {
+type ConvertFlowAmount = (value: number, currency: string) => number;
+
+interface AccountWithCashFlows {
+  currency?: string;
+  cashflows?: readonly { date: string; type: string; amount: number; ccy?: string }[];
+}
+
+interface TaxAccount extends AccountWithCashFlows {
+  id: string | number;
+  type: string;
+  startDate?: string;
+  value?: number;
+}
+
+interface TaxEnvelopeContext {
+  today: string;
+  conv?: ConvertFlowAmount;
+  accounts?: readonly TaxAccount[];
+}
+
+type TaxEnvelopeRule = {
+  short: string;
+  note?: string;
+  ceiling?: number;
+  basis?: 'deposits' | 'balance';
+  shared?: { with: readonly string[]; total: number };
+} & (
+  | { years: number; before: string; after: string }
+  | { years?: never; before?: never; after?: never }
+);
+
+// Signatures des calculs de performance chargés par le script classique account-perf.js.
+declare function accFlows(account: AccountWithCashFlows, conv: ConvertFlowAmount): { date: string; amt: number }[];
+declare function _apDay(ymd: string): number;
+
+const TAX_ENVELOPES: Record<string, TaxEnvelopeRule> = {
   "Plan d'Épargne en Actions (PEA)": {
     short: 'PEA', years: 5, ceiling: 150000, basis: 'deposits',
     before: 'Avant 5 ans, un retrait clôture le plan (sauf licenciement, invalidité, retraite anticipée, création d\'entreprise).',
@@ -34,14 +69,14 @@ const TAX_ENVELOPES = {
 };
 
 // Types de la table absents de la liste des comptes (faute de frappe) → [] si tout va bien
-function taxEnvelopeProblems(types) {
+function taxEnvelopeProblems(types: readonly string[]) {
   const keys = Object.keys(TAX_ENVELOPES);
   const shared = keys.flatMap(k => (TAX_ENVELOPES[k].shared?.with || []));
   return [...new Set([...keys, ...shared])].filter(k => !types.includes(k));
 }
 
 // Dépend (à l'appel) de loanAddMonths (js/features/loan-calc.ts) et accFlows, _apDay (js/features/account-perf.js), chargés avant.
-function _teUsed(acc, rule, conv) {
+function _teUsed(acc: TaxAccount, rule: TaxEnvelopeRule, conv: ConvertFlowAmount) {
   if (rule.basis === 'balance') return Math.max(0, acc.value || 0);
   const fl = accFlows(acc, conv);
   if (!fl.length) return null;
@@ -51,10 +86,10 @@ function _teUsed(acc, rule, conv) {
 // Informations fiscales d'un compte, ou null s'il n'a pas d'enveloppe.
 // ctx = { today:'YYYY-MM-DD', conv(v, ccy), accounts:[…] (pour les plafonds communs) }
 // → { short, note, milestone:{years, start, date, reached, daysLeft, text} | null, ceiling:{amount, used, left, pct, over, sharedNote} | null }
-function taxEnvelopeInfo(acc, ctx) {
+function taxEnvelopeInfo(acc: TaxAccount | null | undefined, ctx: TaxEnvelopeContext) {
   const rule = acc && TAX_ENVELOPES[acc.type];
-  if (!rule) return null;
-  const conv = ctx.conv || (v => v);
+  if (!acc || !rule) return null;
+  const conv: ConvertFlowAmount = ctx.conv || (v => v);
   let milestone = null;
   if (rule.years) {
     const fl = accFlows(acc, conv);
@@ -71,12 +106,13 @@ function taxEnvelopeInfo(acc, ctx) {
     const used = _teUsed(acc, rule, conv);
     if (used != null) {
       let amount = rule.ceiling, sharedNote = '';
-      if (rule.shared) {
+      const shared = rule.shared;
+      if (shared) {
         // Plafond commun : ce qui est déjà versé sur les autres plans (PEA) réduit la place restante de celui-ci
-        const others = (ctx.accounts || []).filter(a => a && a.id !== acc.id && rule.shared.with.includes(a.type))
+        const others = (ctx.accounts || []).filter(a => a && a.id !== acc.id && shared.with.includes(a.type))
           .reduce((s, a) => s + (_teUsed(a, TAX_ENVELOPES[a.type] || rule, conv) || 0), 0);
-        amount = Math.max(0, rule.shared.total - others);
-        sharedNote = `Plafond commun PEA + PEA-PME : ${rule.shared.total.toLocaleString('fr-FR')} €${others > 0 ? ' (déjà versé sur le PEA déduit)' : ''}`;
+        amount = Math.max(0, shared.total - others);
+        sharedNote = `Plafond commun PEA + PEA-PME : ${shared.total.toLocaleString('fr-FR')} €${others > 0 ? ' (déjà versé sur le PEA déduit)' : ''}`;
       }
       const left = Math.max(0, amount - used);
       ceiling = { amount, used, left, pct: amount > 0 ? Math.min(100, used / amount * 100) : 100, over: used > amount + 0.005, sharedNote, basis: rule.basis };
@@ -88,12 +124,12 @@ function taxEnvelopeInfo(acc, ctx) {
 // Place restante sous un plafond d'APPORTS (PEA, PEA-PME) : seuls les apports comptent, un retrait ne libère pas de place.
 // Plafond commun PEA + PEA-PME : les apports des deux plans réduisent la place de chacun.
 // → { short, ceiling, used, left, shared } (shared = total commun s'il est le plus restrictif) | null si le compte n'a pas ce plafond
-function envelopeDepositRoom(acc, accounts, conv = v => v) {
+function envelopeDepositRoom(acc: TaxAccount | null | undefined, accounts?: readonly TaxAccount[], conv: ConvertFlowAmount = v => v) {
   const rule = acc && TAX_ENVELOPES[acc.type];
-  if (!rule || rule.basis !== 'deposits' || !rule.ceiling) return null;
-  const usedOf = a => { const r = TAX_ENVELOPES[a.type]; return r && r.basis === 'deposits' ? (_teUsed(a, r, conv) || 0) : 0; };
+  if (!acc || !rule || rule.basis !== 'deposits' || !rule.ceiling) return null;
+  const usedOf = (a: TaxAccount) => { const r = TAX_ENVELOPES[a.type]; return r && r.basis === 'deposits' ? (_teUsed(a, r, conv) || 0) : 0; };
   const used = usedOf(acc);
-  let left = rule.ceiling - used, shared = null;
+  let left = rule.ceiling - used, shared: number | null = null;
   Object.entries(TAX_ENVELOPES).forEach(([type, r]) => {
     if (!r.shared) return;
     const group = [type, ...r.shared.with];
@@ -103,9 +139,9 @@ function envelopeDepositRoom(acc, accounts, conv = v => v) {
   });
   return { short: rule.short, ceiling: rule.ceiling, used, left: Math.max(0, left), shared };
 }
-const _teFmt = v => (Math.round(Math.max(0, v) * 100) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' €';
+const _teFmt = (v: number) => (Math.round(Math.max(0, v) * 100) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' €';
 // Message si un apport de `amount` (devise appli) dépasse le plafond d'apports ; '' sinon
-function envelopeDepositError(acc, amount, accounts, conv = v => v) {
+function envelopeDepositError(acc: TaxAccount | null | undefined, amount: number, accounts?: readonly TaxAccount[], conv: ConvertFlowAmount = v => v) {
   if (!(amount > 0)) return '';
   const r = envelopeDepositRoom(acc, accounts, conv);
   if (!r || amount <= r.left + 0.005) return '';
@@ -114,7 +150,7 @@ function envelopeDepositError(acc, amount, accounts, conv = v => v) {
 }
 
 // Jalon fiscal proche (≤ days jours) : pour le bloc « À surveiller » de l'accueil → [{ acc, info }]
-function taxMilestonesSoon(accounts, ctx, days = 90) {
+function taxMilestonesSoon<T extends TaxAccount>(accounts: readonly T[] | undefined, ctx: TaxEnvelopeContext, days = 90) {
   return (accounts || []).map(acc => ({ acc, info: taxEnvelopeInfo(acc, { ...ctx, accounts }) }))
     .filter(x => x.info && x.info.milestone && !x.info.milestone.reached && x.info.milestone.daysLeft != null && x.info.milestone.daysLeft <= days);
 }

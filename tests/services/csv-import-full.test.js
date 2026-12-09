@@ -11,7 +11,7 @@ const FX = { EUR: 1, USD: 1.08, GBP: 1.16, CHF: 1.05, JPY: 163 };
 const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'accTypeLimitError', 'assetTypeError', 'csvRejectedTickers', 'csvGuessSecurity'] });
 const txc = loadClassic('js/features/transaction-check.js', { globals: { PU, fmtDate: d => d }, exports: ['txCheckAdd'] });
 const perf = loadClassic('js/features/account-perf.js', { globals: { PU }, exports: ['accFlows'] });
-const env = loadClassic('js/features/tax-envelope.js', { globals: { PU, ...perf }, exports: ['envelopeDepositError'] });
+const env = loadClassic('js/features/tax-envelope.ts', { globals: { PU, ...perf }, exports: ['envelopeDepositError'] });
 const cash = loadClassic('js/features/cash-pockets.js', { globals: { PU }, exports: ['cashAdjustApply', 'cashAdjustDateError'] });
 const loan = loadClassic('js/features/loan-calc.ts', { exports: ['loanSchedule', 'loanAddMonths'] });
 const im = loadClassic('js/features/realestate-calc.ts', { globals: { ...loan }, exports: ['immoValid', 'immoLoans', 'IMMO_KINDS'] });

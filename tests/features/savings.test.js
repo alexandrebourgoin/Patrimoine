@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import '../../src/utils.js';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const taxEnv = loadClassic('js/features/tax-envelope.js', { exports: ['TAX_ENVELOPES'] });
+const taxEnv = loadClassic('js/features/tax-envelope.ts', { exports: ['TAX_ENVELOPES'] });
 const accPerf = loadClassic('js/features/account-perf.js', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
 const R = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'accTypeViolations', 'assetTypeOptions'] });
 const SV = loadClassic('js/features/savings.js', {

@@ -76,7 +76,7 @@ function syncAccSavings(selId,prefill){
   if(rate&&prefill&&sv) rate.value=SAVINGS_RATES[sel.value]??'';
 }
 
-// Rappel de l'enveloppe fiscale du type choisi (E11), sous la date d'ouverture : ligne `<selId>-env` (règles : js/features/tax-envelope.js)
+// Rappel de l'enveloppe fiscale du type choisi (E11), sous la date d'ouverture : ligne `<selId>-env` (règles : js/features/tax-envelope.ts)
 function syncAccEnvHint(selId){
   const el=document.getElementById(selId+'-env'), sel=document.getElementById(selId);
   if(!el||!sel) return;

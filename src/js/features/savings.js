@@ -1,5 +1,5 @@
 // Comptes d'épargne et livrets : un solde, un taux, des versements / retraits / intérêts — jamais de titres.
-// Fonctions PURES (aucun accès à S ni au DOM). Plafonds de versements : TAX_ENVELOPES (js/features/tax-envelope.js).
+// Fonctions PURES (aucun accès à S ni au DOM). Plafonds de versements : TAX_ENVELOPES (js/features/tax-envelope.ts).
 // Dépend, À L'APPEL, de accFlows (js/features/account-perf.js) et TAX_ENVELOPES.
 //
 // Mouvements (acc.cashflows) : DEP = versement, WIT = retrait, INT = intérêts versés par la banque.

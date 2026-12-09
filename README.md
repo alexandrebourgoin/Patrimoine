@@ -34,6 +34,8 @@ npm run typecheck
 npm test
 ```
 
+Pour lancer la page de tests dans un navigateur, utiliser `npm run test:browser`. Vite y charge les sources TypeScript comme dans l’application.
+
 Pour travailler sur un calcul précis, on peut cibler un fichier, par exemple `npm test -- tests/features/loan-calc.test.js`.
 
 ## Travailler sur le projet
