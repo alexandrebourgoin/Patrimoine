@@ -394,6 +394,7 @@ SCREEN_BIND.settings = function (el, id) {
       S.targets = d?.targets || { Action: 60, ETF: 25, Obligation: 10, Cash: 5 };
       if (d?.user) S.user = d.user;
       S.isDemo = nextDemo;
+      S.lastDcaBooking = d?.lastDcaBooking;
       if (saveAccounts() === false) {
         Object.assign(S, previous);
         S.accountsSavePending = false; // le portefeuille précédent est toujours celui du stockage

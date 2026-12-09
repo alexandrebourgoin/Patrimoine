@@ -32,7 +32,7 @@ function make({ S: s = {}, bioOk = false, crypto = true, armed = false, due = fa
     S, ...fm, ...STORE, SCREEN_BIND: {}, navLabel: k => 'Lbl:' + k, THEMES, APP_VERSION: '9.9.9', CACHE_NAME: 'patrimoine-v9', FX_RATES: { EUR: 1, USD: 1.08, GBP: 1.16, CHF: 1.05, JPY: 163 }, _fxUpdatedAt: fxAt, LOCK_LEN: 6, _bioOk: bioOk,
     document, localStorage, window: { __bgLog: bgLog ?? [] }, navigator: { clipboard }, caches, location: { reload: rec('location.reload') },
     toast: rec('toast'), back: rec('back'), renderScreen: rec('renderScreen'), renderNav: rec('renderNav'), refreshMain: rec('refreshMain'), saveData: rec('saveData'), saveSettings: rec('saveSettings'),
-    activeAccountsRecord: () => ({ accounts: S.accounts, user: S.user, watchlist: S.watchlist, targets: S.targets, isDemo: S.isDemo }),
+    activeAccountsRecord: () => ({ accounts: S.accounts, user: S.user, watchlist: S.watchlist, targets: S.targets, isDemo: S.isDemo, lastDcaBooking: S.lastDcaBooking }),
     saveAccounts: rec('saveAccounts'), openConfirm: (msg, cb) => confirms.push({ msg, cb }),
     backupDue: vi.fn(() => due), backupAgeLabel: () => 'Dernière sauvegarde : hier', loadPrices: () => prices, cryptoOk: () => crypto, lockArmed: () => armed,
     genDemo: vi.fn(() => [{ id: 'demo1', holdings: [] }]), genDemoWatchlist: () => [{ ticker: 'DEMO' }], accTotal: a => 100 + (a.id === 'real1' ? 1 : 0), loadDca: rec('loadDca'),
@@ -330,18 +330,20 @@ describe('écran Réglages : démo / réel', () => {
     expect(t.S.isDemo).toBe(false);
   });
   it('garde le mode et les comptes si le nouveau portefeuille ne peut être écrit', () => {
-    const t = make().mount(), before = t.S.accounts;
+    const t = make({ S: { lastDcaBooking: 'achat-réel' } }).mount(), before = t.S.accounts;
     t.g.saveAccounts.mockReturnValue(false);
     t.q('#js-demo-tog').click();
     expect(t.S.accounts).toBe(before);
+    expect(t.S.lastDcaBooking).toBe('achat-réel');
     expect(t.S.isDemo).toBe(false);
     expect(t.names()).not.toContain('loadDca');
   });
-  const realData = { accounts: [{ id: 'real1', holdings: [] }], watchlist: [{ ticker: 'R' }], targets: { Action: 1 }, user: { name: 'Réel' } };
+  const realData = { accounts: [{ id: 'real1', holdings: [] }], watchlist: [{ ticker: 'R' }], targets: { Action: 1 }, user: { name: 'Réel' }, lastDcaBooking: 'achat-réel' };
   it('démo → réel : slot démo sauvegardé, slot réel chargé (comptes, suivi, objectifs, profil), soldes recalculés', () => {
     const t = make({ S: { isDemo: true, accounts: [{ id: 'd' }] }, storage: { acc: '{"demo":1}', 'acc-real': JSON.stringify(realData) } }).mount();
     t.q('#js-demo-tog').click();
     expect(t.store.get('acc-demo')).toBe('{"demo":1}');
+    expect(t.S.lastDcaBooking).toBe('achat-réel');
     expect(t.S).toMatchObject({ isDemo: false, user: { name: 'Réel' }, targets: { Action: 1 } });
     expect(t.S.accounts.map(a => [a.id, a.value])).toEqual([['real1', 101]]);
     expect(t.S.watchlist).toEqual([{ ticker: 'R' }]);
