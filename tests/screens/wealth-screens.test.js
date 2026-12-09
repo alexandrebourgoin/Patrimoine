@@ -105,6 +105,12 @@ describe('Analyse', () => {
     expect(items.map(i => i.name)).toEqual(['Immobilier net', 'PEA']);
     expect(items[1].acc).toBe('a');
   });
+  it('carte : le montant n\'est jamais dans un bloc, la légende liste chaque élément avec % et montant', () => {
+    props = [prop()];
+    const html = render();
+    expect(html).toMatch(/class="syn-leg"[^>]*>\s*<i[^>]*><\/i><span class="syn-leg-n">Actions<\/span><span class="t-num"><b>\d+ %<\/b> <span class="t-sm">· 1000.00/);
+    expect(html).not.toMatch(/syn-tm-b[^>]*>[^<]*<b>[^<]*<\/b><span>[^<]*·/);
+  });
   it('objectifs : tous les types d\'actifs, écart en euros, immobilier seulement s\'il est inclus', () => {
     const m = load();
     const byAsset = { Actions: 600, 'ETF / Fonds': 200, 'Fonds euros': 100, Crypto: 100, Immobilier: 1000 };
