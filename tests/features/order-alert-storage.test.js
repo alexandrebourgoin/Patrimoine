@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const { createOrderAlertStore } = loadClassic('js/features/order-alert-storage.js', { exports: ['createOrderAlertStore'] });
+const { createOrderAlertStore } = loadClassic('js/features/order-alert-storage.ts', { exports: ['createOrderAlertStore'] });
 
 function memoryStorage() {
   const data = new Map();

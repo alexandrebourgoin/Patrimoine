@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const R = loadClassic('js/features/account-rules.js', {
+const R = loadClassic('js/features/account-rules.ts', {
   exports: ['ACCOUNT_TYPES', 'ACC_TYPE_CCY', 'ACC_ASSET_TYPES', 'ACC_PEA_TYPES', 'PEA_COUNTRIES', 'accountRulesProblems', 'allowedAssetTypes',
     'assetTypeError', 'accTypeViolations', 'accCurrencyForType', 'assetTypeOptions'],
 });
@@ -147,7 +147,7 @@ describe('assetTypeOptions : liste des types d\'actifs d\'un formulaire', () => 
 });
 
 describe('compte joint, nombre de comptes, nom proposé', () => {
-  const R2 = loadClassic('js/features/account-rules.js', { exports: ['accJointAllowed', 'accTypeLimitError', 'accTypeLimitProblems', 'accDefaultName', 'ACC_JOINT_TYPES'] });
+  const R2 = loadClassic('js/features/account-rules.ts', { exports: ['accJointAllowed', 'accTypeLimitError', 'accTypeLimitProblems', 'accDefaultName', 'ACC_JOINT_TYPES'] });
   it('détention à plusieurs : compte-titres, assurance-vie et compte courant seulement (types anciens : autorisé)', () => {
     expect(R2.ACC_JOINT_TYPES).toEqual([CTO, 'Assurance-Vie', 'Compte courant', 'Compte épargne Suisse']);
     for (const t of [PEA, 'PEA-PME', 'Livret A', 'LDDS', 'LEP', 'Livret Jeune', 'PEL / CEL', "Plan d'Épargne Retraite (PER)", 'Épargne salariale (PEE / PERCO)', 'Pilier 3a', 'Crypto / Exchange'])
@@ -165,6 +165,12 @@ describe('compte joint, nombre de comptes, nom proposé', () => {
     expect(R2.accTypeLimitError([...accs, { id: 'c', type: 'PEL / CEL' }], 'PEL / CEL')).toMatch(/Au plus 2/);
     expect(R2.accTypeLimitError(accs, CTO)).toBe('');
     expect(R2.accTypeLimitProblems([{ type: 'Livret A' }, { type: 'Livret A' }, { type: PEA }])).toEqual([{ type: 'Livret A', max: 1, count: 2 }]);
+  });
+  it('PEL / CEL : le troisième compte personnel déclenche une alerte, le compte observateur est exclu', () => {
+    const type = 'PEL / CEL';
+    const accounts = [{ id: 'pel', type }, { id: 'cel', type }, { id: 'observé', type, observer: true }];
+    expect(R2.accTypeLimitProblems(accounts)).toEqual([]);
+    expect(R2.accTypeLimitProblems([...accounts, { id: 'supplémentaire', type }])).toEqual([{ type, max: 2, count: 3 }]);
   });
   it('nom proposé : nom court du type, banque, numéro si déjà pris', () => {
     expect(R2.accDefaultName(PEA, '', [])).toBe('PEA');

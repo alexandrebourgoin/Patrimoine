@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 import { LOAN } from '../helpers/loan.js';
 
-const H = loadClassic('js/features/home-watch.js', { exports: ['HOME_WATCH', 'homeWatchItems', 'homeWatchLoanDue', '_hwAddDays'] });
+const H = loadClassic('js/features/home-watch.ts', { exports: ['HOME_WATCH', 'homeWatchItems', 'homeWatchLoanDue', '_hwAddDays'] });
 
 describe('À surveiller : registre', () => {
   it('limite le nombre d éléments et ignore les éléments sans texte ou sans cible', () => {
@@ -20,6 +20,14 @@ describe('À surveiller : registre', () => {
 });
 
 describe('À surveiller : échéances de crédits', () => {
+  it('inclut les deux bornes du délai même quand il traverse février en année bissextile', () => {
+    const loans = ['2024-02-27', '2024-02-28', '2024-03-01', '2024-03-02'].map(date => ({
+      schedule: { next: { date, pmt: 100, ins: 2.5 } },
+    }));
+    const due = H.homeWatchLoanDue(loans, '2024-02-28', 2);
+    expect(due.map(({ date, amount }) => [date, amount])).toEqual([['2024-02-28', 102.5], ['2024-03-01', 102.5]]);
+  });
+
   it('retient les prochaines échéances dans le délai, assurance comprise', () => {
     const s = LOAN.loanSchedule({ amount: 12000, rate: 0, years: 1, insurance: 5 }, '2026-01-05', '2026-11-26');
     const far = LOAN.loanSchedule({ amount: 12000, rate: 0, years: 1 }, '2026-01-20', '2026-11-26');

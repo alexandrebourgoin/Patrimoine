@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const R = loadClassic('js/features/order-alert-rules.js', {
+const R = loadClassic('js/features/order-alert-rules.ts', {
   exports: ['oaHeldQty', 'oaFindTarget', 'oaOrderableAccounts', 'oaQuote', 'oaAlertTriggered', 'oaBadgeCount', 'oaPriceHint',
     'oaOrderError', 'oaExecutionError', 'oaQtyAfter', 'oaIsDuplicateAlert', 'oaFmtQty', 'oaNewId', 'oaGapPct'],
 });

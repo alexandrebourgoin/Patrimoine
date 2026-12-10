@@ -4,7 +4,7 @@ Observation de [la révision 100aa0b](https://github.com/alexandrebourgoin/Patri
 
 ## 1. Protéger les comptes au démarrage
 
-**Cas reproduit en mémoire avec des données fictives.** Le stockage contient des comptes valides en mode réel, mais le JSON des réglages est incomplet. La lecture des comptes réussit. L’analyse des réglages échoue et `loadData()` retourne `false`, valeur également utilisée lors d’un premier lancement. Le démarrage génère alors les comptes de démonstration et les enregistre à la place des comptes actifs. [Lecture des données](../src/js/core/storage.js) · [Initialisation](../src/mon-patrimoine.js)
+**Cas reproduit en mémoire avec des données fictives.** Le stockage contient des comptes valides en mode réel, mais le JSON des réglages est incomplet. La lecture des comptes réussit. L’analyse des réglages échoue et `loadData()` retourne `false`, valeur également utilisée lors d’un premier lancement. Le démarrage génère alors les comptes de démonstration et les enregistre à la place des comptes actifs. [Lecture des données](../src/js/core/storage.ts) · [Initialisation](../src/mon-patrimoine.ts)
 
 **Correction proposée.** Distinguer trois résultats de lecture : stockage vide, données chargées et données illisibles. Réserver l’écriture initiale au stockage vide. Ajouter un test du démarrage avec des comptes valides et des réglages illisibles, et vérifier que la valeur enregistrée sous `patrimoine-accounts` reste identique.
 

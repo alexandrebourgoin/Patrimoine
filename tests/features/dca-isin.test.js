@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const calc = loadClassic('js/features/dca-calc.js', { exports: ['dcaIsIsin', 'dcaResolveLine'] });
+const calc = loadClassic('js/features/dca-calc.ts', { exports: ['dcaIsIsin', 'dcaResolveLine'] });
 const ISIN_A = 'IE00B4L5Y983', ISIN_B = 'FR0000120073';
 const line = (ticker, extra = {}) => ({ ticker, name: ticker, weight: 50, color: '#1', ...extra });
 
@@ -12,7 +12,7 @@ describe('dcaResolveIsins', () => {
     S = { isDemo: false, screen: 'dca', dca: { v: 2, programs: [{ id: 'p1', name: 'DCA', freq: 'month', from: '2024-01-01', day: 5, lines: [line(ISIN_A, { isin: ISIN_A, resolved: false }), line('MC')] }], goals: [] } };
     toasts = []; saves = 0; renders = [];
     resolver = async isin => ({ ticker: 'IWDA', name: 'iShares World', yahooSymbol: 'IWDA.AS', currency: 'EUR' });
-    api = () => loadClassic('js/features/dca-isin.js', {
+    api = () => loadClassic('js/features/dca-isin.ts', {
       globals: { ...calc, S, toast: m => toasts.push(m), saveDca() { saves++; }, renderScreen: id => renders.push(id), resolveIsinOnline: isin => resolver(isin) },
       exports: ['dcaResolveIsins'],
     });
@@ -72,7 +72,7 @@ describe('dcaResolveIsins', () => {
   });
 
   it('service de résolution absent : indisponible, message seulement en manuel', async () => {
-    const a = loadClassic('js/features/dca-isin.js', { globals: { ...calc, S, toast: m => toasts.push(m), saveDca() {}, renderScreen() {} }, exports: ['dcaResolveIsins'] });
+    const a = loadClassic('js/features/dca-isin.ts', { globals: { ...calc, S, toast: m => toasts.push(m), saveDca() {}, renderScreen() {} }, exports: ['dcaResolveIsins'] });
     expect(await a.dcaResolveIsins()).toMatchObject({ unavailable: true });
     expect(toasts).toEqual([]);
     await a.dcaResolveIsins(true);

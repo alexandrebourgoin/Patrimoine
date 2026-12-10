@@ -8,7 +8,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 const shown = new Set();
 const doc = { getElementById: id => ({ classList: { contains: c => c === 'show' && shown.has(id) } }) };
 const { registerModal, anyModalOpen, closeAllModals, MODAL_REGISTRY } =
-  loadClassic('js/core/modals.js', { globals: { document: doc }, exports: ['registerModal', 'anyModalOpen', 'closeAllModals', 'MODAL_REGISTRY'] });
+  loadClassic('js/core/modals.ts', { globals: { document: doc }, exports: ['registerModal', 'anyModalOpen', 'closeAllModals', 'MODAL_REGISTRY'] });
 
 describe('registre de modales', () => {
   it('anyModalOpen : vrai dès qu\'une feuille enregistrée porte la classe « show »', () => {

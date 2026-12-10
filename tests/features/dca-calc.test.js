@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const D = loadClassic('js/features/dca-calc.js', {
+const D = loadClassic('js/features/dca-calc.ts', {
   exports: ['dcaYmd', 'dcaParseYmd', 'dcaValidYmd', 'DCA_FREQS', 'dcaFreqLabel', 'dcaPausedAt', 'dcaDueDates', 'dcaProgramAmount', 'dcaStatus',
     'dcaMonthly', 'dcaMonthlyTotal', 'dcaPending', 'dcaNext', 'dcaTotals', 'dcaSuggestQty', 'dcaNormalizeWeights', 'dcaWeightsToAmounts',
     'dcaAmountsToWeights', 'dcaIsIsin', 'dcaResolveLine', 'dcaMigrate', 'dcaProgramError', 'dcaGoalError', 'dcaCapitalProjection', 'dcaGoalCalc',

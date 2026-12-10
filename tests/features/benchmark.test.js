@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const B = loadClassic('js/features/benchmark.js', {
+const B = loadClassic('js/features/benchmark.ts', {
   exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchSeries', 'benchRet', 'benchCovers', 'benchRange'],
 });
 const s = (...pts) => pts.map(([d, c]) => ({ d, c }));

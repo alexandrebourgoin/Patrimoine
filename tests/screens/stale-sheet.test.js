@@ -4,11 +4,11 @@ import { appFmt } from '../helpers/app-fmt.js';
 import { parseHTML, El } from '../helpers/mini-dom.js';
 
 // Écran « Non synchro » (liste, actualisation, ouverture d'une position) et fenêtre « Trouver le cours » / « Changer de titre » :
-// js/screens/stale.js. Règles pures (priceStale, symbolRetitle, symboles mémorisés) : les VRAIS fichiers ; réseau, fenêtres et
+// js/screens/stale.ts. Règles pures (priceStale, symbolRetitle, symboles mémorisés) : les VRAIS fichiers ; réseau, fenêtres et
 // écrans : doublures. Complète stale.test.js (règles de péremption, libellés) sans le dupliquer.
 
-const sec = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB'] });
-const rules = loadClassic('js/features/account-rules.js', { exports: ['assetTypeError'] });
+const sec = loadClassic('js/data/securities.ts', { exports: ['SECURITIES_DB'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['assetTypeError'] });
 const PEA = "Plan d'Épargne en Actions (PEA)", CTO = 'Compte-Titres Ordinaire';
 const NOW = new Date(2026, 5, 15, 12).getTime();
 const DAY = 86400000;
@@ -21,7 +21,7 @@ function make({ accounts, S: s = {}, hidden = false, extra = {} } = {}) {
   const S = { accounts: accs, screen: 'stale', currency: 'EUR', privacy: false, isDemo: false, watchlist: [], ...s };
   const fm = appFmt(S), calls = [], rec = n => vi.fn((...a) => { calls.push([n, ...a]); });
   const store = {}; const localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
-  const symbols = loadClassic('js/features/symbols.js', { globals: { S, localStorage, ...sec }, exports: ['symbolEntry', 'symbolRetitle', 'symbolUser', 'symbolSet', 'symbolQuery', 'manualPriceDue', 'manualAgeLabel'] });
+  const symbols = loadClassic('js/features/symbols.ts', { globals: { S, localStorage, ...sec }, exports: ['symbolEntry', 'symbolRetitle', 'symbolUser', 'symbolSet', 'symbolQuery', 'manualPriceDue', 'manualAgeLabel'] });
   const els = {}; const el = id => (els[id] ??= new El('div', { id }));
   ['sym-bg', 'sym-sheet', 'sym-title', 'sym-sub', 'sym-q', 'sym-manual', 'sym-manual-ccy', 'sym-manual-box', 'sym-list', 'sym-go', 'sym-manual-ok', 'sym-open', 'sym-close'].forEach(el);
   const doc = { getElementById: el, hidden, addEventListener: vi.fn((t, f) => { doc.handlers[t] = f; }), handlers: {} };
@@ -37,7 +37,7 @@ function make({ accounts, S: s = {}, hidden = false, extra = {} } = {}) {
     back: rec('back'), go: rec('go'), toast: rec('toast'), saveAccounts: rec('saveAccounts'), refreshMain: rec('refreshMain'), renderNav: rec('renderNav'), renderScreen: rec('renderScreen'),
     openConfirm: (m, f, label, cancel) => confirms.push({ m, f, label, cancel }), registerModal: (id, fn) => registered.push([id, fn]),
   };
-  const m = loadClassic('js/screens/stale.js', { globals: { ...g, ...extra }, exports: ['renderStale', 'manualDueHoldings', 'refreshStaleBadge', 'staleSymbolHint', 'staleRowHTML', 'openSymbolSheet', 'closeSymbolSheet',
+  const m = loadClassic('js/screens/stale.ts', { globals: { ...g, ...extra }, exports: ['renderStale', 'manualDueHoldings', 'refreshStaleBadge', 'staleSymbolHint', 'staleRowHTML', 'openSymbolSheet', 'closeSymbolSheet',
     'symbolResultsHTML', 'symbolSheetSearch', 'symbolSheetPick', 'symbolSheetManual', 'cur: () => _sym'] });
   const t = { S, calls, els, confirms, registered, intervals, doc, NAV_BADGES, HOME_WATCH, SCREEN_BIND, g, symbols, store, ...m, names: () => calls.map(c => c[0]), lookup: id => accs.flatMap(a => a.holdings).find(h => h.id === id) };
   t.open = (accId = 'a1', holdId = 'h1', mode) => { const a = S.accounts.find(x => x.id === accId); t.openSymbolSheet(a, a.holdings.find(h => h.id === holdId), mode); };

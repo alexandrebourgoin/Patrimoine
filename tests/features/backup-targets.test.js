@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const bk = loadClassic('js/features/backup.js', {
+const bk = loadClassic('js/features/backup.ts', {
   globals: { S: { isDemo: false }, toast() {}, openConfirm() {}, registerModal() {} },
   exports: ['backupTargets', 'backupFileName', 'backupSheetHTML', 'BACKUP_TARGETS'],
 });

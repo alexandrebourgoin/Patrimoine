@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 import { LOAN } from '../helpers/loan.js';
 
-const CR = loadClassic('js/features/credits.js', {
+const CR = loadClassic('js/features/credits.ts', {
   globals: LOAN,
   exports: ['CREDIT_KINDS', 'creditValid', 'creditFormError', 'creditSchedule', 'creditShare', 'creditTotals', 'createCreditStore'],
 });
@@ -35,6 +35,11 @@ describe('autres crédits : échéancier et totaux', () => {
     expect(s.n).toBe(60);
     expect(s.pmt).toBeCloseTo(279.65, 2);
     expect(s.ins).toBe(12);
+  });
+  it('prêt in fine à 50 % : la dette et la mensualité disparaissent à la dernière échéance', () => {
+    const credit = c({ type: 'infine', amount: 12000, rate: 6, years: 1, insurance: 10, debtShare: 50, signDate: '2024-01-31', first: '2024-02-29' });
+    expect(CR.creditTotals([credit], '2025-01-28')).toEqual({ remaining: 12000, myRemaining: 6000, myMonthly: 35, count: 1 });
+    expect(CR.creditTotals([credit], '2025-01-29')).toEqual({ remaining: 0, myRemaining: 0, myMonthly: 0, count: 1 });
   });
   it('totaux : capital restant dû à 100 % et ma part ; mensualités de ma part', () => {
     const t = CR.creditTotals([c(), c({ id: 'c2', debtShare: 50 })], '2025-03-31');

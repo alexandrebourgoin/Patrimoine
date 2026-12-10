@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const { SCREEN_BIND, bindEvents } = loadClassic('js/core/screens.js', { exports: ['SCREEN_BIND', 'bindEvents'] });
+const { SCREEN_BIND, bindEvents } = loadClassic('js/core/screens.ts', { exports: ['SCREEN_BIND', 'bindEvents'] });
 
 describe('bindEvents (registre des écrans)', () => {
   it('appelle le binder enregistré avec (el, id)', () => {

@@ -32,7 +32,7 @@ function env({ online = true, failUrls = [] } = {}) {
     skipWaiting: vi.fn(async () => {}), clients: { claim: vi.fn(async () => {}) },
   };
   const shell = ['./index.html', './mon-patrimoine.html', './mon-patrimoine.js', './js/core/ui.js', './js/screens/account.js', './js/modals/account.js'];
-  const sw = loadClassic('sw.js', {
+  const sw = loadClassic('sw.ts', {
     globals: { CACHE: 'patrimoine-v137-abcdef0123456789', SHELL: shell, self, caches, fetch, Request: FakeRequest, Response: FakeResponse },
     exports: ['CACHE', 'SHELL'],
   });

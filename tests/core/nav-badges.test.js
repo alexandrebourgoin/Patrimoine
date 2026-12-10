@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Pastilles de la barre du bas et du tiroir : une seule source (NAV_BADGES + navBadgeCount de js/core/shell.js).
+// Pastilles de la barre du bas et du tiroir : une seule source (NAV_BADGES + navBadgeCount de js/core/shell.ts).
 function shell(S, extra = {}) {
-  return loadClassic('js/core/shell.js', {
+  return loadClassic('js/core/shell.ts', {
     globals: { S, assistantAlertCount: () => 3, NAV_SCREENS: ['dashboard', 'comptes', 'recherche', 'analysis'], ...extra },
     exports: ['NAV_BADGES', 'NAV_CATALOG', 'navBadgeCount', 'renderNav', 'drawerRow'],
   });

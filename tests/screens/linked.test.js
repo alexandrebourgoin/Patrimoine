@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
 const SVC = { etoro: { label: 'eToro' } };
-const make = (accounts, HOME_WATCH) => loadClassic('js/screens/linked.js', {
+const make = (accounts, HOME_WATCH) => loadClassic('js/screens/linked.ts', {
   globals: { S: { accounts }, esc: s => String(s), timeSince: () => 'il y a 5 min', LINKED_SERVICES: SVC,
     linkedService: a => (a && a.sync && SVC[a.sync.provider]) || null, ...(HOME_WATCH ? { HOME_WATCH } : {}) },
   exports: ['linkedChipHTML'],

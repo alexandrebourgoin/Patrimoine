@@ -3,7 +3,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 import { appFmt } from '../helpers/app-fmt.js';
 import { parseHTML, El } from '../helpers/mini-dom.js';
 
-// Écran Réglages (js/screens/settings.js) : le HTML réellement produit est parsé, les clics et saisies sont rejoués.
+// Écran Réglages (js/screens/settings.ts) : le HTML réellement produit est parsé, les clics et saisies sont rejoués.
 // Services (verrou, sauvegarde, thèmes, stockage…) = doublons enregistreurs ; seul le câblage et le rendu de l'écran sont éprouvés.
 
 const flush = () => new Promise(r => setTimeout(r, 0));
@@ -42,7 +42,7 @@ function make({ S: s = {}, bioOk = false, crypto = true, armed = false, due = fa
     lockResetCode: vi.fn(cb => { calls.push(['lockResetCode']); cb(); }), bioRegister: vi.fn(async () => 'bio-id'),
     openFxModal: rec('openFxModal'), openChangelogModal: rec('openChangelogModal'), forceAppUpdate: rec('forceAppUpdate'), _copyText: rec('_copyText'), HOME_WATCH: {},
   };
-  const m = loadClassic('js/screens/settings.js', { globals: g, exports: ['renderSettings', 'renderFxModalRows', 'fxSubText'] });
+  const m = loadClassic('js/screens/settings.ts', { globals: g, exports: ['renderSettings', 'renderFxModalRows', 'fxSubText'] });
   const t = { S, g, calls, confirms, stores, store, reg, badges, document, body, ...m, names: () => calls.map(c => c[0]), last: n => calls.filter(c => c[0] === n).at(-1) };
   t.mount = () => { t.el = parseHTML(m.renderSettings()); g.SCREEN_BIND.settings(t.el, 'settings'); return t; };
   t.q = sel => t.el.querySelector(sel);

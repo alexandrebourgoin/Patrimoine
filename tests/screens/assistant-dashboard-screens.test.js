@@ -3,7 +3,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 import { appFmt } from '../helpers/app-fmt.js';
 import { parseHTML } from '../helpers/mini-dom.js';
 
-// Écrans Assistant (js/screens/assistant.js) et Accueil (js/screens/dashboard.js) : le HTML réellement produit est parsé,
+// Écrans Assistant (js/screens/assistant.ts) et Accueil (js/screens/dashboard.ts) : le HTML réellement produit est parsé,
 // les clics rejoués. Le moteur d'analyse, le patrimoine et les cartes de l'accueil sont des doublons enregistreurs.
 
 const hold = (o = {}) => ({ id: 'h1', ticker: 'AIR', name: 'Airbus', quantity: 1, transactions: [{ type: 'BUY', qty: 1, price: 10, date: '2024-01-01' }], ...o });
@@ -17,7 +17,7 @@ function makeAssistant({ recos = [], accounts, openHoldingsDefined = true } = {}
     moduleBarHTML: (id, sub) => `<div class="mod-bar" data-mod="${id}"><div id="js-back" class="tap"></div><span>${sub}</span></div>`,
   };
   if (openHoldingsDefined) g.openHoldings = hs => (hs || []).filter(h => (+h.quantity || 0) > 0);
-  const m = loadClassic('js/screens/assistant.js', { globals: g, exports: ['renderAssistant'] });
+  const m = loadClassic('js/screens/assistant.ts', { globals: g, exports: ['renderAssistant'] });
   const t = { S, g, calls, ...m };
   t.mount = () => { t.el = parseHTML(m.renderAssistant()); g.SCREEN_BIND.assistant(t.el, 'assistant'); return t; };
   return t;
@@ -131,7 +131,7 @@ function makeDash({ S: s = {}, wl = { gross: 1000, net: 800 }, ns = { id: 'ns' }
     clearInterval: vi.fn(h => { calls.push(['clearInterval', h]); }), setInterval: vi.fn((fn, ms) => { intervals.push({ fn, ms }); return 'tm' + intervals.length; }),
     Date: class extends Date { static now() { return now; } },
   };
-  const m = loadClassic('js/screens/dashboard.js', { globals: g, exports: ['renderDash', 'renderWatchlistCard'] });
+  const m = loadClassic('js/screens/dashboard.ts', { globals: g, exports: ['renderDash', 'renderWatchlistCard'] });
   const t = { S, g, calls, confirms, intervals, dot, ...m, names: () => calls.map(c => c[0]) };
   t.mount = () => { t.el = parseHTML(m.renderDash()); g.SCREEN_BIND.dashboard(t.el, 'dashboard'); return t; };
   return t;

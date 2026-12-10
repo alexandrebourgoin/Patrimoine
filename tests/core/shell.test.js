@@ -19,24 +19,24 @@ function walk(dir) {
 
 it('chaque script de js/ est chargé une fois dans le HTML source', () => {
   expect(new Set(SCRIPTS).size).toBe(SCRIPTS.length);
-  for (const file of walk('js').filter(file => /\.[jt]s$/.test(file))) expect(SCRIPTS).toContain(file);
+  for (const file of walk('js').filter(file => /\.[jt]s$/.test(file) && !file.endsWith('.d.ts'))) expect(SCRIPTS).toContain(file);
 });
 
 describe('ordre de chargement des scripts', () => {
   const idx = f => SCRIPTS.indexOf(f);
-  it('utils.js → data → core → services/features → écrans → application', () => {
-    expect(idx('utils.js')).toBeGreaterThanOrEqual(0);
-    expect(idx('utils.js')).toBeLessThan(idx('js/data/securities.js'));
-    expect(idx('js/core/screens.js')).toBeLessThan(idx('js/screens/dashboard.js'));
+  it('utils.ts → data → core → services/features → écrans → application', () => {
+    expect(idx('utils.ts')).toBeGreaterThanOrEqual(0);
+    expect(idx('utils.ts')).toBeLessThan(idx('js/data/securities.ts'));
+    expect(idx('js/core/screens.ts')).toBeLessThan(idx('js/screens/dashboard.ts'));
     for (const s of SCRIPTS.filter(s => s.startsWith('js/screens/')))
-      expect(idx('js/core/screens.js'), s).toBeLessThan(idx(s));
-    expect(SCRIPTS.at(-1)).toBe('mon-patrimoine.js');
+      expect(idx('js/core/screens.ts'), s).toBeLessThan(idx(s));
+    expect(SCRIPTS.at(-1)).toBe('mon-patrimoine.ts');
   });
-  it('dom-guard.js juste après utils.js, avant tout autre fichier de js/ (il crée les éléments que les suivants ciblent)', () => {
-    expect(idx('js/core/dom-guard.js')).toBe(idx('utils.js') + 1);
+  it('dom-guard.js juste après utils.ts, avant tout autre fichier de js/ (il crée les éléments que les suivants ciblent)', () => {
+    expect(idx('js/core/dom-guard.ts')).toBe(idx('utils.ts') + 1);
   });
   it('les fichiers de js/core/ qui définissent les constantes/fonctions communes précèdent services, features, modales et écrans', () => {
-    for (const core of ['js/core/storage.js', 'js/core/ui.js', 'js/core/navigation.js', 'js/core/shell.js', 'js/core/modals.js', 'js/core/screens.js'])
+    for (const core of ['js/core/storage.ts', 'js/core/ui.ts', 'js/core/navigation.ts', 'js/core/shell.ts', 'js/core/modals.ts', 'js/core/screens.ts'])
       for (const s of SCRIPTS.filter(s => /^js\/(services|features|modals|screens)\//.test(s)))
         expect(idx(core), `${core} avant ${s}`).toBeLessThan(idx(s));
   });
