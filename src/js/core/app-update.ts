@@ -96,7 +96,7 @@ function _reloadForNewVersion() {
 // Garde anti-boucle si le cache reste introuvable après le rechargement (ex. version et cache non alignés) : notée dans
 // window.name (jeton stale-reload), conservé par l onglet au rechargement (l état de l historique est réécrit par
 // back-handler.js au démarrage) — aucun stockage, rien à sauvegarder.
-// APP_VERSION est défini par version.js, chargé APRÈS ce fichier : lu à l appel.
+// APP_VERSION est défini par version.ts, chargé APRÈS ce fichier : lu à l appel.
 function _appCache() {
   return document.documentElement?.dataset?.appCache || (typeof APP_VERSION === 'string' ? 'patrimoine-v' + APP_VERSION.split('.')[2] : null);
 }
@@ -123,12 +123,12 @@ async function forceAppUpdate() {
   let remote = null;
   let remoteCache = null;
   try {
-    const probe = window.PATRIMOINE_DEV ? './version.js' : './mon-patrimoine.js';
+    const probe = window.PATRIMOINE_DEV ? './version.ts' : './mon-patrimoine.js';
     const r = await fetch(probe + '?_=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const marker = await r.text();
     remoteCache = marker.match(/APP_CACHE\s*=\s*'([^']+)'/)?.[1];
-    remote = marker.match(/APP_VERSION\s*=\s*'([^']+)'/)?.[1];
+    remote = marker.match(/APP_VERSION\s*=\s*(['"])([^'"]+)\1/)?.[2];
   } catch (e) {
     // Hors ligne : on ne touche surtout pas au cache, il sert au fonctionnement sans réseau
     toast('Hors ligne : impossible de vérifier la mise à jour');
@@ -189,7 +189,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !window.
 }
 
 // Après un rechargement dû à une mise à jour : « Mise à jour effectuée » un instant (affiché tout de suite, avant le
-// premier rendu ; APP_VERSION, défini par version.js chargé après ce fichier, est lu au tour suivant).
+// premier rendu ; APP_VERSION, défini par version.ts chargé après ce fichier, est lu au tour suivant).
 try {
   const _from = _nameTok(_UPD_KEY);
   if (_from != null) {
