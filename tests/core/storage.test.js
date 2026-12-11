@@ -344,3 +344,22 @@ describe('regroupement de l’écran Comptes', () => {
     }
   });
 });
+
+describe('palier de patrimoine (confettis)', () => {
+  it('enregistré avec sa devise et relu', () => {
+    const { api, store, S } = fresh();
+    S.milestone = 150000; S.milestoneCcy = 'EUR'; api.saveSettings();
+    expect(json(store, api.STORE_SETTINGS)).toMatchObject({ milestone: 150000, milestoneCcy: 'EUR' });
+    S.milestone = undefined; S.milestoneCcy = undefined; api.loadData();
+    expect(S).toMatchObject({ milestone: 150000, milestoneCcy: 'EUR' });
+  });
+  it('absent, incomplet ou illisible : aucun palier retenu (le prochain passage ne fête rien)', () => {
+    const { api, store, S } = fresh();
+    for (const saved of [{}, { milestone: 1000 }, { milestoneCcy: 'EUR' }, { milestone: '1000', milestoneCcy: 'EUR' },
+      { milestone: -5, milestoneCcy: 'EUR' }, { milestone: null, milestoneCcy: 'EUR' }, { milestone: 1000, milestoneCcy: 3 }]) {
+      store.set(api.STORE_SETTINGS, JSON.stringify(saved)); S.milestone = undefined; S.milestoneCcy = undefined; api.loadData();
+      expect(S.milestone).toBeUndefined();
+      expect(S.milestoneCcy).toBeUndefined();
+    }
+  });
+});

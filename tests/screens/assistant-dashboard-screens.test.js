@@ -124,7 +124,7 @@ function makeDash({ S: s = {}, wl = { gross: 1000, net: 800 }, ns = { id: 'ns' }
     esc: x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
     wealthNow: vi.fn(() => wl), netNow: vi.fn(() => ns), netVarHTML: () => '<div class="net-var"></div>', netCardHTML: () => '<div class="net-card"></div>', netDecompHTML: () => '<div class="net-decomp"></div>',
     homeReadWarningsHTML: () => '<div class="read-warn"></div>', homeTilesHTML: () => '<div class="tiles"></div>', homeWatchHTML: () => '<div class="home-watch"></div>',
-    timeSince: () => 'il y a 3 min', bindHomeLinks: rec('bindHomeLinks'), bindNetCard: rec('bindNetCard'),
+    timeSince: () => 'il y a 3 min', bindHomeLinks: rec('bindHomeLinks'), bindNetCard: rec('bindNetCard'), checkMilestone: rec('checkMilestone'),
     renderTopBar: html => `<div class="top-bar">${html}</div>`, go: rec('go'), openWatchModal: rec('openWatchModal'), renderScreen: rec('renderScreen'),
     haptic: rec('haptic'), openConfirm: (msg, cb) => confirms.push({ msg, cb }), saveAccounts: rec('saveAccounts'), refreshMain: rec('refreshMain'), toast: rec('toast'), togglePrivacy: rec('togglePrivacy'),
     document: { getElementById: id => (id === 'js-fresh-dot' ? dot : null) },
@@ -234,6 +234,10 @@ describe('écran Accueil : binding', () => {
     expect(t.names()).toEqual(expect.arrayContaining(['bindHomeLinks', 'bindNetCard']));
     expect(t.calls.find(c => c[0] === 'bindHomeLinks')[1]).toBe(t.el);
     expect(t.calls.find(c => c[0] === 'bindNetCard')[1]).toBe(t.el);
+  });
+  it('vérifie à chaque rendu si un nouveau palier de patrimoine est franchi', () => {
+    const t = makeDash().mount();
+    expect(t.names().filter(n => n === 'checkMilestone')).toHaveLength(1);
   });
   it('confidentialité, ajout de suivi', () => {
     const t = makeDash({ S: { watchlist: [W()] } }).mount();

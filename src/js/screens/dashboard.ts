@@ -84,6 +84,7 @@ function renderWatchlistCard() {
 
 SCREEN_BIND.dashboard = function (el, id) {
     bindHomeLinks(el);
+    checkMilestone();   // confettis si un nouveau palier de patrimoine net est franchi (js/features/celebrate.ts)
     bindNetCard(el);   // périodes de la courbe (js/screens/net-chart.js)
     el.querySelector<HTMLElement>('#js-settings-btn')?.addEventListener('click', ()=>go('settings'));
     el.querySelector<HTMLElement>('#js-assistant-btn')?.addEventListener('click', ()=>go('assistant'));

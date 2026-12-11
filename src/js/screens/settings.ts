@@ -341,7 +341,7 @@ function renderSettings() {
   </div>
   <div class="s-section">À propos</div>
   <div class="s-group">
-    <div class="s-item">
+    <div class="s-item" id="js-about">
       <div class="s-ico" style="background:var(--accent-dim)">
         <svg viewBox="0 0 24 24" fill="var(--accent)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
       </div>
@@ -369,6 +369,7 @@ SCREEN_BIND.settings = function (el, id) {
     // Retirer le badge de logs sur tous les boutons ⚙
     document.querySelectorAll<HTMLElement>('.log-badge').forEach(b => b.remove());
     el.querySelector<HTMLElement>('#js-back')?.addEventListener('click',back);
+    el.querySelector<HTMLElement>('#js-about')?.addEventListener('click', () => { versionEggTap(); });   // clin d'œil caché (js/features/celebrate.ts)
     el.querySelector<HTMLInputElement>('#js-name')?.addEventListener('change',e=>{
       S.user.name=(e.target as HTMLInputElement).value||S.user.name;
       renderScreen('dashboard');
