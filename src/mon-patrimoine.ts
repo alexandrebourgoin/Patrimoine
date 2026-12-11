@@ -103,6 +103,7 @@ interface AppState {
   accountsView: string;
   accountsGroupBy: string;
   accGroupsClosed?: string[];
+  synChart?: string;   // 'Blocs' | 'Camembert' | 'Barres' — forme de la carte « Où est ton argent » (Synthèse)
   accountsSavePending?: boolean;
   theme: string;
   currency: string;

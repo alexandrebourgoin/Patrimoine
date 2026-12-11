@@ -207,6 +207,8 @@ body.storage-error > #startup-error{display:block;max-width:32rem;margin:10vh au
 .syn-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
 .syn-chip{height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--border);background:transparent;color:var(--text2);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .syn-chip.on{border-color:var(--accent);background:var(--accent-dim);color:var(--text);font-weight:700}
+.syn-pie{display:flex;justify-content:center;padding:4px 0}
+.syn-pie svg{width:min(200px,70%);height:auto}
 .syn-tm{position:relative;width:100%;aspect-ratio:1/.62;border-radius:10px;overflow:hidden}
 .syn-tm-b{position:absolute;box-sizing:border-box;border:2px solid var(--card);border-radius:10px;padding:8px;color:#0B0B0D;overflow:hidden;display:flex;flex-direction:column;gap:2px;font-size:11px;line-height:1.25}
 .syn-tm-b b{font-size:13px;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.syn-tm-b span{font-size:12px;font-weight:600;white-space:nowrap}

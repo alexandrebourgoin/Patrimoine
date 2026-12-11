@@ -64,6 +64,7 @@ function saveSettings() {
       accountsView: S.accountsView,
       accountsGroupBy: S.accountsGroupBy,
       accGroupsClosed: S.accGroupsClosed,
+      synChart:    S.synChart,
       assistantEnabled: S.assistantEnabled,
       navItems:    S.navItems,
       bgPrivacy:   S.bgPrivacy,
@@ -149,6 +150,7 @@ function loadData() {
       if (s.accountsView)           S.accountsView = s.accountsView;
       if (s.accountsGroupBy === 'type' || s.accountsGroupBy === 'bank') S.accountsGroupBy = s.accountsGroupBy;
       if (Array.isArray(s.accGroupsClosed)) S.accGroupsClosed = s.accGroupsClosed.filter(k => typeof k === 'string');
+      if (typeof s.synChart === 'string') S.synChart = s.synChart;   // valeur inconnue : l'écran Synthèse retombe sur les blocs
       if (s.assistantEnabled !== undefined) S.assistantEnabled = s.assistantEnabled;
       if (s.navItems)               S.navItems = sanitizeNavItems(s.navItems);
       if (s.bgPrivacy !== undefined) S.bgPrivacy = s.bgPrivacy;

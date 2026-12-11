@@ -5,6 +5,24 @@
 
 // hors sauvegarde : état d'affichage de l'écran (vue choisie, mode édition, sections ouvertes), remis à zéro au rechargement
 const _syn = { map: 'Classes', expo: 'Pays', edit: false, proj: false, tgt: false };
+// Forme de la carte « Où est ton argent » : Blocs (carte proportionnelle d'origine), Camembert ou Barres.
+// Mémorisée dans les réglages (S.synChart) ; toute autre valeur enregistrée donne les blocs.
+const SYN_CHARTS = ['Blocs', 'Camembert', 'Barres'];
+const synChartKind = () => SYN_CHARTS.includes(S.synChart as string) ? S.synChart as string : 'Blocs';
+// Bouton de la barre du haut, à côté du menu : passe à la forme suivante (Blocs → Camembert → Barres → Blocs).
+// Comme les boutons de l'écran Comptes, l'icône et l'info-bulle annoncent ce que le clic va afficher.
+const _synSvg = (d: string) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="${d}"/></svg>`;
+const SYN_CHART_ICON: Record<string, string> = {
+  Blocs: _synSvg('M3 3h10v18H3zm12 0h6v8h-6zm0 10h6v8h-6z'),
+  Camembert: _synSvg('M11 2v20c-5.07-.5-9-4.79-9-10s3.93-9.5 9-10zm2.03 0v8.99H22c-.47-4.74-4.24-8.52-8.97-8.99zm0 11.01V22c4.74-.47 8.5-4.25 8.97-8.99h-8.97z'),
+  Barres: _synSvg('M3 5h12v3H3zm0 5.5h18v3H3zM3 16h8v3H3z'),
+};
+const SYN_CHART_LABEL: Record<string, string> = { Blocs: 'Afficher en blocs', Camembert: 'Afficher en camembert', Barres: 'Afficher en barres' };
+const synChartNext = (kind: string) => SYN_CHARTS[(SYN_CHARTS.indexOf(kind) + 1) % SYN_CHARTS.length];
+function synChartBtnHTML() {
+  const next = synChartNext(synChartKind());
+  return `<div class="top-btn tap" id="js-syn-chart" role="button" title="${SYN_CHART_LABEL[next]}" aria-label="${SYN_CHART_LABEL[next]}" data-next="${next}">${SYN_CHART_ICON[next]}</div>`;
+}
 
 // ── Objectifs d'allocation ──
 // Clés de S.targets (inchangées pour Action, ETF, Obligation, Cash : compatibles avec les sauvegardes et l'assistant),
@@ -126,6 +144,20 @@ function synMapItems(d: ReturnType<typeof analysisNow>, view: string): Allocatio
   }
   return Object.entries(d.byAsset).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ name: k === 'Immobilier' ? 'Immobilier net' : k, value: v, color: ASSET_C[k as keyof typeof ASSET_C] || '#8A94A6' }));
 }
+// Camembert plein : le donut commun (js/features/charts.ts) avec un trait aussi épais que le rayon, donc sans trou central
+function synPieHTML(items: AllocationTile[]) {
+  return `<div class="syn-pie" role="img" aria-label="Répartition ${_syn.map === 'Comptes' ? 'par compte' : 'par classe'}">${donutSvg(items, 200, 100)}</div>`;
+}
+// Barres horizontales : une par élément, triées comme la légende ; nom, % et montant sur la ligne, comptes cliquables
+function synBarsHTML(items: AllocationTile[], tot: number) {
+  return `<div class="syn-bars">${items.map(i => {
+    const p = tot > 0 ? i.value / tot * 100 : 0;
+    return `<div class="bar-item${i.acc ? ' tap' : ''}" ${i.acc ? `data-syn-acc="${esc(i.acc)}"` : ''}>
+      <div class="bar-line"><span class="bar-name">${esc(i.name)}</span><span class="t-num" style="flex-shrink:0"><b>${p.toFixed(1)} %</b> <span class="t-sm">· ${masked(i.value)}</span></span></div>
+      <div class="bar-track"><div style="width:${p.toFixed(1)}%;background:${i.color}"></div></div>
+    </div>`;
+  }).join('')}</div>`;
+}
 function synMapHTML(d: ReturnType<typeof analysisNow>) {
   const items = synMapItems(d, _syn.map), tot = items.reduce((s, i) => s + i.value, 0);
   const rects = synSquarify(items);
@@ -138,11 +170,16 @@ function synMapHTML(d: ReturnType<typeof analysisNow>) {
   }).join('');
   const legend = items.map(i => `<div class="syn-leg${i.acc ? ' tap' : ''}" ${i.acc ? `data-syn-acc="${esc(i.acc)}"` : ''}>
       <i style="background:${i.color}"></i><span class="syn-leg-n">${esc(i.name)}</span><span class="t-num"><b>${(tot > 0 ? i.value / tot * 100 : 0).toFixed(0)} %</b> <span class="t-sm">· ${masked(i.value)}</span></span></div>`).join('');
+  const kind = synChartKind();
+  // Barres : nom, % et montant sont déjà sur chaque ligne, pas de légende en plus
+  const chart = !items.length && kind !== 'Blocs' ? '<div class="t-sm" style="padding:6px 0">Aucune donnée</div>'
+    : kind === 'Camembert' ? synPieHTML(items) + `<div class="syn-legend">${legend}</div>`
+    : kind === 'Barres' ? synBarsHTML(items, tot)
+    : `<div class="syn-tm" role="img" aria-label="Répartition ${_syn.map === 'Comptes' ? 'par compte' : 'par classe'}">${blocks}</div><div class="syn-legend">${legend}</div>`;
   return `<div class="syn-card">
     <div class="syn-label">Où est ton argent</div>
     ${_synChips('map', ['Classes', 'Comptes'])}
-    <div class="syn-tm" role="img" aria-label="Répartition ${_syn.map === 'Comptes' ? 'par compte' : 'par classe'}">${blocks}</div>
-    <div class="syn-legend">${legend}</div>
+    ${chart}
     ${_syn.map === 'Classes' ? pocketNotesHTML(d, '') : '<div class="t-sm" style="margin-top:6px">Touche un compte pour l\'ouvrir.</div>'}
   </div>`;
 }
@@ -213,7 +250,7 @@ function renderAnalysis() {
   const projSub = goals.length ? `${goals.length} objectif${goals.length > 1 ? 's' : ''} · horizons 1 à 20 ans` : 'Horizons 1 à 20 ans · ajoute un objectif';
   // La projection (js/features/dca.ts) a son propre titre : retiré ici, le résumé de la section repliée le remplace
   const proj = renderDcaProjectionNow().replace(/<div class="t-section px"[^>]*>Projection du patrimoine<\/div>/, '');
-  return `<div class="analysis-top anim">${renderTopBar('', navLabel('analysis'))}</div>
+  return `<div class="analysis-top anim">${renderTopBar(synChartBtnHTML(), navLabel('analysis'))}</div>
   ${wealthCardHTML(d)}
   ${synMapHTML(d)}
   ${synExpoHTML(d)}
@@ -234,6 +271,7 @@ SCREEN_BIND.analysis = function (el, id) {
     bindDcaProjection(el);   // projection du patrimoine et objectifs (js/features/dca.js)
     const rer = () => typeof renderKeepScroll === 'function' ? renderKeepScroll('analysis') : renderScreen('analysis');
     el.querySelectorAll<HTMLElement>('[data-syn-map]').forEach(b => b.addEventListener('click', () => { _syn.map = b.dataset.synMap!; rer(); }));
+    el.querySelector<HTMLElement>('#js-syn-chart')?.addEventListener('click', () => { S.synChart = synChartNext(synChartKind()); saveSettings(); rer(); });
     el.querySelectorAll<HTMLElement>('[data-syn-expo]').forEach(b => b.addEventListener('click', () => { _syn.expo = b.dataset.synExpo!; rer(); }));
     el.querySelectorAll<HTMLDivElement>('[data-syn-acc]').forEach(b => b.addEventListener('click', () => { S.accountId = b.dataset.synAcc!; go('account'); }));
     el.querySelector<HTMLDetailsElement>('#syn-proj')?.addEventListener('toggle', e => { _syn.proj = (e.target as HTMLDetailsElement).open; });
