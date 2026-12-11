@@ -123,6 +123,26 @@ describe('loadData', () => {
     expect(S.privacy).toBe(false);
     expect(S.lockDelay).toBe(0);
   });
+  it('forme du graphique de la Synthèse : enregistrée, relue ; absente ou illisible, S reste inchangé', () => {
+    const a = fresh();
+    a.S.synChart = 'Camembert';
+    a.api.saveSettings();
+    expect(json(a.store, 'patrimoine-settings').synChart).toBe('Camembert');
+    const b = fresh();
+    for (const [k, v] of a.store) b.store.set(k, v);
+    b.api.loadData();
+    expect(b.S.synChart).toBe('Camembert');
+    // anciens réglages sans ce champ : rien n'est inventé (l'écran affiche alors les blocs)
+    const old = fresh();
+    old.store.set('patrimoine-settings', JSON.stringify({ theme: 'dark' }));
+    old.api.loadData();
+    expect(old.S.synChart).toBeUndefined();
+    // valeur d'un autre type (fichier abîmé ou édité) : ignorée
+    const bad = fresh();
+    bad.store.set('patrimoine-settings', JSON.stringify({ synChart: 42 }));
+    bad.api.loadData();
+    expect(bad.S.synChart).toBeUndefined();
+  });
   it('les raccourcis de la barre du bas passent par sanitizeNavItems', () => {
     const { api, store, S } = fresh();
     store.set('patrimoine-settings', JSON.stringify({ navItems: ['comptes'] }));

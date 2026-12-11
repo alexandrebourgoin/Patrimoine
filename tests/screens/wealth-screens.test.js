@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 import { LOAN } from '../helpers/loan.js';
+import { parseHTML } from '../helpers/mini-dom.js';
 
 // Accueil et Analyse : mêmes agrégats (js/features/wealth.ts), chargés pour de vrai.
 const calc = loadClassic('js/features/realestate-calc.ts', { globals: LOAN, exports: ['immoCalc'] });
@@ -28,7 +29,7 @@ const globals = () => ({
   masked: v => v.toFixed(2), esc: s => globalThis.PU.esc(s), fmtCur: v => v.toFixed(2) + ' €', fmtPct: v => v.toFixed(2) + ' %',
   timeSince: () => 'à l\'instant', toRefCcy: v => v, sparkData: () => [1, 2], totalWealth: () => S.accounts.filter(a => !a.observer).reduce((s, a) => s + a.value, 0),
   homeReadWarnings: () => readWarnings,
-  renderTopBar: () => '<TOPBAR/>', genHistData: () => Object.assign([100, 110], { real: true }), histSvg: () => '<svg/>', chartWidth: () => 300,
+  renderTopBar: (extra = '') => '<TOPBAR/>' + extra, genHistData: () => Object.assign([100, 110], { real: true }), histSvg: () => '<svg/>', chartWidth: () => 300,
   donutSvg: () => '<svg/>', SCREEN_BIND: {}, renderDcaProjectionNow: () => '<PROJECTION/>',
 });
 beforeEach(() => {
@@ -110,6 +111,46 @@ describe('Analyse', () => {
     const html = render();
     expect(html).toMatch(/class="syn-leg"[^>]*>\s*<i[^>]*><\/i><span class="syn-leg-n">Actions<\/span><span class="t-num"><b>\d+ %<\/b> <span class="t-sm">· 1000.00/);
     expect(html).not.toMatch(/syn-tm-b[^>]*>[^<]*<b>[^<]*<\/b><span>[^<]*·/);
+  });
+  it('carte : forme enregistrée (Blocs par défaut, Camembert, Barres), la légende suit sauf en barres', () => {
+    props = [prop()];
+    const html = render();
+    expect(html).toContain('class="syn-tm"');
+    expect(html).not.toContain('data-syn-chart');   // plus de pastilles : un bouton dans la barre du haut
+    // le bouton annonce la forme suivante
+    expect(html).toMatch(/<TOPBAR\/><div class="top-btn tap" id="js-syn-chart"[^>]*title="Afficher en camembert"[^>]*data-next="Camembert"/);
+    // Mêmes données, autre forme enregistrée dans les réglages
+    const mm = loadClassic('js/screens/analysis.ts', { globals: netG(), exports: ['renderAnalysis'] });
+    S.synChart = 'Camembert';
+    const pie = mm.renderAnalysis();
+    expect(pie).toContain('data-next="Barres"');
+    expect(pie).toContain('class="syn-pie"');
+    expect(pie).not.toContain('class="syn-tm"');
+    expect(pie).toContain('class="syn-legend"');
+    S.synChart = 'Barres';
+    const bars = mm.renderAnalysis();
+    expect(bars).toContain('data-next="Blocs"');
+    expect(bars).toContain('class="syn-bars"');
+    expect(bars).not.toContain('class="syn-legend"');
+    expect(bars).not.toContain('class="syn-tm"');
+    expect(bars).toMatch(/class="bar-name">Actions<\/span><span class="t-num"[^>]*><b>[\d.]+ %<\/b> <span class="t-sm">· 1000.00/);
+    S.synChart = 'inconnu';   // valeur illisible : retour aux blocs
+    const back = mm.renderAnalysis();
+    expect(back).toContain('class="syn-tm"');
+    expect(back).toContain('data-next="Camembert"');
+  });
+  it('le bouton de la barre du haut passe à la forme suivante en boucle, l\'enregistre et redessine l\'écran', () => {
+    props = [prop()];
+    const calls = [];
+    const g = { ...netG(), SCREEN_BIND: {}, bindDcaProjection: () => {}, saveSettings: () => calls.push('save'), renderScreen: () => calls.push('render') };
+    const m = loadClassic('js/screens/analysis.ts', { globals: g, exports: ['renderAnalysis'] });
+    const click = () => { const el = parseHTML(m.renderAnalysis()); g.SCREEN_BIND.analysis(el, 'analysis'); el.querySelector('#js-syn-chart').click(); };
+    click();
+    expect(S.synChart).toBe('Camembert');
+    expect(calls).toEqual(['save', 'render']);
+    click(); expect(S.synChart).toBe('Barres');
+    click(); expect(S.synChart).toBe('Blocs');
+    S.synChart = 'illisible'; click(); expect(S.synChart).toBe('Camembert');   // valeur inconnue = blocs, donc suivant = camembert
   });
   it('objectifs non définis (vides ou valeurs d\'origine 60/25/10/5) : pas de carte d\'écarts, un lien pour en fixer', () => {
     const m = load();

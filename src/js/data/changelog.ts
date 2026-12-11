@@ -2,6 +2,9 @@
 // La clé doit correspondre à APP_VERSION (version.ts). Sans entrée pour la version courante, aucun popup.
 
 const CHANGELOG: Record<string, { type: string; text: string }[]> = {
+  '1.11.141': [
+    { type:'new', text:"Synthèse : un bouton en haut, à côté du menu, change la forme de la carte « Où est ton argent » : blocs, camembert ou barres. Ton choix est mémorisé." },
+  ],
   '1.11.140': [
     { type:'improve', text:"Accueil : les confettis fêtent chaque tranche de 50 000 € de patrimoine net, à partir de 50 000 €." },
     { type:'improve', text:"Le petit secret de Réglages est plus généreux…" },
