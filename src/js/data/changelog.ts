@@ -2,6 +2,10 @@
 // La clé doit correspondre à APP_VERSION (version.ts). Sans entrée pour la version courante, aucun popup.
 
 const CHANGELOG: Record<string, { type: string; text: string }[]> = {
+  '1.11.140': [
+    { type:'improve', text:"Accueil : les confettis fêtent chaque tranche de 50 000 € de patrimoine net, à partir de 50 000 €." },
+    { type:'improve', text:"Le petit secret de Réglages est plus généreux…" },
+  ],
   '1.11.139': [
     { type:'new', text:"Accueil : des confettis quand ton patrimoine net franchit un nouveau palier rond (50 000 €, 100 000 €, 150 000 €…). Chaque palier n'est fêté qu'une fois ; rien en mode démo, et le montant reste masqué en mode discret." },
     { type:'new', text:"Un petit secret se cache dans Réglages, à la ligne « Version »…" },
