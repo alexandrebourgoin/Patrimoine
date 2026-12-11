@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 import { parseHTML, El } from '../helpers/mini-dom.js';
 
-// Réorganisation des comptes par appui long + glissement (js/features/drag.js).
+// Réorganisation des comptes par appui long + glissement (js/features/drag.ts).
 // Le geste est rejoué avec le mini-DOM : pointerdown → minuteur d'appui long → déplacements → relâché.
 // Cartes de 88 px aux positions 0, 100, 200 (écart 12 px).
 
@@ -19,7 +19,7 @@ function make({ ids = IDS, accounts, rowGap = '12px', vibrate = vi.fn() } = {}) 
     saveAccounts: vi.fn(() => calls.push(['saveAccounts'])), renderScreen: vi.fn(id => calls.push(['renderScreen', id])),
     setTimeout: vi.fn((fn, ms) => { timers.push({ fn, ms, off: false }); return timers.length; }), clearTimeout: vi.fn(h => { if (timers[h - 1]) timers[h - 1].off = true; }),   // identifiants réels : toujours > 0
   };
-  const m = loadClassic('js/features/drag.js', { globals: g, exports: ['bindAccDrag', 'DRAG_HOLD', 'DRAG_SLOP', 'DRAG_GAP', 'drag: () => _drag', 'suppress: () => _dragSuppressClick', 'skip: () => _skipAccAnim'] });
+  const m = loadClassic('js/features/drag.ts', { globals: g, exports: ['bindAccDrag', 'DRAG_HOLD', 'DRAG_SLOP', 'DRAG_GAP', 'drag: () => _drag', 'suppress: () => _dragSuppressClick', 'skip: () => _skipAccAnim'] });
   const tree = parseHTML('<div id="list">' + ids.map(id => `<div class="acc-card anim" data-acc="${id}"><i class="menu" data-menu></i><b class="inner"></b></div>`).join('') + '</div>');
   const list = tree.querySelector('#list'), cards = list.querySelectorAll('.acc-card');
   const captured = [];

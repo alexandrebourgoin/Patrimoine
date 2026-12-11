@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Carte « Adresses publiques », fenêtre d'ajout et synchronisation (js/screens/wallet.js)
-const svc = loadClassic('js/services/wallet.js', { exports: ['WALLET_CHAINS', 'WALLET_EVM_NETS', 'WALLET_STALE_MS', 'walletIsEvm', 'walletDetectChain', 'walletAddressError', 'walletSameAddress', 'walletShort', 'walletApply'] });
+// Carte « Adresses publiques », fenêtre d'ajout et synchronisation (js/screens/wallet.ts)
+const svc = loadClassic('js/services/wallet.ts', { exports: ['WALLET_CHAINS', 'WALLET_EVM_NETS', 'WALLET_STALE_MS', 'walletIsEvm', 'walletDetectChain', 'walletAddressError', 'walletSameAddress', 'walletShort', 'walletApply'] });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function setup({ accounts, sync, prices } = {}) {
@@ -12,7 +12,7 @@ function setup({ accounts, sync, prices } = {}) {
   const S = { accounts: accounts || [{ id: 'w', name: 'Ledger', type: 'Crypto / Exchange', holdings: [] }], screen: 'account', accountId: 'w' };
   const calls = { toasts: [], refresh: 0, render: 0, sync: [] };
   const walletSyncAccount = vi.fn(async acc => { calls.sync.push(acc.wallets.map(w => w.address)); return sync ? sync(acc) : { ok: true, added: 1, changed: 0, removed: 0 }; });
-  const api = loadClassic('js/screens/wallet.js', {
+  const api = loadClassic('js/screens/wallet.ts', {
     globals: { ...svc, S, esc, document: { getElementById: el, body: null }, timeSince: () => 'il y a 2 min', toast: m => calls.toasts.push(m),
       refreshMain: () => calls.refresh++, renderScreen: () => calls.render++, openConfirm: (m, cb) => { calls.confirm = { m, cb }; },
       walletSyncAccount, recalcHolding: () => {}, accTotal: () => 0, registerModal: () => {},

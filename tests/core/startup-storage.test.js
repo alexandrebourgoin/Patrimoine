@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { readClassicScript } from '../../scripts/read-classic-script.js';
 import { createContext, runInContext } from 'node:vm';
 import { expect, it, vi } from 'vitest';
 
@@ -17,12 +18,12 @@ function startApp(store) {
     },
     document, window: { matchMedia: () => ({ addEventListener() {} }) },
     genDemoWatchlist: () => [], genDemo: () => [{ id: 'demo', holdings: [] }],
-    loadDca() {}, _bgPrivacySync() {}, _idleReset() {}, applyTheme() {},
+    _appCache: () => null, loadDca() {}, _bgPrivacySync() {}, _idleReset() {}, applyTheme() {},
     renderScreen: vi.fn(), renderNav() {}, bioAvailable: async () => false, _lockState: null,
     lockArmed: () => false, setTimeout() {}, maybeRemindBackup() {}, CHANGELOG: {},
   });
-  for (const file of ['utils.js', 'js/features/account-rules.js', 'js/features/wealth.js', 'js/core/storage.js', 'mon-patrimoine.js']) {
-    runInContext(readFileSync(new URL('../../' + file, import.meta.url), 'utf8'), context, { filename: file });
+  for (const file of ['utils.ts', 'js/features/account-rules.ts', 'js/features/wealth.ts', 'js/core/storage.ts', 'version.ts', 'mon-patrimoine.ts']) {
+    runInContext(readClassicScript(fileURLToPath(new URL('../../src/' + file, import.meta.url))), context, { filename: file });
   }
   return context;
 }

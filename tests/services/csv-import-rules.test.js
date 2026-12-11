@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Import CSV : les règles du compte de destination sont vérifiées mais ne bloquent plus (05/12) : on prévient, on importe, on signale.
-const { SECURITIES_DB, ISIN_MAP } = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB', 'ISIN_MAP'] });
-const { csvfDate } = loadClassic('js/features/csv-full.js', { exports: ['csvfDate'] });
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'allowedAssetTypes', 'csvRejectedTickers', 'accTypeLimitError', 'csvGuessSecurity', 'accRuleProblems'] });
+const { SECURITIES_DB, ISIN_MAP } = loadClassic('js/data/securities.ts', { exports: ['SECURITIES_DB', 'ISIN_MAP'] });
+const { csvfDate } = loadClassic('js/features/csv-full.ts', { exports: ['csvfDate'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'allowedAssetTypes', 'csvRejectedTickers', 'accTypeLimitError', 'csvGuessSecurity', 'accRuleProblems'] });
 const PEA = "Plan d'Épargne en Actions (PEA)";
 const row = (ticker, over = {}) => ({ ticker, name: ticker, date: '2024-01-10', type: 'BUY', qty: 1, price: 10, ...over });
 
@@ -61,12 +61,12 @@ describe('confirmImport', () => {
     const el = id => (els[id] ??= { value: '', innerHTML: '', classList: { on: new Set(), add(c) { this.on.add(c); }, remove(c) { this.on.delete(c); }, toggle(c, f) { f ? this.on.add(c) : this.on.delete(c); } }, addEventListener(type, fn) { this[type] = fn; } });
     dom = { getElementById: id => { const e = el(id); if (id === 'csv-acc-select' && selected !== undefined) { e.value = selected; } return e; }, els };
     calls.accModal = 0;
-    api = loadClassic('js/services/csv-import.js', {
+    api = loadClassic('js/services/csv-import.ts', {
       globals: {
         ...rules, S, SECURITIES_DB, ISIN_MAP, csvfDate, document: { ...dom, querySelectorAll: () => [] }, toast: m => toasts.push(m), esc: s => String(s), registerModal() {},
         recalcHolding(h) { h.quantity = h.transactions.reduce((q, t) => (t.type === 'BUY' ? q + t.qty : t.type === 'SELL' ? q - t.qty : q), 0); },
         accTotal: () => 7, saveData() { calls.saved++; }, refreshMain() { calls.main++; }, haptic() {}, openConfirm: (m, cb, ok, onCancel) => { calls.confirm = { m, cb, ok, onCancel, sheetShown: dom.els['csv-modal-sheet']?.classList.on.has('show') }; },
-        // Fenêtre de création de compte (js/modals/account.js) : simulée, elle crée le compte puis rend la main à l'import
+        // Fenêtre de création de compte (js/modals/account.ts) : simulée, elle crée le compte puis rend la main à l'import
         openAccModal(onDone, opts) { calls.accModal++; calls.accDone = onDone; calls.accOpts = opts; },
       },
       exports: ['confirmImport', 'openImportPreview', 'closeCsvModal', 'parseCsvText'],
@@ -245,7 +245,7 @@ describe('confirmImport', () => {
 
 describe('import CSV et adresses crypto', () => {
   it('un compte suivi par une adresse crypto n\'est pas proposé comme destination', () => {
-    const api = loadClassic('js/services/csv-import.js', { globals: { esc: s => String(s) }, exports: ['csvAccountOptionsHTML'] });
+    const api = loadClassic('js/services/csv-import.ts', { globals: { esc: s => String(s) }, exports: ['csvAccountOptionsHTML'] });
     const html = api.csvAccountOptionsHTML([{ id: 'a', name: 'CTO' }, { id: 'w', name: 'Ledger', wallets: [{ chain: 'btc', address: 'bc1q' }] }]);
     expect(html).toContain('>CTO<'); expect(html).not.toContain('Ledger');
   });

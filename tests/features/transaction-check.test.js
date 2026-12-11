@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 
 const { sortTx, oversells, recalcHolding, computeRealizedPnL } = globalThis.PU;
-const C = loadClassic('js/features/transaction-check.js', {
+const C = loadClassic('js/features/transaction-check.ts', {
   globals: { PU: globalThis.PU, fmtDate: d => d },
   exports: ['txNewOversell', 'txCheckAdd', 'txCheckEdit', 'txCheckDelete'],
 });

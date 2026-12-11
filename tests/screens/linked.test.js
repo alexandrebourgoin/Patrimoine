@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
 const SVC = { etoro: { label: 'eToro' } };
-const make = (accounts, HOME_WATCH) => loadClassic('js/screens/linked.js', {
+const make = (accounts, HOME_WATCH) => loadClassic('js/screens/linked.ts', {
   globals: { S: { accounts }, esc: s => String(s), timeSince: () => 'il y a 5 min', LINKED_SERVICES: SVC,
     linkedService: a => (a && a.sync && SVC[a.sync.provider]) || null, ...(HOME_WATCH ? { HOME_WATCH } : {}) },
   exports: ['linkedChipHTML'],
@@ -35,7 +35,7 @@ describe('compte lié : écran', () => {
 describe('compte lié : saisie de la clé', () => {
   it('l utilisateur est prévenu que la clé passe par le proxy des cours, sans y être gardée', async () => {
     const { readFileSync } = await import('node:fs');
-    const html = readFileSync('mon-patrimoine.html', 'utf8');
+    const html = readFileSync('src/mon-patrimoine.html', 'utf8');
     const sheet = html.slice(html.indexOf('id="ls-key"'), html.indexOf('id="ls-ok"'));
     expect(sheet).toContain('passe par le proxy des cours');
     expect(sheet).toContain('sans la garder');

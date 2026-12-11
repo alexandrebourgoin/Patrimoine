@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Changer le type d'un compte : raison du refus (choix du type et enregistrement), sinon aucun obstacle
-const R = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'accTypeBlockReason'] });
+const R = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPES', 'accTypeBlockReason'] });
 const CTO = 'Compte-Titres Ordinaire';
 const h = (ticker, type = 'Action', country = 'France') => ({ ticker, type, country });
 

@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 
 // L'écran dépend du stockage et des règles : on charge les VRAIS fichiers (comme le navigateur) et on les injecte en globales.
-const { createOrderAlertStore } = loadClassic('js/features/order-alert-storage.js', { exports: ['createOrderAlertStore'] });
+const { createOrderAlertStore } = loadClassic('js/features/order-alert-storage.ts', { exports: ['createOrderAlertStore'] });
 const RULE_NAMES = ['OA_EPS', 'oaHeldQty', 'oaFindTarget', 'oaOrderableAccounts', 'oaQuote', 'oaAlertTriggered', 'oaBadgeCount', 'oaPriceHint',
   'oaOrderError', 'oaExecutionError', 'oaQtyAfter', 'oaIsDuplicateAlert', 'oaFmtQty', 'oaNewId', 'oaGapPct'];
-const rules = loadClassic('js/features/order-alert-rules.js', { exports: RULE_NAMES });
-const txCheck = loadClassic('js/features/transaction-check.js', { globals: { PU: globalThis.PU, fmtDate: d => d }, exports: ['txCheckAdd'] });
+const rules = loadClassic('js/features/order-alert-rules.ts', { exports: RULE_NAMES });
+const txCheck = loadClassic('js/features/transaction-check.ts', { globals: { PU: globalThis.PU, fmtDate: d => d }, exports: ['txCheckAdd'] });
 
 // DOM minimal : chaque élément retient sa valeur ; les écouteurs posés à l'évaluation sont conservés pour être déclenchés.
 function makeDom() {
@@ -36,7 +36,7 @@ describe('Écran Ordres et alertes', () => {
     storage = memoryStorage();
     NAV_BADGES = {};
     toasts = []; calls = { render: [], nav: 0, refresh: 0, confirm: null };
-    api = loadClassic('js/screens/orders.js', {
+    api = loadClassic('js/screens/orders.ts', {
       globals: {
         ...rules, ...txCheck,
         document: dom.document, S, localStorage: storage, createOrderAlertStore, NAV_BADGES,
@@ -45,10 +45,10 @@ describe('Écran Ordres et alertes', () => {
         recalcHolding(h) { h.quantity = h.transactions.reduce((q, t) => t.type === 'BUY' ? q + t.qty : q - t.qty, 10); },
         accTotal: () => 0, refreshMain() { calls.refresh++; }, renderScreen: id => calls.render.push(id), renderNav() { calls.nav++; },
         renderHoldsHTML() {}, openConfirm: (m, cb) => { calls.confirm = { m, cb }; }, back() {},
-        // Échéances DCA (js/features/dca.js)
+        // Échéances DCA (js/features/dca.ts)
         dcaDueList: () => due, dcaDueCount: () => due.length, dcaDueCardHTML: x => `<DUE ${x.p.id}>`, _dcaToday: () => '2026-11-21',
         openDcaDone: id => { calls.done = id; }, go: k => { calls.go = k; },
-        // Recherche d'un titre hors portefeuille (alerte) : js/features/symbols.js
+        // Recherche d'un titre hors portefeuille (alerte) : js/features/symbols.ts
         symbolSearchAll: async () => searchRes, symbolSet: (t, e) => { calls.symbolSet = [t, e]; }, symbolEntry: c => ({ yahoo: c.id }), saveData() { calls.saved = (calls.saved || 0) + 1; },
       },
       exports: ['renderOrders', 'orderAlertBadgeCount', 'openOaOrder', 'openOaExec', 'oaExecute', 'openOaAlert', 'SCREEN_BIND'],

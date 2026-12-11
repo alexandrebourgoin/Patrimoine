@@ -1,6 +1,6 @@
-import '../../utils.js';
+import '../../src/utils.ts';
 
-// Helpers d'affichage et de calcul identiques à ceux de mon-patrimoine.js (même PU, mêmes taux), pour les tests d'écrans.
+// Helpers d'affichage et de calcul identiques à ceux de mon-patrimoine.ts (même PU, mêmes taux), pour les tests d'écrans.
 // `S` est lu à l'appel (devise, confidentialité) : le test le modifie librement.
 export const FX = { EUR: 1, USD: 1.08, GBP: 1.16, CHF: 1.05, JPY: 163 };
 export function appFmt(S) {

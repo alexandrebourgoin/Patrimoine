@@ -3,11 +3,11 @@ import { loadClassic } from '../helpers/load-classic.js';
 import { appFmt } from '../helpers/app-fmt.js';
 import { parseHTML } from '../helpers/mini-dom.js';
 
-// Fiche d'un titre détenu (js/screens/stock.js) et fiche d'un titre suivi (js/screens/watch.js) : le HTML réellement produit
+// Fiche d'un titre détenu (js/screens/stock.ts) et fiche d'un titre suivi (js/screens/watch.ts) : le HTML réellement produit
 // (chiffres, états, confidentialité, échappement) puis les clics attachés par SCREEN_BIND sur ce HTML.
 // Graphiques et récupération de cours : doublures qui enregistrent leurs appels (testés ailleurs).
 
-const txCheck = loadClassic('js/features/transaction-check.js', { globals: { fmtDate: s => globalThis.PU.fmtDate(s) }, exports: ['txCheckDelete'] });
+const txCheck = loadClassic('js/features/transaction-check.ts', { globals: { fmtDate: s => globalThis.PU.fmtDate(s) }, exports: ['txCheckDelete'] });
 const buy = (qty, price, date = '2024-01-10') => ({ date, type: 'BUY', qty, price });
 const sell = (qty, price, date = '2024-06-10') => ({ date, type: 'SELL', qty, price });
 const div = (qty, price, date = '2024-09-10') => ({ date, type: 'DIV', qty, price });
@@ -27,7 +27,7 @@ function makeStock({ h = {}, S: s = {}, src = null, hist = null, accExtra = {} }
     openSymbolSheet: rec('openSymbolSheet'), openEditHolding: rec('openEditHolding'), openAddOrder: rec('openAddOrder'), openEditTx: rec('openEditTx'),
     initStockChart: rec('initStockChart'), attachChartFs: rec('attachChartFs'), openConfirm: (msg, fn) => confirms.push({ msg, fn }),
   };
-  const m = loadClassic('js/screens/stock.js', { globals: g, exports: ['renderStock'] });
+  const m = loadClassic('js/screens/stock.ts', { globals: g, exports: ['renderStock'] });
   const t = { S, acc, h: hold, calls, confirms, g, names: () => calls.map(c => c[0]), ...m };
   t.mount = () => { t.html = m.renderStock(); t.el = parseHTML(t.html); g.SCREEN_BIND.stock(t.el, 'stock'); return t; };
   return t;
@@ -231,7 +231,7 @@ function makeWatch({ w = {}, S: s = {}, hist = null, DB = {} } = {}) {
     fetchWatchPrice: rec('fetchWatchPrice'), fetchWatchHistory: rec('fetchWatchHistory'), initWatchChart: rec('initWatchChart'), attachChartFs: rec('attachChartFs'),
     openConfirm: (msg, fn) => confirms.push({ msg, fn }),
   };
-  const m = loadClassic('js/screens/watch.js', { globals: g, exports: ['renderWatchStock'] });
+  const m = loadClassic('js/screens/watch.ts', { globals: g, exports: ['renderWatchStock'] });
   const t = { S, calls, confirms, g, gen, ...m };
   t.mount = () => { t.html = m.renderWatchStock(); t.el = parseHTML(t.html); g.SCREEN_BIND.watchstock(t.el, 'watchstock'); return t; };
   return t;

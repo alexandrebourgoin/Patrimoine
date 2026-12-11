@@ -16,7 +16,7 @@ const hold = (o = {}) => ({
 
 describe('rendu avec des valeurs hostiles', () => {
   it('ligne de recherche (srchRow) : ticker et type échappés', () => {
-    const { srchRow } = loadClassic('js/screens/search.js', {
+    const { srchRow } = loadClassic('js/screens/search.ts', {
       globals: { S: {}, esc, masked: v => String(v), fmtPct: v => String(v), SCREEN_BIND: {}, NAV_CATALOG: {} },
       exports: ['srchRow'],
     });
@@ -25,7 +25,7 @@ describe('rendu avec des valeurs hostiles', () => {
 
   it('carte « Titres suivis » (renderWatchlistCard) : ticker échappé, y compris dans les attributs data-', () => {
     const S = { watchlist: [{ ticker: EVIL, name: 'Nom', price: 10, change1d: 1, currency: 'EUR' }] };
-    const { renderWatchlistCard } = loadClassic('js/screens/dashboard.js', {
+    const { renderWatchlistCard } = loadClassic('js/screens/dashboard.ts', {
       globals: { S, esc, fmtNative: v => String(v), SECURITIES_DB: {}, SCREEN_BIND: {}, NAV_CATALOG: {} },
       exports: ['renderWatchlistCard'],
     });
@@ -35,7 +35,7 @@ describe('rendu avec des valeurs hostiles', () => {
   it('liste des positions d\'un compte (renderHoldsHTML) : ticker et type échappés', () => {
     const el = { innerHTML: '', querySelectorAll: () => [], querySelector: () => null, addEventListener() {} };
     const S = { search: '', sort: 'value', sortDir: -1, accounts: [], moves: [] };
-    const { renderHoldsHTML } = loadClassic('js/screens/account.js', {
+    const { renderHoldsHTML } = loadClassic('js/screens/account.ts', {
       globals: {
         S, esc, masked: v => String(v), fmtPct: v => String(v), fmtNative: v => String(v), pctClass: () => '', priceStale: () => false,
         priceAgeLabel: () => '', renderMovesHTML() {}, _qtyOnDay: () => 0, isSavingsAccount: () => false, SCREEN_BIND: {}, NAV_CATALOG: {},
@@ -50,8 +50,8 @@ describe('rendu avec des valeurs hostiles', () => {
 
 // Garde-fou sur le source : ces motifs ne doivent pas revenir sans esc().
 describe('garde-fou source', () => {
-  const read = f => readFileSync(f, 'utf8');
-  const files = ['js/screens/account.js', 'js/screens/search.js', 'js/screens/dashboard.js', 'js/screens/stock.js', 'js/screens/settings.js'];
+  const read = f => readFileSync('src/' + f, 'utf8');
+  const files = ['js/screens/account.ts', 'js/screens/search.ts', 'js/screens/dashboard.ts', 'js/screens/stock.ts', 'js/screens/settings.ts'];
 
   it('aucun ticker tronqué ni data-ticker brut dans un gabarit', () => {
     for (const f of files) {
@@ -65,10 +65,10 @@ describe('garde-fou source', () => {
       const src = read(f);
       expect(src, f).not.toMatch(/\$\{\s*h\.(type|country|sector)\s*\}/);
     }
-    expect(read('js/screens/stock.js')).not.toMatch(/\$\{\s*hCur\s*\}<\/span>/);
+    expect(read('js/screens/stock.ts')).not.toMatch(/\$\{\s*hCur\s*\}<\/span>/);
   });
   it('clés API des réglages échappées dans value=""', () => {
-    const src = read('js/screens/settings.js');
+    const src = read('js/screens/settings.ts');
     expect(src).not.toMatch(/value="\$\{\s*S\.(priceApiKey|fmpApiKey)/);
     expect(src).toContain("esc(S.priceApiKey||'')");
     expect(src).toContain("esc(S.fmpApiKey||'')");

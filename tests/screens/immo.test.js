@@ -3,8 +3,8 @@ import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 import { LOAN } from '../helpers/loan.js';
 
 const CALC = ['immoDebtShare', 'IMMO_KINDS', 'immoValid', 'immoFormError', 'immoLoan', 'immoLoans', 'immoLoanSchedules', 'immoCalc', 'immoTotals', 'immoAge', 'immoNotaryEstimate'];
-const calc = loadClassic('js/features/realestate-calc.js', { globals: LOAN, exports: CALC });
-const { createImmoStore } = loadClassic('js/features/realestate-storage.js', { globals: { immoValid: calc.immoValid }, exports: ['createImmoStore'] });
+const calc = loadClassic('js/features/realestate-calc.ts', { globals: LOAN, exports: CALC });
+const { createImmoStore } = loadClassic('js/features/realestate-storage.ts', { globals: { immoValid: calc.immoValid }, exports: ['createImmoStore'] });
 
 function makeDom() {
   const els = {}, handlers = {}, base = fakeDocument();
@@ -31,18 +31,18 @@ describe('Écrans Immobilier', () => {
     S = { isDemo: false, screen: 'immo', immoId: null };
     dom = makeDom(); storage = memoryStorage();
     toasts = []; calls = { render: [], go: [], back: 0, confirm: null };
-    // Tableau d'amortissement : module partagé js/features/loan-amort.js, chargé pour de vrai sur le même faux DOM
-    const amort = loadClassic('js/features/loan-amort.js', {
+    // Tableau d'amortissement : module partagé js/features/loan-amort.ts, chargé pour de vrai sur le même faux DOM
+    const amort = loadClassic('js/features/loan-amort.ts', {
       globals: { document: dom.document, masked: v => v.toFixed(2), fmtDate: d => d, esc: s => String(s), registerModal() {} },
       exports: ['openLoanAmort'],
     });
-    api = loadClassic('js/screens/immo.js', {
+    api = loadClassic('js/screens/immo.ts', {
       globals: {
         ...calc, ...amort, createImmoStore, document: dom.document, S, localStorage: storage, SCREEN_BIND: {}, registerModal() {},
         toast: m => toasts.push(m), esc: s => String(s), masked: v => v.toFixed(2), fmtDate: d => d, _dayKey: () => '2026-11-22',
         renderScreen: id => calls.render.push(id), go: id => calls.go.push(id), back() { calls.back++; },
         openConfirm: (m, cb) => { calls.confirm = { m, cb }; },
-        // Autres crédits (js/screens/credits.js, js/features/credits.js)
+        // Autres crédits (js/screens/credits.ts, js/features/credits.ts)
         crRead: () => [], creditTotals: () => ({ myRemaining: 0, myMonthly: 0, remaining: 0 }), crSectionHTML: () => '<AUTRES-CREDITS/>',
         openCreditForm: () => { calls.crnew = true; },
       },

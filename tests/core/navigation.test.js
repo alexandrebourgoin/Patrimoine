@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Navigation (js/core/navigation.js) : go() / back() et la pile S.stack, renderScreen(), refreshMain().
+// Navigation (js/core/navigation.ts) : go() / back() et la pile S.stack, renderScreen(), refreshMain().
 // Le DOM est simulé : on vérifie la pile, ce qui est redessiné (et ce qui ne l'est pas : conserver le défilement au retour),
 // le sens de la transition et la barre du bas.
 
@@ -34,7 +34,7 @@ function make({ screen = 'dashboard', stack = ['dashboard'], hideNavOn = [], syn
     navActiveFor: vi.fn(id => (id === 'account' ? 'comptes' : id)),
   };
   for (const [fn, spy] of Object.entries(renderers)) spy.mockImplementation(() => { calls.push(['render', fn]); return `<${fn}/>`; });
-  const m = loadClassic('js/core/navigation.js', { globals: { S, document, ...(syn ? { _syn: syn } : {}), ...renderers, ...spies }, exports: ['go', 'back', 'renderScreen', 'refreshMain', 'NAV_SCREENS', 'EASE'] });
+  const m = loadClassic('js/core/navigation.ts', { globals: { S, document, ...(syn ? { _syn: syn } : {}), ...renderers, ...spies }, exports: ['go', 'back', 'renderScreen', 'refreshMain', 'NAV_SCREENS', 'EASE'] });
   return { S, els, navBtns, calls, renderers, ...spies, ...m };
 }
 

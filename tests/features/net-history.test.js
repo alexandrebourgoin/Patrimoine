@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Évolution du patrimoine net (js/features/net-history.js) : fonctions pures
+// Évolution du patrimoine net (js/features/net-history.ts) : fonctions pures
 const debtAt = {};   // crédit « autre » : capital restant dû par date
-const nh = loadClassic('js/features/net-history.js', {
+const nh = loadClassic('js/features/net-history.ts', {
   globals: {
     wealthProperties: () => [],
     creditTotals: (list, d) => ({ myRemaining: debtAt[d] ?? 0 }),
@@ -72,6 +72,18 @@ describe('netSeries', () => {
     const s = nh.netSeries(base({ snaps, live: 1600, accounts: [{ share: 50, flows: [{ date: '2026-11-20', amt: 400 }] }, { observer: true, flows: [{ date: '2026-11-21', amt: 1000 }] }] }));
     expect(s.parts.apports).toBe(200);
   });
+  it('rattache un apport entre deux points au jour affiché suivant et garde la performance nette des apports', () => {
+    const s = nh.netSeries(base({
+      today: '2024-12-31', period: 'Tout', live: 1500,
+      snaps: [{ d: '2023-12-31', v: 1000 }, { d: '2024-01-01', v: 1250 }],
+      accounts: [{ share: 50, flows: [{ date: '2024-01-01', amt: 500 }] }],
+    }));
+    expect(s.days.slice(0, 2)).toEqual(['2023-12-31', '2024-01-02']);
+    expect(s.fin.slice(0, 2)).toEqual([1000, 1250]);
+    expect(s.flows).toEqual([{ i: 1, amt: 250 }]);
+    expect(s.parts).toEqual({ change: 500, apports: 250, perf: 250, repaid: 0, property: 0, pct: 50 });
+  });
+
   it('historique plus court que la période : la courbe part du premier snapshot (cut)', () => {
     const s = nh.netSeries(base({ snaps: [{ d: '2026-11-25', v: 10 }, { d: '2026-12-01', v: 20 }], live: 30, period: '3M' }));
     expect(s.days[0]).toBe('2026-11-25'); expect(s.cut).toBe(true);

@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Écran d'un livret : vrais calculs (savings.js), rendu sans portefeuille.
-const taxEnv = loadClassic('js/features/tax-envelope.js', { exports: ['TAX_ENVELOPES'] });
-const accPerf = loadClassic('js/features/account-perf.js', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
-const SV = loadClassic('js/features/savings.js', { globals: { ...taxEnv, ...accPerf }, exports: ['SAVINGS_RATES', 'SAVINGS_RATES_DATE', 'savingsSummary'] });
-const screen = rate => loadClassic('js/screens/savings.js', {
+// Écran d'un livret : vrais calculs (savings.ts), rendu sans portefeuille.
+const taxEnv = loadClassic('js/features/tax-envelope.ts', { exports: ['TAX_ENVELOPES'] });
+const accPerf = loadClassic('js/features/account-perf.ts', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
+const SV = loadClassic('js/features/savings.ts', { globals: { ...taxEnv, ...accPerf }, exports: ['SAVINGS_RATES', 'SAVINGS_RATES_DATE', 'savingsSummary'] });
+const screen = rate => loadClassic('js/screens/savings.ts', {
   globals: { ...SV, masked: v => v.toFixed(2), fmtDate: d => d, esc: s => String(s), accTypeBadgeHTML: t => '[' + t + ']', toRefCcy: v => v,
     accHeroValHTML: a => a.value.toFixed(2), accEnvelopeHTML: () => '<ENV/>', _CHIP: '' },
   exports: ['renderSavingsAccount'],

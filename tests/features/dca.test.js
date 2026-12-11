@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 
-// Stockage, formulaires, « C'est fait » et écrans DCA (js/features/dca.js), avec les VRAIS modules de calcul et de règles des comptes.
+// Stockage, formulaires, « C'est fait » et écrans DCA (js/features/dca.ts), avec les VRAIS modules de calcul et de règles des comptes.
 const CALC = ['dcaYmd', 'dcaParseYmd', 'dcaValidYmd', 'DCA_FREQS', 'DCA_WEEKDAYS', 'dcaFreqLabel', 'dcaPausedAt', 'dcaDueDates', 'dcaProgramAmount',
   'dcaStatus', 'dcaMonthly', 'dcaMonthlyTotal', 'dcaPending', 'dcaNext', 'dcaTotals', 'dcaSuggestQty', 'dcaNormalizeWeights', 'dcaWeightsToAmounts',
   'dcaAmountsToWeights', 'dcaIsIsin', 'dcaResolveLine', 'dcaMigrate', 'dcaProgramError', 'dcaGoalError', 'dcaCapitalProjection', 'dcaGoalCalc',
   'dcaDataError', 'dcaV1DataError', 'dcaProjectionSettings', 'dcaProjectionBase', 'dcaProjectionRows', 'DCA_RETURN_MIN', 'DCA_RETURN_MAX'];
-const calc = loadClassic('js/features/dca-calc.js', { exports: CALC });
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPE_GROUPS', 'assetTypeError'] });
+const calc = loadClassic('js/features/dca-calc.ts', { exports: CALC });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPE_GROUPS', 'assetTypeError'] });
 const PEA = "Plan d'Épargne en Actions (PEA)", CTO = 'Compte-Titres Ordinaire';
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const TODAY = ymd(new Date());
@@ -65,10 +65,10 @@ function setup(over = {}, storage = memoryStorage()) {
   modal.f('#dd-total');   // présent dans la fenêtre « C'est fait »
   const el = id => (id === 'dca-modal-body' ? Object.assign(modal.body, { addEventListener(t, fn) { (handlers[id] ??= {})[t] = fn; } })
     : { classList: { add() {}, remove() {} }, addEventListener(t, fn) { (handlers[id] ??= {})[t] = fn; } });
-  const accountStore = loadClassic('js/core/storage.js', {
+  const accountStore = loadClassic('js/core/storage.ts', {
     globals: { S, localStorage: storage }, exports: ['activeAccountsRecord', 'STORE_ACCOUNTS', 'saveAccounts', 'loadData'],
   });
-  const api = loadClassic('js/features/dca.js', {
+  const api = loadClassic('js/features/dca.ts', {
     globals: {
       ...calc, ...rules, ...accountStore, S, HOME_WATCH, localStorage: storage, document: { ...fakeDocument(), getElementById: el }, SCREEN_BIND: {}, registerModal() {},
       toast: m => toasts.push(m), openConfirm: (m, cb) => confirms.push({ m, cb }), esc: s => String(s), masked: v => `${Math.round(v * 100) / 100}€`,
@@ -87,9 +87,9 @@ const prog = (over = {}) => ({ id: 'p1', name: 'ETF Monde', freq: 'month', day: 
   lines: [{ ticker: 'CW8', name: 'MSCI World', accId: 'pea', amount: 1000, type: 'ETF' }], ...over });
 
 describe('DCA : chargement', () => {
-  it('se charge sans les règles des comptes (account-rules.js vient après dans la page) : rien n\'est lu à l\'évaluation', () => {
+  it('se charge sans les règles des comptes (account-rules.ts vient après dans la page) : rien n\'est lu à l\'évaluation', () => {
     const el = () => ({ classList: { add() {}, remove() {} }, addEventListener() {} });
-    expect(() => loadClassic('js/features/dca.js', {
+    expect(() => loadClassic('js/features/dca.ts', {
       globals: { S: { isDemo: false, dca: { v: 2, programs: [], goals: [] } }, HOME_WATCH: {}, SCREEN_BIND: {}, registerModal() {}, document: { ...fakeDocument(), getElementById: el } },
       exports: ['renderDca'],
     })).not.toThrow();
@@ -347,7 +347,7 @@ describe('DCA : « C\'est fait »', () => {
     // Une synchro qui repasse par saveAccounts, puis un export/restauration
     // sur un autre appareil, conservent les deux moitiés du reçu.
     t.accountStore.saveAccounts();
-    const backup = loadClassic('js/features/backup.js', { exports: ['buildBackup', 'restoreBackup'] });
+    const backup = loadClassic('js/features/backup.ts', { exports: ['buildBackup', 'restoreBackup'] });
     const restored = memoryStorage();
     backup.restoreBackup(restored, backup.buildBackup(t.storage));
     const next = reload({ storage: restored });
@@ -560,7 +560,7 @@ describe('DCA : écrans, accueil, projection', () => {
     expect(html).toContain('js-goal-add');
   });
   it('objectif enregistré ou supprimé : l écran affiché est redessiné sans remonter en haut (Synthèse : section tout en bas)', () => {
-    const src = readFileSync('js/features/dca.js', 'utf8');
+    const src = readFileSync('src/js/features/dca.ts', 'utf8');
     expect(src.match(/_dcaRerender\(\)/g).length).toBeGreaterThanOrEqual(2);
     expect(src).toContain("renderKeepScroll(S.screen)");
   });

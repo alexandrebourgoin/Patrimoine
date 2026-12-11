@@ -31,7 +31,11 @@ function env({ online = true, failUrls = [] } = {}) {
     addEventListener: (t, f) => { handlers[t] = f; },
     skipWaiting: vi.fn(async () => {}), clients: { claim: vi.fn(async () => {}) },
   };
-  const sw = loadClassic('sw.js', { globals: { self, caches, fetch, Request: FakeRequest, Response: FakeResponse }, exports: ['CACHE', 'SHELL'] });
+  const shell = ['./index.html', './mon-patrimoine.html', './mon-patrimoine.js', './js/core/ui.js', './js/screens/account.js', './js/modals/account.js'];
+  const sw = loadClassic('sw.ts', {
+    globals: { CACHE: 'patrimoine-v137-abcdef0123456789', SHELL: shell, self, caches, fetch, Request: FakeRequest, Response: FakeResponse },
+    exports: ['CACHE', 'SHELL'],
+  });
   const waitUntil = async ev => { let p; ev.waitUntil = x => { p = x; }; handlers[ev.type](ev); await p; };
   const install = () => waitUntil({ type: 'install' });
   const activate = () => waitUntil({ type: 'activate' });

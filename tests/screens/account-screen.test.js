@@ -3,17 +3,17 @@ import { loadClassic } from '../helpers/load-classic.js';
 import { appFmt, FX } from '../helpers/app-fmt.js';
 import { parseHTML, El } from '../helpers/mini-dom.js';
 
-// Écran d'un compte (js/screens/account.js) : en-tête, liste des positions (recherche, tri, ordres, cours obsolètes), relevé des
+// Écran d'un compte (js/screens/account.ts) : en-tête, liste des positions (recherche, tri, ordres, cours obsolètes), relevé des
 // mouvements, suppression d'une position, tirer-pour-actualiser, choix de l'indice, boutons. Les modules purs (performance, enveloppe
 // fiscale, indices, règles de comptes) sont les VRAIS fichiers ; services, fenêtres et graphiques sont des doublures qui enregistrent leurs appels.
 
 const PU = globalThis.PU;
-const rules = loadClassic('js/features/account-rules.js', { exports: ['accToReclassify', 'accRetiredHint', 'ACCOUNT_TYPES'] });
-const perf = loadClassic('js/features/account-perf.js', { exports: ['accFlows', 'accPerfInfo', 'accPerfSummary', 'accPerfPct', 'accValueOnDay', '_apDay', '_apPye', '_apFirstDay'] });
-const loan = loadClassic('js/features/loan-calc.js', { exports: ['loanAddMonths'] });
-const tax = loadClassic('js/features/tax-envelope.js', { globals: { ...perf, ...loan }, exports: ['taxEnvelopeInfo', 'taxMilestonesSoon'] });
-const bench = loadClassic('js/features/benchmark.js', { globals: { S: {} }, exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchSeries', 'benchRet', 'benchCovers', '_benchTried'] });
-const savings = loadClassic('js/features/savings.js', { globals: { S: {} }, exports: ['savingsView', 'isSavingsAccount'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['accToReclassify', 'accRetiredHint', 'ACCOUNT_TYPES'] });
+const perf = loadClassic('js/features/account-perf.ts', { exports: ['accFlows', 'accPerfInfo', 'accPerfSummary', 'accPerfPct', 'accValueOnDay', '_apDay', '_apPye', '_apFirstDay'] });
+const loan = loadClassic('js/features/loan-calc.ts', { exports: ['loanAddMonths'] });
+const tax = loadClassic('js/features/tax-envelope.ts', { globals: { ...perf, ...loan }, exports: ['taxEnvelopeInfo', 'taxMilestonesSoon'] });
+const bench = loadClassic('js/features/benchmark.ts', { globals: { S: {} }, exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchSeries', 'benchRet', 'benchCovers', '_benchTried'] });
+const savings = loadClassic('js/features/savings.ts', { globals: { S: {} }, exports: ['savingsView', 'isSavingsAccount'] });
 const PEA = "Plan d'Épargne en Actions (PEA)", CTO = 'Compte-Titres Ordinaire', LA = 'Livret A';
 
 const NOW = new Date(2026, 5, 15, 12);   // 15 juin 2026
@@ -45,7 +45,7 @@ function make({ acc: a = {}, S: s = {}, orders = [], hist = {}, benchTried = {},
     fetchLivePrices: async () => { fetches.push(1); }, openConfirm: (m, f) => confirms.push({ m, f }), registerModal: (id, fn) => registered.push([id, fn]),
     _drag: null, holdingClosedLocal,
   };
-  const m = loadClassic('js/screens/account.js', { globals: g, exports: ['renderAccount', 'renderHoldsHTML', 'renderMovesHTML', 'getFilteredHoldings', 'getAccountMoves', 'deleteHolding', 'initPTR',
+  const m = loadClassic('js/screens/account.ts', { globals: g, exports: ['renderAccount', 'renderHoldsHTML', 'renderMovesHTML', 'getFilteredHoldings', 'getAccountMoves', 'deleteHolding', 'initPTR',
     'accNative', 'accHeroValHTML', 'accCashDetailHTML', 'accEnvelopeHTML', 'accRetiredTypeHTML', 'accPerfCardHTML', 'accBenchHTML', 'accPerfPctNow', 'holdingClosed', 'openHoldings',
     'accountHoldingsShown', 'pendingOrderChipHTML', 'openBenchSheet', 'closeBenchSheet', 'MOVES_PAGE', 'setDrag: v => { _drag = v; }'] });
   const t = { S, acc, els, calls, confirms, registered, fetches, store, g, ...m, names: () => calls.map(c => c[0]) };

@@ -1,14 +1,14 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import '../../utils.js';   // expose PU (PU.dayKey : date locale)
+import '../../src/utils.ts';   // expose PU (PU.dayKey : date locale)
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Tables de référence réelles (ISIN → ticker, base de titres) injectées comme dans le navigateur.
-const { ISIN_MAP, SECURITIES_DB } = loadClassic('js/data/securities.js', { exports: ['ISIN_MAP', 'SECURITIES_DB'] });
+const { ISIN_MAP, SECURITIES_DB } = loadClassic('js/data/securities.ts', { exports: ['ISIN_MAP', 'SECURITIES_DB'] });
 const toast = vi.fn();
-const { parseCsvText, parseCSV, _csvParseLine, _csvCleanNum, _csvParseDate } = loadClassic('js/services/csv-import.js', {
+const { parseCsvText, parseCSV, _csvParseLine, _csvCleanNum, _csvParseDate } = loadClassic('js/services/csv-import.ts', {
   globals: {
-    ...loadClassic('js/features/csv-full.js', { exports: ['csvfDate'] }), S: { accounts: [] }, ISIN_MAP, SECURITIES_DB, toast, esc: s => String(s),
-    // format complet (js/features/csv-full.js) : seul l'aiguillage est testé ici
+    ...loadClassic('js/features/csv-full.ts', { exports: ['csvfDate'] }), S: { accounts: [] }, ISIN_MAP, SECURITIES_DB, toast, esc: s => String(s),
+    // format complet (js/features/csv-full.ts) : seul l'aiguillage est testé ici
     csvfTable: t => String(t).split(/\r?\n/).map(l => l.split(/[;,]/)), csvfIsFormat: h => h.some(x => /^nature$/i.test(String(x).trim())),
     registerModal() {}, recalcHolding() {}, refreshMain() {}, haptic() {},
   },

@@ -1,24 +1,24 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Import / export CSV au format « Mon Patrimoine » côté application (js/services/csv-import.js) : aperçu, confirmation,
+// Import / export CSV au format « Mon Patrimoine » côté application (js/services/csv-import.ts) : aperçu, confirmation,
 // application sur l'état du moment, annulation d'une écriture partielle, export. L'analyse du fichier lui-même (csvfParse,
 // csvfPlan, csvfExport) est testée dans features/csv-full.test.js ; ici elle est utilisée telle quelle (vrais fichiers de l'appli).
 
 const PU = globalThis.PU;
 const FX = { EUR: 1, USD: 1.08, GBP: 1.16, CHF: 1.05, JPY: 163 };
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'accTypeLimitError', 'assetTypeError', 'csvRejectedTickers', 'csvGuessSecurity'] });
-const txc = loadClassic('js/features/transaction-check.js', { globals: { PU, fmtDate: d => d }, exports: ['txCheckAdd'] });
-const perf = loadClassic('js/features/account-perf.js', { globals: { PU }, exports: ['accFlows'] });
-const env = loadClassic('js/features/tax-envelope.js', { globals: { PU, ...perf }, exports: ['envelopeDepositError'] });
-const cash = loadClassic('js/features/cash-pockets.js', { globals: { PU }, exports: ['cashAdjustApply', 'cashAdjustDateError'] });
-const loan = loadClassic('js/features/loan-calc.js', { exports: ['loanSchedule', 'loanAddMonths'] });
-const im = loadClassic('js/features/realestate-calc.js', { globals: { ...loan }, exports: ['immoValid', 'immoLoans', 'IMMO_KINDS'] });
-const cr = loadClassic('js/features/credits.js', { globals: { ...loan, S: {} }, exports: ['creditValid', 'CREDIT_KINDS'] });
-const sec = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB', 'ISIN_MAP'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPES', 'accTypeLimitError', 'assetTypeError', 'csvRejectedTickers', 'csvGuessSecurity'] });
+const txc = loadClassic('js/features/transaction-check.ts', { globals: { PU, fmtDate: d => d }, exports: ['txCheckAdd'] });
+const perf = loadClassic('js/features/account-perf.ts', { globals: { PU }, exports: ['accFlows'] });
+const env = loadClassic('js/features/tax-envelope.ts', { globals: { PU, ...perf }, exports: ['envelopeDepositError'] });
+const cash = loadClassic('js/features/cash-pockets.ts', { globals: { PU }, exports: ['cashAdjustApply', 'cashAdjustDateError'] });
+const loan = loadClassic('js/features/loan-calc.ts', { exports: ['loanSchedule', 'loanAddMonths'] });
+const im = loadClassic('js/features/realestate-calc.ts', { globals: { ...loan }, exports: ['immoValid', 'immoLoans', 'IMMO_KINDS'] });
+const cr = loadClassic('js/features/credits.ts', { globals: { ...loan, S: {} }, exports: ['creditValid', 'CREDIT_KINDS'] });
+const sec = loadClassic('js/data/securities.ts', { exports: ['SECURITIES_DB', 'ISIN_MAP'] });
 const G = { ...rules, ...txc, ...env, ...cash, ...im, ...cr, ...sec, FX_RATES: FX };
-const F = loadClassic('js/features/csv-full.js', { globals: G, exports: ['csvfTable', 'csvfIsFormat', 'csvfParse', 'csvfPlan', 'csvfExport', 'csvfDate', 'CSVF_COLS'] });
+const F = loadClassic('js/features/csv-full.ts', { globals: G, exports: ['csvfTable', 'csvfIsFormat', 'csvfParse', 'csvfPlan', 'csvfExport', 'csvfDate', 'CSVF_COLS'] });
 
 const HDR = F.CSVF_COLS.map(([, l]) => l).join(';');
 const row = o => F.CSVF_COLS.map(([k]) => o[k] ?? '').join(';');
@@ -48,7 +48,7 @@ function make({ accounts = [], properties = [], credits = [], imError = '', crEr
     imSave: vi.fn(list => { if (!imSaveOk) return false; store.props = list; return true; }),
     crSave: vi.fn(list => { if (!crSaveOk) return false; store.credits = list; return true; }),
   };
-  const m = loadClassic('js/services/csv-import.js', {
+  const m = loadClassic('js/services/csv-import.ts', {
     globals: {
       ...G, ...F, S, document, esc: PU.esc, PU, ...fns,
       imRead: () => JSON.parse(JSON.stringify(store.props)), crRead: () => JSON.parse(JSON.stringify(store.credits)),

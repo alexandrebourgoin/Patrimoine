@@ -5,7 +5,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 // Écrans secondaires (Ordres, Immobilier, DCA, Assistant, Réglages, Compte, fiche titre, titre suivi) :
 // la barre « Retour » doit toujours proposer le menu burger, comme la barre du haut des écrans principaux.
 const S = { assistantEnabled: false };
-const shell = loadClassic('js/core/shell.js', {
+const shell = loadClassic('js/core/shell.ts', {
   globals: { S, assistantAlertCount: () => 0 },
   exports: ['backBarHTML', 'burgerBtnHTML', 'renderTopBar'],
 });
@@ -22,7 +22,7 @@ describe('barre « Retour » des écrans secondaires', () => {
   });
   it('même bouton burger que la barre du haut, pastille de l\'assistant comprise', () => {
     S.assistantEnabled = true;
-    const sh = loadClassic('js/core/shell.js', {
+    const sh = loadClassic('js/core/shell.ts', {
       globals: { S, assistantAlertCount: () => 3 },
       exports: ['backBarHTML', 'renderTopBar'],
     });
@@ -31,22 +31,22 @@ describe('barre « Retour » des écrans secondaires', () => {
     S.assistantEnabled = false;
   });
   it.each([
-    'js/screens/account.js', 'js/screens/stock.js', 'js/screens/watch.js', 'js/screens/immo.js',
+    'js/screens/account.ts', 'js/screens/stock.ts', 'js/screens/watch.ts', 'js/screens/immo.ts',
   ])('écran de détail %s : barre « Retour » + burger (backBarHTML)', (f) => {
-    const src = readFileSync(f, 'utf8');
+    const src = readFileSync('src/' + f, 'utf8');
     expect(src).toContain('backBarHTML(');
     expect(src).not.toContain('class="back tap"');
   });
   it.each([
-    ['orders', 'js/screens/orders.js'], ['immo', 'js/screens/immo.js'], ['dca', 'js/features/dca.js'],
-    ['assistant', 'js/screens/assistant.js'], ['settings', 'js/screens/settings.js'], ['stale', 'js/screens/stale.js'],
+    ['orders', 'js/screens/orders.ts'], ['immo', 'js/screens/immo.ts'], ['dca', 'js/features/dca.ts'],
+    ['assistant', 'js/screens/assistant.ts'], ['settings', 'js/screens/settings.ts'], ['stale', 'js/screens/stale.ts'],
   ])('écran de module %s : nom du module + burger, sans « Retour » (moduleBarHTML)', (key, f) => {
-    const src = readFileSync(f, 'utf8');
+    const src = readFileSync('src/' + f, 'utf8');
     expect(src).toContain(`moduleBarHTML('${key}'`);
     expect(src).not.toContain('class="back tap"');
   });
   it('moduleBarHTML : titre du module et burger, aucun lien retour', () => {
-    const sh = loadClassic('js/core/shell.js', { globals: { S, assistantAlertCount: () => 0 }, exports: ['moduleBarHTML'] });
+    const sh = loadClassic('js/core/shell.ts', { globals: { S, assistantAlertCount: () => 0 }, exports: ['moduleBarHTML'] });
     const html = sh.moduleBarHTML('immo', 'Sous-titre');
     expect(html).toContain('<div class="top-bar-title">Immo & crédits</div>');
     expect(html).toContain('id="js-burger-btn"');
@@ -57,7 +57,7 @@ describe('barre « Retour » des écrans secondaires', () => {
 
 describe('barre du bas sur les écrans de module', () => {
   const S2 = { assistantEnabled: true, navItems: ['dashboard', 'comptes', 'orders'] };
-  const sh = loadClassic('js/core/shell.js', {
+  const sh = loadClassic('js/core/shell.ts', {
     globals: { S: S2, assistantAlertCount: () => 0, NAV_SCREENS: ['dashboard', 'comptes', 'recherche', 'analysis'] },
     exports: ['navVisibleFor', 'navActiveFor'],
   });

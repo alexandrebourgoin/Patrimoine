@@ -2,15 +2,15 @@
 import { describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const { SECURITIES_DB } = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB'] });
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'allowedAssetTypes', 'csvRejectedTickers'] });
+const { SECURITIES_DB } = loadClassic('js/data/securities.ts', { exports: ['SECURITIES_DB'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'allowedAssetTypes', 'csvRejectedTickers'] });
 const FR = Object.entries(SECURITIES_DB).find(([, s]) => s.type === 'Action' && s.country === 'France')[0];
 
 function setup(acc) {
   const S = { accounts: [acc], accountId: acc.id }, toasts = [], calls = { saved: 0, confirm: 0 };
   const els = {};
   const el = id => (els[id] ??= { value: id === 'csv-acc-select' ? acc.id : '', innerHTML: '', classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {} });
-  const api = loadClassic('js/services/csv-import.js', {
+  const api = loadClassic('js/services/csv-import.ts', {
     globals: {
       ...rules, S, SECURITIES_DB, ISIN_MAP: {}, document: { getElementById: el, querySelectorAll: () => [] }, toast: m => toasts.push(m), esc: s => String(s), registerModal() {},
       recalcHolding() {}, accTotal: () => 0, saveData() { calls.saved++; }, refreshMain() {}, haptic() {}, openConfirm() { calls.confirm++; }, openAccModal() {},

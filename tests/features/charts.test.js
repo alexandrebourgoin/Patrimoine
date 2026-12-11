@@ -1,15 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import '../../utils.js';                         // expose globalThis.PU (comme dans le navigateur)
+import '../../src/utils.ts';                         // expose globalThis.PU (comme dans le navigateur)
 import { loadClassic } from '../helpers/load-classic.js';
 
 const S = { isDemo: false, _histCache: {}, total: 0, wealth: [] };
-const { sparkData, sparkSvg, donutSvg, genHistData, histSvg, _ptsFromRealSeries } =
-  loadClassic('js/features/charts.js', {
+const { buildSegs, sparkData, sparkSvg, donutSvg, genHistData, histSvg, _ptsFromRealSeries } =
+  loadClassic('js/features/charts.ts', {
     globals: {
       S, totalWealth: () => S.total, loadWealth: () => S.wealth,
       _dayKey: d => globalThis.PU.dayKey(d), fmtCur: v => String(v),
     },
-    exports: ['sparkData', 'sparkSvg', 'donutSvg', 'genHistData', 'histSvg', '_ptsFromRealSeries'],
+    exports: ['buildSegs', 'sparkData', 'sparkSvg', 'donutSvg', 'genHistData', 'histSvg', '_ptsFromRealSeries'],
   });
 
 // « Aujourd'hui » figé au 15/06/2024 (heure locale) : les fenêtres de dates sont donc déterministes.
@@ -89,6 +89,13 @@ describe('histSvg', () => {
   });
 });
 
+describe('buildSegs', () => {
+  it('respecte un indice de couleur explicite dans le nom du segment', () => {
+    const segments = buildSegs({ '1': 30, Europe: 20 }, ['red', 'blue']);
+    expect(segments.map(s => s.color)).toEqual(['blue', 'blue']);
+  });
+});
+
 describe('donutSvg', () => {
   it('une tranche par segment, avec sa couleur et son décalage cumulé', () => {
     const svg = donutSvg([{ value: 50, color: '#aaa' }, { value: 50, color: '#bbb' }]);
@@ -123,7 +130,7 @@ describe('sparkData / sparkSvg', () => {
 });
 
 describe('graphique d\'un titre détenu : étiquettes lisibles', () => {
-  const { stockChartSvg } = loadClassic('js/features/charts.js', {
+  const { stockChartSvg } = loadClassic('js/features/charts.ts', {
     globals: { S, getHistorySeries: () => null, fmtNative: v => v.toFixed(2) + ' €' },
     exports: ['stockChartSvg'],
   });
@@ -136,7 +143,7 @@ describe('graphique d\'un titre détenu : étiquettes lisibles', () => {
 });
 
 describe('graphique d\'un titre détenu : achats et ventes de la position', () => {
-  const { stockChartSvg, stockChartTrades } = loadClassic('js/features/charts.js', {
+  const { stockChartSvg, stockChartTrades } = loadClassic('js/features/charts.ts', {
     globals: { S, getHistorySeries: () => null, fmtNative: v => v.toFixed(2) + ' $' },
     exports: ['stockChartSvg', 'stockChartTrades'],
   });
@@ -189,7 +196,7 @@ describe('graphique d\'un titre détenu : achats et ventes de la position', () =
 });
 
 describe('chartWidth — largeur d\'un graphique', () => {
-  const widthFor = (innerWidth, margin) => loadClassic('js/features/charts.js', {
+  const widthFor = (innerWidth, margin) => loadClassic('js/features/charts.ts', {
     globals: { S, window: { innerWidth } }, exports: ['chartWidth'],
   }).chartWidth(margin);
 
@@ -209,7 +216,7 @@ describe('chartWidth — largeur d\'un graphique', () => {
 
 describe('historique crypto dans la devise de la position', () => {
   const FX = { EUR: 1, USD: 1.1 };
-  const C = loadClassic('js/features/charts.js', { globals: { S, PU: { toRefCcy: (v, f, fx, t) => v * fx[t] / fx[f] }, FX_RATES: FX }, exports: ['_histInCcy'] });
+  const C = loadClassic('js/features/charts.ts', { globals: { S, PU: { toRefCcy: (v, f, fx, t) => v * fx[t] / fx[f] }, FX_RATES: FX }, exports: ['_histInCcy'] });
   const hist = (extra) => ({ series: [{ d: '2026-12-01', c: 110 }], currency: 'EUR', ...extra });
   it('ancienne série crypto (en USD, sans cgCcy) d\'une position en EUR : convertie', () => {
     expect(C._histInCcy(hist(), { type: 'Crypto', currency: 'EUR' }).series[0].c).toBeCloseTo(100);

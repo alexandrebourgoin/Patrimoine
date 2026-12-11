@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Saisie en cours (js/core/dirty-guard.js) : une fenêtre modifiée demande confirmation avant de se fermer.
+// Saisie en cours (js/core/dirty-guard.ts) : une fenêtre modifiée demande confirmation avant de se fermer.
 function el(id, cls = [], show = false) {
   const on = new Set(cls.concat(show ? ['show'] : []));
   return { id, dataset: {}, style: {}, textContent: id === 'confirm-cancel' ? 'Annuler' : '',
@@ -19,7 +19,7 @@ function setup({ confirmOpen = false } = {}) {
     getElementById: id => byId[id] || null,
     querySelectorAll: sel => (sel.includes('add-modal-sheet') ? [other, sheet] : sel.includes('add-modal-bg') ? [bg] : []),
   };
-  const api = loadClassic('js/core/dirty-guard.js', {
+  const api = loadClassic('js/core/dirty-guard.ts', {
     globals: { document, window: undefined, MutationObserver: undefined,
       openConfirm: (msg, ok, label, cancel) => { calls.confirm = { msg, ok, label, cancel, cancelText: byId['confirm-cancel'].textContent }; },
       closeConfirm: () => { calls.closeConfirm++; } },

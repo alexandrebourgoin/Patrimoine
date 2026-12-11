@@ -4,7 +4,7 @@ Observation de [la révision 100aa0b](https://github.com/alexandrebourgoin/Patri
 
 ## 1. Protéger les comptes au démarrage
 
-**Cas reproduit en mémoire avec des données fictives.** Le stockage contient des comptes valides en mode réel, mais le JSON des réglages est incomplet. La lecture des comptes réussit. L’analyse des réglages échoue et `loadData()` retourne `false`, valeur également utilisée lors d’un premier lancement. Le démarrage génère alors les comptes de démonstration et les enregistre à la place des comptes actifs. [Lecture des données](../js/core/storage.js) · [Initialisation](../mon-patrimoine.js)
+**Cas reproduit en mémoire avec des données fictives.** Le stockage contient des comptes valides en mode réel, mais le JSON des réglages est incomplet. La lecture des comptes réussit. L’analyse des réglages échoue et `loadData()` retourne `false`, valeur également utilisée lors d’un premier lancement. Le démarrage génère alors les comptes de démonstration et les enregistre à la place des comptes actifs. [Lecture des données](../src/js/core/storage.ts) · [Initialisation](../src/mon-patrimoine.ts)
 
 **Correction proposée.** Distinguer trois résultats de lecture : stockage vide, données chargées et données illisibles. Réserver l’écriture initiale au stockage vide. Ajouter un test du démarrage avec des comptes valides et des réglages illisibles, et vérifier que la valeur enregistrée sous `patrimoine-accounts` reste identique.
 
@@ -16,6 +16,6 @@ Observation de [la révision 100aa0b](https://github.com/alexandrebourgoin/Patri
 
 ## 3. Réduire les dépendances implicites par étapes
 
-L’interface charge 80 scripts externes via des balises `script`. Les dépendances entre fichiers sont exprimées par leur ordre de chargement et des noms globaux. Les tests doivent parfois reconstruire cet environnement. Par exemple, l’utilitaire de tests lit le texte du catalogue de navigation avec une expression régulière et injecte les globales nécessaires à chaque script. [Chargement des scripts](../mon-patrimoine.html) · [Utilitaire de tests](../tests/helpers/load-classic.js)
+L’interface charge 80 scripts externes via des balises `script`. Les dépendances entre fichiers sont exprimées par leur ordre de chargement et des noms globaux. Les tests doivent parfois reconstruire cet environnement. Par exemple, l’utilitaire de tests lit le texte du catalogue de navigation avec une expression régulière et injecte les globales nécessaires à chaque script. [Chargement des scripts](../src/mon-patrimoine.html) · [Utilitaire de tests](../tests/helpers/load-classic.js)
 
 **Évolution proposée.** Conserver le découpage actuel entre écrans, calculs et accès aux données. Lors d’une prochaine modification de calcul, prendre le moteur de crédit comme premier candidat à des imports explicites. Le critère de réussite serait de pouvoir importer le calcul directement dans le test, tout en vérifiant ses deux parcours utilisateurs et le chargement hors ligne. Cela donnera une mesure du coût avant d’étendre le changement au reste du projet.

@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { loadClassic } from '../helpers/load-classic.js';
 
-// js/data/securities.js est un script classique (const globales, pas d'exports).
+// js/data/securities.ts est un script classique (const globales, pas d'exports).
 // On l'évalue tel quel pour tester le VRAI fichier livré dans la PWA.
-const SRC = readFileSync(new URL('../../js/data/securities.js', import.meta.url), 'utf8');
+const SRC = readFileSync(new URL('../../src/js/data/securities.ts', import.meta.url), 'utf8');
 const { SECURITIES_DB, YAHOO_MAP, CG_IDS, ISIN_MAP, yahooSymbolFor } =
-  new Function(`${SRC}; return { SECURITIES_DB, YAHOO_MAP, CG_IDS, ISIN_MAP, yahooSymbolFor };`)();
+  loadClassic('js/data/securities.ts', { exports: ['SECURITIES_DB', 'YAHOO_MAP', 'CG_IDS', 'ISIN_MAP', 'yahooSymbolFor'] });
 
 // Un littéral d'objet accepte silencieusement deux fois la même clé (la 2e écrase la 1re).
 function duplicateKeys(block) {
@@ -15,7 +16,7 @@ function duplicateKeys(block) {
   }
   return dups;
 }
-const blockOf = name => SRC.slice(SRC.indexOf(`const ${name} =`)).split(/\n\};/)[0];
+const blockOf = name => SRC.slice(SRC.indexOf(`const ${name}:`)).split(/\n\};/)[0];
 
 describe('SECURITIES_DB', () => {
   it('chaque titre a les 5 champs attendus', () => {

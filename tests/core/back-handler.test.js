@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Bouton retour Android (popstate) et touche Échap (js/core/back-handler.js).
+// Bouton retour Android (popstate) et touche Échap (js/core/back-handler.ts).
 // Ordre de priorité : verrou → sélecteur de type → tiroir ☰ → fenêtres (avec garde « saisie en cours ») → navigation → sortie en deux appuis.
 
 const T0 = new Date(2026, 0, 1, 12).getTime();
@@ -24,7 +24,7 @@ function make({ screen = 'dashboard', stack = ['dashboard'], locked = false, loc
     ...(noTypePicker ? {} : { typePickerOpen: () => state.typePicker }),
     ...(noDirtyGuard ? {} : { dirtyGuard: vi.fn(proceed => state.dirty) }),
   };
-  loadClassic('js/core/back-handler.js', { globals, exports: [] });
+  loadClassic('js/core/back-handler.ts', { globals, exports: [] });
   // Le tiroir ouvert se ferme réellement quand closeDrawer est appelée
   fns.closeDrawer.mockImplementation(() => drawer.classList.remove('show'));
   const keydown = (key) => h.keydown({ key });

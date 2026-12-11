@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Blocs d'affichage de la performance sur l'écran du compte, avec les VRAIS modules de calcul.
-const bench = loadClassic('js/features/benchmark.js', { exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchSeries', 'benchRet', 'benchCovers', '_benchTried'] });
+const bench = loadClassic('js/features/benchmark.ts', { exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchSeries', 'benchRet', 'benchCovers', '_benchTried'] });
 
-const perf = loadClassic('js/features/account-perf.js', { globals: { PU: globalThis.PU }, exports: ['accFlows', 'accPerfInfo', 'accPerfSummary', 'accPerfPct', 'accValueOnDay'] });
+const perf = loadClassic('js/features/account-perf.ts', { globals: { PU: globalThis.PU }, exports: ['accFlows', 'accPerfInfo', 'accPerfSummary', 'accPerfPct', 'accValueOnDay'] });
 
 describe('écran du compte : performance, poches, indice', () => {
   let S, store, hist, api, qty;
@@ -14,7 +14,7 @@ describe('écran du compte : performance, poches, indice', () => {
     S = { currency: 'EUR', privacy: false };
     store = new Map(); hist = {}; qty = 0;
     bench._benchTried && Object.keys(bench._benchTried).forEach(k => delete bench._benchTried[k]);
-    api = loadClassic('js/screens/account.js', {
+    api = loadClassic('js/screens/account.ts', {
       globals: {
         ...bench, ...perf, S, PU: globalThis.PU, SCREEN_BIND: {}, FX_RATES: { EUR: 1, USD: 1.08 },
         localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },

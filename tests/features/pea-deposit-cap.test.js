@@ -1,12 +1,12 @@
 // Plafond d'apports du PEA (150 000 €) et du PEA-PME (225 000 € communs) : seuls les apports comptent, jamais les retraits
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 import { LOAN } from '../helpers/loan.js';
 
-const P = loadClassic('js/features/account-perf.js', { globals: { PU: globalThis.PU }, exports: ['accFlows', '_apDay'] });
-const T = loadClassic('js/features/tax-envelope.js', {
+const P = loadClassic('js/features/account-perf.ts', { globals: { PU: globalThis.PU }, exports: ['accFlows', '_apDay'] });
+const T = loadClassic('js/features/tax-envelope.ts', {
   globals: { ...LOAN, accFlows: P.accFlows, _apDay: P._apDay },
   exports: ['envelopeDepositRoom', 'envelopeDepositError'],
 });
@@ -61,7 +61,7 @@ describe('PEA + PEA-PME : 225 000 € communs', () => {
 });
 
 describe('fenêtre Apport / Retrait', () => {
-  const cf = readFileSync('js/modals/cashflow.js', 'utf8');
+  const cf = readFileSync('src/js/modals/cashflow.ts', 'utf8');
   it('refuse l\'apport et affiche la place restante', () => {
     expect(cf).toContain("envelopeDepositError(chk,toRefCcy(amount,ccy),accs,(v,c)=>toRefCcy(v,c))");   // chk / accs : sans le mouvement en cours de modification
     expect(cf).toContain('envelopeDepositRoom(acc,S.accounts,(v,c)=>toRefCcy(v,c))');

@@ -3,7 +3,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 
 const S = { lockUntil: 0 };
 const { _lockPenalty, _lockBlockedFor, _eqConst, _hex, _b64u, _unb64u, _randomPin, _pinHash } =
-  loadClassic('js/features/lock.js', {
+  loadClassic('js/features/lock.ts', {
     globals: { S, toast() {}, saveSettings() {}, haptic() {} },
     exports: ['_lockPenalty', '_lockBlockedFor', '_eqConst', '_hex', '_b64u', '_unb64u', '_randomPin', '_pinHash'],
   });

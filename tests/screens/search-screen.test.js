@@ -3,7 +3,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 import { appFmt } from '../helpers/app-fmt.js';
 import { parseHTML, El } from '../helpers/mini-dom.js';
 
-// Écran Recherche (js/screens/search.js) : titres détenus et mouvements, filtres, résultats vides, suggestions, clics.
+// Écran Recherche (js/screens/search.ts) : titres détenus et mouvements, filtres, résultats vides, suggestions, clics.
 // Le HTML réellement produit est parsé et les clics sont rejoués dessus.
 
 const buy = (qty, price, date) => ({ date, type: 'BUY', qty, price });
@@ -29,12 +29,12 @@ function make({ accounts, S: s = {}, DB } = {}) {
     openHoldings: hs => (hs || []).filter(h => !holdingClosed(h)), accTypeBadgeHTML: (t) => `<i class="bdg">${t}</i>`,
     SECURITIES_DB: DB ?? { AIR: { name: 'Airbus SE', type: 'Action', country: 'France' }, AI: { name: 'Air Liquide', type: 'Action', country: 'France' }, MC: { name: 'LVMH', type: 'Action', country: 'France' },
       NVDA: { name: 'Nvidia', type: 'Action', country: 'USA' }, VWCE: { name: 'Vanguard FTSE All-World', type: 'ETF', country: 'Irlande' } } };
-  const savings = loadClassic('js/features/savings.js', { exports: ['isSavingsAccount'] });
-  Object.assign(g, loadClassic('js/screens/account.js', {
+  const savings = loadClassic('js/features/savings.ts', { exports: ['isSavingsAccount'] });
+  Object.assign(g, loadClassic('js/screens/account.ts', {
     globals: { ...fm, ...savings, SCREEN_BIND: {}, _qtyOnDay: vi.fn() },
     exports: ['collectAccountMoves', 'moveDetail', 'MOVE_STYLE'],
   }));
-  const m = loadClassic('js/screens/search.js', { globals: g, exports: ['renderRecherche', 'srchResults', 'srchTxResults'] });
+  const m = loadClassic('js/screens/search.ts', { globals: g, exports: ['renderRecherche', 'srchResults', 'srchTxResults'] });
   const t = { S, calls, g, ...m, names: () => calls.map(c => c[0]) };
   t.mount = () => { t.el = parseHTML(m.renderRecherche()); g.SCREEN_BIND.recherche(t.el, 'recherche'); t.inp = t.el.querySelector('#js-srch-inp'); t.res = t.el.querySelector('#js-srch-results'); t.ac = t.el.querySelector('#js-srch-ac'); return t; };
   t.type = v => { t.inp.value = v; t.inp.fire('input', { target: t.inp }); };
@@ -160,7 +160,7 @@ describe('Recherche : mouvements', () => {
       if (!fields.has(id)) fields.set(id, new El('div', { id }));
       return fields.get(id);
     };
-    const { openCfModal } = loadClassic('js/modals/cashflow.js', {
+    const { openCfModal } = loadClassic('js/modals/cashflow.ts', {
       globals: { ...t.g, document: { getElementById: field, querySelectorAll: () => [] },
         FX_RATES: { EUR: 1 }, isSavingsAccount: () => false, envelopeDepositRoom: () => null,
         renderScreen() {}, refreshMain: () => t.mount() },

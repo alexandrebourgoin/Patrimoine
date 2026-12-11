@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 
-const pockets = loadClassic('js/features/cash-pockets.js', { globals: { PU: globalThis.PU }, exports: ['cashAdjustRows', 'cashAdjustBalances', 'cashAdjustDateError', 'cashAdjustApply', 'cashAdjustRemove'] });
+const pockets = loadClassic('js/features/cash-pockets.ts', { globals: { PU: globalThis.PU }, exports: ['cashAdjustRows', 'cashAdjustBalances', 'cashAdjustDateError', 'cashAdjustApply', 'cashAdjustRemove'] });
 
 function makeDom() {
   const els = {}, handlers = {}, base = fakeDocument();
@@ -17,7 +17,7 @@ describe('Feuille « Régulariser les liquidités »', () => {
     acc = { id: 'a1', name: 'CTO', currency: 'EUR', cashflows: [{ date: '2024-01-01', type: 'DEP', amount: 1000 }], holdings: [{ currency: 'USD', transactions: [] }], value: 0 };
     S = { screen: 'account', currency: 'EUR', accounts: [acc] };
     dom = makeDom(); toasts = []; calls = { render: [], main: 0 };
-    api = loadClassic('js/modals/cash-adjust.js', {
+    api = loadClassic('js/modals/cash-adjust.ts', {
       globals: {
         ...pockets, S, document: dom.document, PU: globalThis.PU, FX_RATES: { EUR: 1, USD: 1.08, GBP: 1.16 },
         _dayKey: () => '2026-11-24', toRefCcy: (v, c) => v / ({ EUR: 1, USD: 1.08, GBP: 1.16 }[c] || 1), esc: s => String(s), masked: v => v.toFixed(2),

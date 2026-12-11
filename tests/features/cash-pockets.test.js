@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const C = loadClassic('js/features/cash-pockets.js', {
+const C = loadClassic('js/features/cash-pockets.ts', {
   globals: { PU: globalThis.PU },
   exports: ['cashAdjustRows', 'cashAdjustBalances', 'cashAdjustDateError', 'cashAdjustApply', 'cashAdjustRemove', 'cfStampCcy'],
 });
@@ -17,6 +17,19 @@ describe('cashAdjustRows', () => {
   });
   it('compte sans devise : celle de l\'appli', () => {
     expect(C.cashAdjustRows({ holdings: [] }, '2024-06-01', 'USD').map(r => r.ccy)).toEqual(['USD']);
+  });
+  it('repart du solde régularisé en USD avant de compter la vente suivante', () => {
+    const account = {
+      currency: 'EUR',
+      cashAdjust: [{ id: 'a1', date: '2024-06-01', balances: { USD: -10.25 } }],
+      holdings: [{ currency: 'USD', transactions: [
+        { date: '2024-06-01', type: 'BUY', qty: 2, price: 20 },
+        { date: '2024-06-02', type: 'SELL', qty: 1.5, price: 10.5 },
+      ] }],
+    };
+    expect(C.cashAdjustRows(account, '2024-06-02', 'EUR')).toEqual([
+      { ccy: 'EUR', val: '0' }, { ccy: 'USD', val: '5.5' },
+    ]);
   });
   it('les poches sont lues à la date demandée', () => {
     const acc = { currency: 'EUR', cashflows: [{ date: '2024-01-01', type: 'DEP', amount: 100 }, { date: '2024-06-01', type: 'DEP', amount: 900 }], holdings: [] };

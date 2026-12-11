@@ -1,13 +1,16 @@
 import { describe, it, expect, vi } from 'vitest';
-import '../../utils.js';
+import { runInNewContext } from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { readClassicScript } from '../../scripts/read-classic-script.js';
+import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Réseau de js/services/prices.js : taux de change, rafraîchissement en masse (fetchLivePrices), cours d'un titre,
+// Réseau de js/services/prices.ts : taux de change, rafraîchissement en masse (fetchLivePrices), cours d'un titre,
 // résolution ticker/ISIN en ligne, historiques. `fetch` est simulé : aucun appel réseau réel.
-// Les vraies tables (securities.js) et les vrais calculs (utils.js) sont utilisés ; seul le réseau et la persistance sont faux.
+// Les vraies tables (securities.ts) et les vrais calculs (utils.ts) sont utilisés ; seul le réseau et la persistance sont faux.
 
 const PU = globalThis.PU;
-const DB = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB', 'YAHOO_MAP', 'CG_IDS', 'yahooSymbolFor', 'cgIdFor'] });
+const DB = loadClassic('js/data/securities.ts', { exports: ['SECURITIES_DB', 'YAHOO_MAP', 'CG_IDS', 'yahooSymbolFor', 'cgIdFor'] });
 
 const ok = json => ({ ok: true, status: 200, json: async () => json });
 const ko = status => ({ ok: false, status, json: async () => ({}) });
@@ -37,7 +40,7 @@ function make({ accounts = [], watchlist = [], fmpApiKey, route = () => ko(500),
   };
   const globals = {
     S, FX_RATES, fetch, ...DB, ...spies,
-    CG_VS: 'usd,eur,chf,gbp,jpy',   // js/features/symbols.js : devises demandées à CoinGecko
+    CG_VS: 'usd,eur,chf,gbp,jpy',   // js/features/symbols.ts : devises demandées à CoinGecko
     dbgLog() {}, toast: m => toasts.push(m),
     toRefCcy: (a, c) => PU.toRefCcy(a, c, FX_RATES, S.currency),
     accTotal: a => PU.accTotal(a, FX_RATES, S.currency),
@@ -50,7 +53,7 @@ function make({ accounts = [], watchlist = [], fmpApiKey, route = () => ko(500),
     document: { querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, addEventListener() {} },
     ...extra,
   };
-  const m = loadClassic('js/services/prices.js', {
+  const m = loadClassic('js/services/prices.ts', {
     globals,
     exports: ['fetchLivePrices', 'fetchFxRates', 'fetchTickerPrice', 'fetchWatchPrice', 'resolveTickerOnline', 'resolveIsinOnline',
       '_fetchYahooHistory', '_fetchCryptoHistory', 'fetchTickerHistory', 'fetchWatchHistory'],
@@ -302,6 +305,14 @@ describe('fetchLivePrices : cryptos (CoinGecko)', () => {
 });
 
 describe('fetchLivePrices : robustesse', () => {
+  it('expose le rafraîchissement aux autres scripts classiques via window', () => {
+    const page = {};
+    page.window = page;
+    const source = readClassicScript(fileURLToPath(new URL('../../src/js/services/prices.ts', import.meta.url)));
+    runInNewContext(source, page);
+    expect(page.fetchLivePrices).toBeTypeOf('function');
+  });
+
   it('un seul rafraîchissement à la fois (pas de double requête si on retape le bouton)', async () => {
     const t = make({ accounts: [account([hold('MC')])], route: () => quotes(yq('MC.PA', 120)) });
     await Promise.all([t.fetchLivePrices(), t.fetchLivePrices()]);

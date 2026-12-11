@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const taxEnv = loadClassic('js/features/tax-envelope.js', { exports: ['TAX_ENVELOPES'] });
-const accPerf = loadClassic('js/features/account-perf.js', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
-const R = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'accTypeViolations', 'assetTypeOptions'] });
-const SV = loadClassic('js/features/savings.js', {
+const taxEnv = loadClassic('js/features/tax-envelope.ts', { exports: ['TAX_ENVELOPES'] });
+const accPerf = loadClassic('js/features/account-perf.ts', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
+const R = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'accTypeViolations', 'assetTypeOptions'] });
+const SV = loadClassic('js/features/savings.ts', {
   globals: { ...taxEnv, ...accPerf },
   exports: ['SAVINGS_TYPES', 'SAVINGS_RATES', 'isSavingsAccount', 'savingsView', 'savingsSummary', 'savingsCeiling', 'savingsDepositError', 'savingsRoomAt', 'savingsOpeningFlows', 'savingsRateInput', 'savingsRate'],
 });

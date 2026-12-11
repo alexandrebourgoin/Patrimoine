@@ -1,8 +1,8 @@
+import { readClassicScript } from '../../scripts/read-classic-script.js';
 // Indicateur « ordre en cours » sur les lignes de positions du compte
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 
-const src = readFileSync('js/screens/account.js', 'utf8');
+const src = readClassicScript('src/js/screens/account.ts');
 const fns = src.slice(src.indexOf('function pendingOrdersByHolding'), src.indexOf('function renderHoldsHTML'));
 const load = oaRead => new Function('oaRead', 'esc', 'fmtNative', fns + '\nreturn { pendingOrdersByHolding, pendingOrderChipHTML };')(
   oaRead, s => String(s), (v, c) => `${v} ${c}`);
@@ -34,7 +34,7 @@ describe('ordres en cours par position', () => {
     expect(two).toContain('Achat 10 à 150 EUR · Vente 5 à 200 EUR');
   });
   it('branchée sur chaque ligne de position', () => {
-    expect(src).toContain('const orders=pendingOrdersByHolding(acc);');
+    expect(src).toMatch(/const orders\s*=\s*pendingOrdersByHolding\(acc\);/);
     expect(src).toContain('${pendingOrderChipHTML(orders[String(h.id)], h.currency)}');
   });
 });

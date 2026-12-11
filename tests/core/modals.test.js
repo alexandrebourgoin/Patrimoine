@@ -8,7 +8,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 const shown = new Set();
 const doc = { getElementById: id => ({ classList: { contains: c => c === 'show' && shown.has(id) } }) };
 const { registerModal, anyModalOpen, closeAllModals, MODAL_REGISTRY } =
-  loadClassic('js/core/modals.js', { globals: { document: doc }, exports: ['registerModal', 'anyModalOpen', 'closeAllModals', 'MODAL_REGISTRY'] });
+  loadClassic('js/core/modals.ts', { globals: { document: doc }, exports: ['registerModal', 'anyModalOpen', 'closeAllModals', 'MODAL_REGISTRY'] });
 
 describe('registre de modales', () => {
   it('anyModalOpen : vrai dès qu\'une feuille enregistrée porte la classe « show »', () => {
@@ -37,13 +37,13 @@ describe('registre de modales', () => {
 
 // ── Garde-fou sur le code réel : plus d'oubli possible ──
 // (cas déjà arrivé : edit-holding-sheet n'était dans aucune des deux listes → le retour Android ne la fermait pas)
-const root = fileURLToPath(new URL('../../', import.meta.url));
+const root = fileURLToPath(new URL('../../src/', import.meta.url));
 const read = f => readFileSync(join(root, f), 'utf8');
 const walk = d => readdirSync(join(root, d)).flatMap(n => {
   const rel = `${d}/${n}`;
   return statSync(join(root, rel)).isDirectory() ? walk(rel) : [rel];
 });
-const jsFiles = walk('js').filter(f => f.endsWith('.js'));
+const jsFiles = walk('js').filter(f => /\.[jt]s$/.test(f));
 const SHEETS_NOT_REGISTERED = ['tp-sheet']; // choix du type, empilé au-dessus des fenêtres de compte : gardé à part dans les handlers
 
 const registrations = jsFiles.flatMap(f =>

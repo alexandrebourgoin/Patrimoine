@@ -1,17 +1,17 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Modales de position (js/modals/position.js) : autocomplete ticker / ISIN / recherche en ligne, ajout d'un titre, reprise d'un
+// Modales de position (js/modals/position.ts) : autocomplete ticker / ISIN / recherche en ligne, ajout d'un titre, reprise d'un
 // titre soldé, modification (ticker, cours saisi à la main), suppression. Vraies règles de compte et vraies tables de titres ;
 // réseau (résolution en ligne, recherche de cotations) simulé. Les règles de type d'actif à l'enregistrement sont aussi dans
 // modals/account-rules.test.js.
 
 const PU = globalThis.PU;
 const FX = { EUR: 1, USD: 1.08, GBP: 1.16, CHF: 1.05, JPY: 163 };
-const rules = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'assetTypeOptions', 'allowedAssetTypes', 'accTypeLimitError'] });
-const sec = loadClassic('js/data/securities.js', { exports: ['SECURITIES_DB', 'ISIN_MAP'] });
-const symbols = loadClassic('js/features/symbols.js', { globals: { S: {}, ...sec }, exports: ['symbolEntry', 'symbolCountryOf'] });
+const rules = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPES', 'assetTypeError', 'assetTypeOptions', 'allowedAssetTypes', 'accTypeLimitError'] });
+const sec = loadClassic('js/data/securities.ts', { exports: ['SECURITIES_DB', 'ISIN_MAP'] });
+const symbols = loadClassic('js/features/symbols.ts', { globals: { S: {}, ...sec }, exports: ['symbolEntry', 'symbolCountryOf'] });
 const PEA = "Plan d'Épargne en Actions (PEA)", CTO = 'Compte-Titres Ordinaire';
 
 const classList = () => { const s = new Set(); return { add: c => s.add(c), remove: c => s.delete(c), contains: c => s.has(c), toggle: (c, f) => { (f === undefined ? !s.has(c) : f) ? s.add(c) : s.delete(c); } }; };
@@ -37,7 +37,7 @@ function make({ type = CTO, holdings = [], screen = 'comptes', accountId = null,
     setSelectValue: vi.fn((sel, v) => { sel.value = v; }), symbolSet: vi.fn(), deleteHolding: vi.fn(),
     resolveTickerOnline: vi.fn(async () => null), resolveIsinOnline: vi.fn(async () => null), symbolSearchAll: vi.fn(async () => []),
   };
-  const m = loadClassic('js/modals/position.js', {
+  const m = loadClassic('js/modals/position.ts', {
     globals: {
       ...rules, ...sec, ...symbols, S, document, PU, esc: PU.esc, window: { innerHeight: 800 }, ...fns,
       toRefCcy: (a, c) => PU.toRefCcy(a, c, FX, 'EUR'), recalcHolding: h => PU.recalcHolding(h, FX, 'EUR'), accTotal: a => PU.accTotal(a, FX, 'EUR'),

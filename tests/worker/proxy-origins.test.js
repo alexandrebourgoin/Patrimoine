@@ -1,6 +1,6 @@
-// Proxy des cours (proxy-worker.js) : seules les pages de l'application peuvent l'appeler depuis un navigateur
+// Proxy des cours (proxy-worker.ts) : seules les pages de l'application peuvent l'appeler depuis un navigateur
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import worker from '../../proxy-worker.js';
+import worker from '../../worker/proxy-worker.ts';
 
 const req = (origin, q = 'search=FR0013412269') => new Request('https://prix.dev/?' + q, { headers: origin ? { Origin: origin } : {} });
 const yahoo = () => vi.stubGlobal('fetch', async () => new Response('{"quotes":[]}', { status: 200, headers: { 'set-cookie': 'A=1' } }));

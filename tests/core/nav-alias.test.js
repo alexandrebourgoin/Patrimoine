@@ -5,7 +5,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 describe('module « Immo & crédits » (ancien « Crédits »)', () => {
   const calls = [];
   const S = { assistantEnabled: true, navItems: ['dashboard', 'credits', 'comptes', 'immo'], screen: 'dashboard' };
-  const sh = loadClassic('js/core/shell.js', {
+  const sh = loadClassic('js/core/shell.ts', {
     globals: { S, assistantAlertCount: () => 0, NAV_SCREENS: ['dashboard', 'comptes', 'recherche', 'analysis'], go: (k, d) => calls.push(k) },
     exports: ['NAV_CATALOG', 'sanitizeNavItems', 'runShortcut', 'navLabel'],
   });

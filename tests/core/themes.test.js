@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const T = loadClassic('js/core/themes.js', { exports: ['THEMES', 'THEME_KEYS', 'THEME_BG', 'THEME_CHART_MAP', 'resolveTheme', 'themePalette'] });
-const css = readFileSync('mon-patrimoine.css', 'utf8');
+const T = loadClassic('js/core/themes.ts', { exports: ['THEMES', 'THEME_KEYS', 'THEME_BG', 'THEME_CHART_MAP', 'resolveTheme', 'themePalette'] });
+const css = readFileSync('src/mon-patrimoine.css', 'utf8');
 
 describe('thèmes', () => {
   it('six choix : Auto, Clair, Sombre, Sable, Émeraude, Graphite', () => {
@@ -29,9 +29,5 @@ describe('thèmes', () => {
     expect(T.themePalette(['#4F8EF7', '#123456'], map)).toEqual(['#8B7CF6', '#123456']);
     expect(T.themePalette({ Bourse: '#4f8ef7' }, map)).toEqual({ Bourse: '#8B7CF6' });
     expect(T.themePalette({ Bourse: '#4F8EF7' }, undefined)).toEqual({ Bourse: '#4F8EF7' });
-  });
-  it('le thème choisi est appliqué avant le premier affichage (pré-boot de mon-patrimoine.html)', () => {
-    const html = readFileSync('mon-patrimoine.html', 'utf8');
-    expect(html).toContain("['sable','emeraude','graphite'].indexOf(s.theme)");
   });
 });

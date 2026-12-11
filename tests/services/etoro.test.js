@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Réponses d'exemple au format de la documentation eToro (api-portal.etoro.com, 26/11/2026), sans réseau.
@@ -32,12 +32,12 @@ const INSTR = {
 function storage() { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = String(v); }, keys: () => Object.keys(m) }; }
 const S = { accounts: [], isDemo: false };
 const saveData = vi.fn(), toast = vi.fn();
-// Registre des services liés (js/services/linked.js), puis le service eToro qui s'y inscrit
+// Registre des services liés (js/services/linked.ts), puis le service eToro qui s'y inscrit
 const net = { S, localStorage: storage(), fetch: (...a) => globalThis.__fetch(...a), PROXY_URL: 'https://prix.dev' };
-const L = loadClassic('js/services/linked.js', { globals: net,
+const L = loadClassic('js/services/linked.ts', { globals: net,
   exports: ['LINKED_KEYS_STORE', 'LINKED_SERVICES', 'linkedService', 'linkedKeys', 'linkedKeysSave', 'linkedKeysDelete', 'linkedMask',
     'linkedErrorText', 'linkedGet', 'linkedDue', 'linkedSyncAll'] });
-const E = loadClassic('js/services/etoro.js', {
+const E = loadClassic('js/services/etoro.ts', {
   globals: { ...net, saveData, toast, _dayKey: () => '2026-11-26', recalcHolding: h => globalThis.PU.recalcHolding(h, {}, 'USD'),
     accTotal: a => globalThis.PU.accTotal(a, {}, 'USD'), LINKED_SERVICES: L.LINKED_SERVICES, linkedGet: L.linkedGet, linkedKeys: L.linkedKeys },
   exports: ['etoroPortfolio', 'etoroHoldings', 'etoroApply', 'etoroSync', 'etoroGet', 'ETORO_PUBLIC_KEY'],

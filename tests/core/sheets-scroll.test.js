@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const css = readFileSync('mon-patrimoine.css', 'utf8');
+const css = readFileSync('src/mon-patrimoine.css', 'utf8');
 describe('fenêtres défilantes', () => {
   it('toutes les fenêtres du bas : hauteur limitée à l\'écran visible et défilement', () => {
     expect(css).toContain('.add-modal-sheet,.modal-sheet,.confirm-sheet,.acc-action-sheet,.rename-sheet{max-height:92vh;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain');
@@ -27,7 +27,7 @@ describe('toutes les fenêtres du bas sont couvertes (retour d\'Alexandre : .ren
 });
 
 describe('clavier virtuel', () => {
-  const { viewportKeyboard, applyViewportKeyboard } = loadClassic('js/core/modals.js', { globals: { window: undefined, document: undefined }, exports: ['viewportKeyboard', 'applyViewportKeyboard'] });
+  const { viewportKeyboard, applyViewportKeyboard } = loadClassic('js/core/modals.ts', { globals: { window: undefined, document: undefined }, exports: ['viewportKeyboard', 'applyViewportKeyboard'] });
   const win = (h, vh, top = 0) => ({ innerHeight: h, visualViewport: { height: vh, offsetTop: top } });
   it('clavier ouvert : hauteur du clavier et zone visible', () => {
     expect(viewportKeyboard(win(800, 480))).toEqual({ open: true, kb: 320, vvh: 480 });

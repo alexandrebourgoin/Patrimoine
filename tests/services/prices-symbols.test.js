@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const { symbolsParam } = loadClassic('js/services/prices.js', { globals: { S: {} }, exports: ['symbolsParam'] });
+const { symbolsParam } = loadClassic('js/services/prices.ts', { globals: { S: {} }, exports: ['symbolsParam'] });
 
 describe('liste de symboles pour une URL', () => {
   it('chaque symbole est encodé, les virgules séparent', () => {
@@ -11,7 +11,7 @@ describe('liste de symboles pour une URL', () => {
     expect(symbolsParam([])).toBe('');
   });
   it('plus aucune liste de symboles jointe sans encodage dans une URL', () => {
-    const src = readFileSync('js/services/prices.js', 'utf8');
+    const src = readFileSync('src/js/services/prices.ts', 'utf8');
     expect(src).not.toMatch(/'\?symbols=' \+ yahooSymbols\.join/);
     expect(src).not.toMatch(/quote\/\$\{yahooSymbols\.join/);
   });

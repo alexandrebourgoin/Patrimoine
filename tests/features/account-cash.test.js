@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 
 // Liquidités par devise (poches) et régularisation : PU.cfCcy, accCashByCcy, accCashAnchor, accCash, accCashflowNet.
 const { cfCcy, accCashByCcy, accCashAnchor, accCash, accCashflowNet, accTotal } = globalThis.PU;

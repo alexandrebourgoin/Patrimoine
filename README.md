@@ -4,13 +4,25 @@ Application web de suivi patrimonial. Elle regroupe comptes, titres, épargne, b
 
 ## Lancer l’application
 
-Depuis la racine du dépôt, lancer un serveur statique avec Python 3.
+Installer Node.js 22.12 ou une version plus récente de la branche 22, puis lancer depuis la racine du dépôt :
 
 ```sh
-python -m http.server 8000 --bind 127.0.0.1
+npm ci --ignore-scripts --no-audit --no-fund
+npm run dev
 ```
 
-Ouvrir [l’application locale](http://127.0.0.1:8000/). La page d’entrée charge directement le HTML, le CSS et le JavaScript du dépôt. Les écrans de démonstration permettent d’explorer l’application sans configurer de fournisseur de cours.
+Ouvrir l’adresse locale affichée par Vite. Le serveur de développement désactive le cache hors ligne pour que les modifications soient visibles au rechargement. Les sources TypeScript de la PWA sont dans `src/`, le proxy Cloudflare dans `worker/` et les tests dans `tests/`.
+
+## Construire et vérifier la PWA
+
+```sh
+npm run build
+npm run preview
+```
+
+La prévisualisation sert `dist/` sur un port distinct avec le service worker de production. Ouvrir l’application une première fois en ligne, attendre l’activation du service worker, puis recharger hors ligne. Vite regroupe les scripts dans leur ordre de chargement et minifie le JavaScript. Le service worker précache les fichiers de ce build. L’URL historique `mon-patrimoine.js` sert un petit fichier de version pour les PWA déjà installées.
+
+Pour déployer ce changement, sélectionner **Settings → Pages → Source → GitHub Actions** avant sa fusion sur `main`. Le workflow teste et construit chaque proposition, puis publie le contenu de `dist/` après fusion. Le proxy Cloudflare se construit avec `npm run build:proxy`. Son fichier `dist-proxy/proxy-worker.js` se déploie séparément sur Cloudflare.
 
 ## Exécuter les tests
 
@@ -18,8 +30,11 @@ Avec Node.js 22 et npm, utiliser les mêmes commandes que l’intégration conti
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
+npm run typecheck
 npm test
 ```
+
+Pour lancer la page de tests dans un navigateur, utiliser `npm run test:browser`. Vite y charge les sources TypeScript comme dans l’application.
 
 Pour travailler sur un calcul précis, on peut cibler un fichier, par exemple `npm test -- tests/features/loan-calc.test.js`.
 

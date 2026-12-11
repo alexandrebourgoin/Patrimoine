@@ -21,6 +21,6 @@ Pour illustrer une demande, utiliser les comptes de démonstration ou un petit j
 | Calcul partagé | Ajouter le cas chiffré au test de la fonctionnalité. Examiner les écrans qui consomment le résultat. |
 | Persistance ou import | Tester avec un stockage vide, un enregistrement de l’ancien format et une entrée illisible. Vérifier le contenu effectivement conservé après l’opération. |
 | Écran ou modale | Rejouer le parcours en mode démo, y compris la fermeture et le retour à l’écran précédent. |
-| Nouveau script livré au navigateur | L’ajouter dans l’ordre requis au [HTML](../mon-patrimoine.html) et à `SHELL` dans le [service worker](../sw.js). Le [test de cohérence](../tests/core/shell.test.js) compare les listes. |
+| Nouveau script livré au navigateur | L’ajouter dans l’ordre requis au [HTML](../src/mon-patrimoine.html). Vite regroupe ces scripts et génère la liste des fichiers à précacher. Le [test de build](../tests/build/pwa.test.js) vérifie le site produit. |
 
-Exécuter le test ciblé pendant le travail, puis `npm test` avant de livrer. Pour une version qui modifie les fichiers précachés, synchroniser `APP_VERSION` et le numéro de `CACHE`. Pour annoncer un changement aux utilisateurs, renseigner la même version dans [le journal des nouveautés](../js/data/changelog.js).
+Exécuter le test ciblé pendant le travail, puis `npm test` avant de livrer. Pour publier une nouvelle version, modifier [version.ts](../src/version.ts). Chaque build reçoit un cache identifié par son contenu. Pour annoncer un changement aux utilisateurs, renseigner la même version dans [le journal des nouveautés](../src/js/data/changelog.ts).

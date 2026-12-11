@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Sauvegarde complète (js/features/backup.js) : rien ne doit se perdre, nouveaux modules compris.
+// Sauvegarde complète (js/features/backup.ts) : rien ne doit se perdre, nouveaux modules compris.
 function fakeStorage(init = {}) {
   const m = new Map(Object.entries(init));
   return {
@@ -15,7 +15,7 @@ function fakeStorage(init = {}) {
     dump: () => Object.fromEntries(m),
   };
 }
-const bk = loadClassic('js/features/backup.js', {
+const bk = loadClassic('js/features/backup.ts', {
   globals: { S: { isDemo: false }, toast() {}, openConfirm() {}, registerModal() {} },
   exports: ['buildBackup', 'parseBackup', 'restoreBackup', 'lastBackupAt', 'markBackup', 'backupDue', 'backupAgeLabel', 'BACKUP_EXCLUDE', 'SETTINGS_PRIVATE_FIELDS'],
 });
@@ -158,8 +158,8 @@ describe('date de dernière sauvegarde et rappel à 10 jours', () => {
 
 describe('garde-fou : chaque clé de stockage du code est sauvegardée ou exclue explicitement', () => {
   const files = (function walk(d) {
-    return readdirSync(d).flatMap(n => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : p.endsWith('.js') ? [p] : []; });
-  })('js').concat(['mon-patrimoine.js']);
+    return readdirSync(d).flatMap(n => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : /\.[jt]s$/.test(p) ? [p] : []; });
+  })('src/js').concat(['src/mon-patrimoine.ts']);
   const keys = new Set(files.flatMap(f => [...readFileSync(f, 'utf8').matchAll(/'(patrimoine-[a-z0-9-]*)'/g)].map(m => m[1])));
   it('les clés trouvées commencent par le préfixe sauvegardé, ou figurent dans BACKUP_EXCLUDE', () => {
     expect(keys.size).toBeGreaterThan(8);
@@ -208,7 +208,7 @@ describe('date de dernière sauvegarde visible dans le menu ☰', () => {
   it('ligne du menu : libellé de la date, en rouge si le rappel est dû', () => {
     const S = { isDemo: false };
     const storage = fakeStorage();
-    const m = loadClassic('js/features/backup.js', {
+    const m = loadClassic('js/features/backup.ts', {
       globals: { S, localStorage: storage, toast() {}, openConfirm() {}, registerModal() {} },
       exports: ['drawerBackupRow', 'markBackup'],
     });
@@ -219,9 +219,9 @@ describe('date de dernière sauvegarde visible dans le menu ☰', () => {
     expect(m.drawerBackupRow()).not.toContain(' due');
   });
   it('le menu affiche la ligne et un toucher lance la sauvegarde', () => {
-    const src = readFileSync('js/core/shell.js', 'utf8');
+    const src = readFileSync('src/js/core/shell.ts', 'utf8');
     expect(src).toContain('drawerBackupRow()');
-    expect(src).toContain("if (e.target.closest('#js-drawer-backup')) { closeDrawer(); runBackup(); return; }");
+    expect(src).toMatch(/closest(?:<HTMLElement>)?\('#js-drawer-backup'\)\)\s*\{\s*closeDrawer\(\);\s*runBackup\(\);\s*return;/);
   });
 });
 
@@ -229,7 +229,7 @@ describe('accueil « À surveiller » : sauvegarde en retard', () => {
   it('signalée hors démo quand la sauvegarde est due, absente sinon', () => {
     const HOME_WATCH = {}, S = { isDemo: false };
     let due = true;
-    loadClassic('js/screens/settings.js', {
+    loadClassic('js/screens/settings.ts', {
       globals: { S, HOME_WATCH, SCREEN_BIND: {}, PU: {}, localStorage: {}, backupDue: () => due, backupAgeLabel: () => 'Dernière sauvegarde : il y a 12 jours' },
       exports: [],
     });

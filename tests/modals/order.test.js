@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 
-// Modale d'ajout / modification d'un mouvement (js/modals/order.js), avec le VRAI contrôle chronologique.
-const check = loadClassic('js/features/transaction-check.js', {
+// Modale d'ajout / modification d'un mouvement (js/modals/order.ts), avec le VRAI contrôle chronologique.
+const check = loadClassic('js/features/transaction-check.ts', {
   globals: { PU: globalThis.PU, fmtDate: d => d },
   exports: ['txCheckAdd', 'txCheckEdit', 'txCheckDelete'],
 });
@@ -39,7 +39,7 @@ describe('modale d\'ajout d\'un mouvement', () => {
     acc = { id: 'a1', name: 'PEA', holdings: [h], value: 0 };
     S = { screen: 'stock', accounts: [acc] };
     dom = makeDom(); toasts = []; calls = { stock: 0, main: 0 };
-    api = loadClassic('js/modals/order.js', {
+    api = loadClassic('js/modals/order.ts', {
       globals: {
         ...check, document: dom.document, S, registerModal() {}, toast: m => toasts.push(m),
         _dayKey: () => '2026-11-23',
@@ -128,7 +128,7 @@ describe('modale de modification d\'un mouvement', () => {
     h = { id: 'h1', ticker: 'MC', currency: 'EUR', currentPrice: 100, quantity: 0, transactions: [tx('2026-01-01', 'BUY', 10), tx('2026-02-01', 'SELL', 10)] };
     const S = { screen: 'stock', accounts: [{ id: 'a1', name: 'PEA', holdings: [h], value: 0 }] };
     dom = makeDom(); toasts = [];
-    api = loadClassic('js/modals/order.js', {
+    api = loadClassic('js/modals/order.ts', {
       globals: {
         ...check, document: dom.document, S, registerModal() {}, toast: m => toasts.push(m), _dayKey: () => '2026-11-23',
         recalcHolding() {}, accTotal: () => 0, renderScreen() {}, refreshMain() {}, renderHoldsHTML() {},

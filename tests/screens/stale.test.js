@@ -7,11 +7,11 @@ const NOW = Date.UTC(2026, 10, 24, 12, 0, 0);
 const S = { currency: 'EUR', accounts: [], watchlist: [], isDemo: false };
 const NAV_BADGES = {};
 const SCREEN_BIND = {};
-const prices = loadClassic('js/services/prices.js', {
+const prices = loadClassic('js/services/prices.ts', {
   globals: { S, FX_RATES: { EUR: 1 }, dbgLog() {}, toast() {}, refreshMain() {} },
   exports: ['priceStale', 'staleHoldings', 'priceAgeLabel', 'quoteTime', 'validQuoteTime'],
 });
-const screen = loadClassic('js/screens/stale.js', {
+const screen = loadClassic('js/screens/stale.ts', {
   globals: {
     S, NAV_BADGES, SCREEN_BIND, staleHoldings: () => prices.staleHoldings(), priceAgeLabel: (t) => prices.priceAgeLabel(t),
     esc: v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`),
@@ -104,16 +104,15 @@ describe('écran « Non synchro »', () => {
 });
 
 describe('raccordement', () => {
-  const html = readFileSync('mon-patrimoine.html', 'utf8');
-  it('écran déclaré, script chargé après shell.js et prices.js, précaché', () => {
+  const html = readFileSync('src/mon-patrimoine.html', 'utf8');
+  it('écran déclaré, script chargé après shell.js et prices.js', () => {
     expect(html).toContain('<div id="s-stale"');
-    const i = html.indexOf('js/screens/stale.js');
-    expect(i).toBeGreaterThan(html.indexOf('js/core/shell.js'));
-    expect(i).toBeGreaterThan(html.indexOf('js/services/prices.js'));
-    expect(readFileSync('sw.js', 'utf8')).toContain("'./js/screens/stale.js'");
+    const i = html.indexOf('js/screens/stale.ts');
+    expect(i).toBeGreaterThan(html.indexOf('js/core/shell.ts'));
+    expect(i).toBeGreaterThan(html.indexOf('js/services/prices.ts'));
   });
   it('le cache local (applyPrices) ne rafraîchit ni priceAt ni quoteAt', () => {
-    const src = readFileSync('js/services/prices.js', 'utf8');
+    const src = readFileSync('src/js/services/prices.ts', 'utf8');
     const apply = src.slice(src.indexOf('function applyPrices'), src.indexOf('function applyPrices') + 400);
     expect(apply).not.toContain('priceAt');
     expect(apply).not.toContain('quoteAt');
@@ -121,7 +120,7 @@ describe('raccordement', () => {
     expect((src.match(/quoteAt ?= ?quote(Time\(|At)/g) || []).length).toBe(3);
   });
   it('écran Compte : la ligne d\'une position non synchro est marquée « ⚠ cours obsolète »', () => {
-    const src = readFileSync('js/screens/account.js', 'utf8');
+    const src = readFileSync('src/js/screens/account.ts', 'utf8');
     expect(src).toContain('const stale   = priceStale(h);');
     expect(src).toContain("⚠ cours obsolète");
   });
@@ -130,7 +129,7 @@ describe('raccordement', () => {
 describe('cours saisi à la main (h.manualPrice)', () => {
   const S2 = { currency: 'EUR', accounts: [], watchlist: [], isDemo: false };
   const recalc = vi.fn();
-  const p2 = loadClassic('js/services/prices.js', {
+  const p2 = loadClassic('js/services/prices.ts', {
     globals: { S: S2, FX_RATES: { EUR: 1 }, dbgLog() {}, toast() {}, refreshMain() {}, recalcHolding: recalc, accTotal: () => 0 },
     exports: ['applyPrices', 'isManualPrice', 'priceStale', 'cgPriceIn', 'cgChangeIn'],
   });
@@ -168,14 +167,14 @@ describe('cours saisi à la main (h.manualPrice)', () => {
     expect(btcEur.currentPrice).toBe(1);
   });
   it('l\'actualisation en ligne ignore les cours saisis à la main (globale et titre seul)', () => {
-    const src = readFileSync('js/services/prices.js', 'utf8');
+    const src = readFileSync('src/js/services/prices.ts', 'utf8');
     expect(src).toContain('const allH = S.accounts.flatMap(a => a.holdings).filter(h => !priceLocked(h));');
     const single = src.slice(src.indexOf('async function fetchTickerPrice'), src.indexOf('await _fetchSinglePrice(yhSym, cgId,'));
     expect(single).toContain('if (isManualPrice(h))');
   });
   it('se règle dans la fiche « Modifier » d\'une position, et se retire', () => {
-    expect(readFileSync('mon-patrimoine.html', 'utf8')).toContain('id="eh-manual-tog"');
-    const src = readFileSync('js/modals/position.js', 'utf8');
+    expect(readFileSync('src/mon-patrimoine.html', 'utf8')).toContain('id="eh-manual-tog"');
+    const src = readFileSync('src/js/modals/position.ts', 'utf8');
     expect(src).toContain("_ehManual=h.manualPrice===true;");
     expect(src).toContain('h.manualPrice=true; }');
     expect(src).toContain('else { delete h.manualPrice; delete h.manualAt; }');
@@ -184,7 +183,7 @@ describe('cours saisi à la main (h.manualPrice)', () => {
 
 describe('finitions SPEC-01b', () => {
   it('écran Compte : l\'âge affiché est celui de la cotation (quoteAt), pas de la réception', () => {
-    const src = readFileSync('js/screens/account.js', 'utf8');
+    const src = readFileSync('src/js/screens/account.ts', 'utf8');
     expect(src).toContain('priceAgeLabel(h.quoteAt)');
     expect(src).not.toContain('priceAgeLabel(h.priceAt)');
   });
@@ -193,7 +192,7 @@ describe('finitions SPEC-01b', () => {
     const renderNav = vi.fn(), renderScreen = vi.fn(), timers = [];
     const S3 = { screen: 'stale', accounts: [], isDemo: false };
     const doc = { hidden: false, addEventListener: (ev, fn) => { listeners[ev] = fn; } };
-    loadClassic('js/screens/stale.js', {
+    loadClassic('js/screens/stale.ts', {
       globals: { S: S3, NAV_BADGES: {}, SCREEN_BIND: {}, document: doc, renderNav, renderScreen, setInterval: (fn, ms) => timers.push(ms), staleHoldings: () => [] },
     });
     expect(timers).toEqual([600000]);
@@ -209,7 +208,7 @@ describe('accueil « À surveiller »', () => {
   it('enregistre une alerte quand des positions ne sont pas synchronisées (si le registre existe)', () => {
     const HOME_WATCH = {};
     let n = 0;
-    loadClassic('js/screens/stale.js', { globals: { S, NAV_BADGES: {}, SCREEN_BIND: {}, HOME_WATCH, staleHoldings: () => Array(n).fill({}) }, exports: [] });
+    loadClassic('js/screens/stale.ts', { globals: { S, NAV_BADGES: {}, SCREEN_BIND: {}, HOME_WATCH, staleHoldings: () => Array(n).fill({}) }, exports: [] });
     expect(HOME_WATCH.stale()).toEqual([]);
     n = 2;
     expect(HOME_WATCH.stale()).toEqual([{ level: 'alert', go: 'stale', text: '2 positions non synchronisées', sub: 'Cours inconnu ou trop ancien' }]);
@@ -217,7 +216,7 @@ describe('accueil « À surveiller »', () => {
 });
 
 describe('cours saisi à la main : rappel de mise à jour', () => {
-  const SY = loadClassic('js/features/symbols.js', { globals: { localStorage: { getItem: () => null, setItem() {} } }, exports: ['manualPriceDue', 'manualAgeLabel', 'MANUAL_PRICE_DAYS'] });
+  const SY = loadClassic('js/features/symbols.ts', { globals: { localStorage: { getItem: () => null, setItem() {} } }, exports: ['manualPriceDue', 'manualAgeLabel', 'MANUAL_PRICE_DAYS'] });
   it('au-delà d\'un mois, ou date de saisie inconnue ; jamais pour un cours en ligne, du cash ou une position soldée', () => {
     expect(SY.MANUAL_PRICE_DAYS).toBe(30);
     expect(SY.manualPriceDue(h({ manualPrice: true, manualAt: NOW - 29 * DAY }), NOW)).toBe(false);

@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 import { LOAN } from '../helpers/loan.js';
 
-// Fenêtre « Remboursement anticipé » : vrais calculs (js/features/early-repay.js), faux DOM.
-const ER = loadClassic('js/features/early-repay.js', { globals: LOAN, exports: ['earlyRepaySim', 'erCompare', 'erBreakEven', 'erSensitivity'] });
+// Fenêtre « Remboursement anticipé » : vrais calculs (js/features/early-repay.ts), faux DOM.
+const ER = loadClassic('js/features/early-repay.ts', { globals: LOAN, exports: ['earlyRepaySim', 'erCompare', 'erBreakEven', 'erSensitivity'] });
 function makeDom() {
   const els = {}, handlers = {}, base = fakeDocument();
   const get = id => (els[id] ??= { id, value: '', innerHTML: '', classList: { on: new Set(), add(c) { this.on.add(c); }, remove(c) { this.on.delete(c); }, toggle(c, f) { f ? this.on.add(c) : this.on.delete(c); } },
@@ -16,7 +16,7 @@ describe('fenêtre remboursement anticipé', () => {
   let dom, api, amort;
   beforeEach(() => {
     dom = makeDom(); amort = [];
-    api = loadClassic('js/screens/early-repay.js', {
+    api = loadClassic('js/screens/early-repay.ts', {
       globals: { ...LOAN, ...ER, document: dom.document, registerModal() {}, esc: s => String(s), masked: v => v.toFixed(2), fmtDate: d => d,
         _dayKey: () => '2026-11-26', openLoanAmort: (t, s) => amort.push([t, s]) },
       exports: ['openEarlyRepay', 'closeEarlyRepay'],

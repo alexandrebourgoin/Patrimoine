@@ -38,6 +38,8 @@ describe('loanSchedule', () => {
   });
   it('1re échéance par défaut, et crédit incomplet → null', () => {
     expect(loanSchedule(L({ first: undefined }), '2025-02-11', '2025-01-01').rows[0].date).toBe('2025-02-11');
+    expect(loanSchedule(L({ first: undefined }), null, '2025-01-01')).toBeNull();
+    expect(loanSchedule(L({ years: 0.01 }), null, '2025-01-01')).toBeNull();
     expect(loanSchedule(null, '2025-01-01', '2025-01-01')).toBeNull();
     expect(loanSchedule(L({ years: 0 }), '2025-01-01', '2025-01-01')).toBeNull();
   });

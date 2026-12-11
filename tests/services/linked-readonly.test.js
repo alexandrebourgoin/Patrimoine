@@ -14,7 +14,7 @@ function fakeStorage(init = {}) {
   };
 }
 const toasts = [];
-const L = loadClassic('js/services/linked.js', {
+const L = loadClassic('js/services/linked.ts', {
   globals: { S: { accounts: [] }, toast: m => toasts.push(m) },
   exports: ['LINKED_SERVICES', 'linkedKeysSave', 'linkedKeysAll', 'linkedKeysPrune', 'linkedMask', 'accReadOnly', 'linkedGuard'],
 });
@@ -38,14 +38,14 @@ describe('clés des comptes liés', () => {
     expect(L.linkedMask('')).toBe('');
   });
   it('« Supprimer tous les comptes » efface aussi les clés', () => {
-    const src = readFileSync('js/screens/settings.js', 'utf8');
+    const src = readFileSync('src/js/screens/settings.ts', 'utf8');
     const reset = src.slice(src.indexOf("#js-reset-all"), src.indexOf('location.reload()', src.indexOf("#js-reset-all")));
     expect(reset).toContain('linkedKeysPrune([])');
   });
 });
 
 describe('restauration d\'une sauvegarde : clés orphelines retirées', () => {
-  const bk = (storage) => loadClassic('js/features/backup.js', {
+  const bk = (storage) => loadClassic('js/features/backup.ts', {
     globals: { S: { isDemo: false }, toast() {}, openConfirm() {}, registerModal() {}, linkedKeysPrune: L.linkedKeysPrune },
     exports: ['restoreBackup'],
   });
@@ -74,29 +74,29 @@ describe('compte lié : lecture seule côté données', () => {
   });
   it('chaque point d\'entrée d\'écriture appelle le garde', () => {
     const entries = {
-      'js/modals/cashflow.js': 'function openCfModal',
-      'js/modals/cash-adjust.js': 'function openCashAdjust',
-      'js/modals/order.js': 'function openEditTx',
-      'js/modals/position.js': 'function openEditHolding',
+      'js/modals/cashflow.ts': 'function openCfModal',
+      'js/modals/cash-adjust.ts': 'function openCashAdjust',
+      'js/modals/order.ts': 'function openEditTx',
+      'js/modals/position.ts': 'function openEditHolding',
     };   // l'import CSV a son propre refus (csv-import.js, testé dans csv-import-linked.test.js)
     for (const [f, sig] of Object.entries(entries)) {
-      const src = readFileSync(f, 'utf8'), i = src.indexOf(sig);
+      const src = readFileSync('src/' + f, 'utf8'), i = src.indexOf(sig);
       expect(i, f).toBeGreaterThan(-1);
       expect(src.slice(i, i + 700), f).toContain('linkedGuard');
     }
-    const order = readFileSync('js/modals/order.js', 'utf8');
+    const order = readFileSync('src/js/modals/order.ts', 'utf8');
     expect(order.slice(order.indexOf('function openAddOrder'), order.indexOf('function openAddOrder') + 300)).toContain('linkedGuard');
   });
   it('l\'import CSV ne propose pas les comptes synchronisés', () => {
-    const src = readFileSync('js/services/csv-import.js', 'utf8');
-    const m = loadClassic('js/services/csv-import.js', { globals: { S: { accounts: [] }, esc: s => String(s) }, exports: ['csvAccountOptionsHTML'] });
+    const src = readFileSync('src/js/services/csv-import.ts', 'utf8');
+    const m = loadClassic('js/services/csv-import.ts', { globals: { S: { accounts: [] }, esc: s => String(s) }, exports: ['csvAccountOptionsHTML'] });
     const html = m.csvAccountOptionsHTML([{ id: 'a', name: 'PEA' }, { id: 'e', name: 'eToro', sync: { provider: 'etoro' } }], null);
     expect(html).toContain('PEA');
     expect(html).not.toContain('eToro');
     expect(html).toContain('__new__');
   });
   it('la création d\'un compte lié est annulée si la fiche est fermée pendant la connexion', () => {
-    const src = readFileSync('js/screens/linked.js', 'utf8');
+    const src = readFileSync('src/js/screens/linked.ts', 'utf8');
     const i = src.indexOf('await svc.sync(acc, { keys: _accLink.keys');
     expect(src.slice(i, i + 500)).toContain("classList.contains('show')");
   });

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 import { LOAN } from '../helpers/loan.js';
 
-const calc = loadClassic('js/features/realestate-calc.js', { globals: LOAN, exports: ['immoCalc'] });
-const W = loadClassic('js/features/wealth.js', {
+const calc = loadClassic('js/features/realestate-calc.ts', { globals: LOAN, exports: ['immoCalc'] });
+const W = loadClassic('js/features/wealth.ts', {
   globals: calc,
   exports: ['wealthProperties', 'wealthBreakdown', 'accPocket', 'analysisData'],
 });
@@ -146,9 +146,9 @@ describe('cas de référence des captures : comptes financiers 102 738,83 € + 
 });
 
 describe('autres crédits dans le patrimoine', () => {
-  const LOAN = loadClassic('js/features/loan-calc.js', { exports: ['loanSchedule', 'loanAddMonths'] });
-  const CR = loadClassic('js/features/credits.js', { globals: LOAN, exports: ['creditTotals', 'creditSchedule'] });
-  const W2 = loadClassic('js/features/wealth.js', { globals: { ...calc, ...CR }, exports: ['wealthBreakdown'] });
+  const LOAN = loadClassic('js/features/loan-calc.ts', { exports: ['loanSchedule', 'loanAddMonths'] });
+  const CR = loadClassic('js/features/credits.ts', { globals: LOAN, exports: ['creditTotals', 'creditSchedule'] });
+  const W2 = loadClassic('js/features/wealth.ts', { globals: { ...calc, ...CR }, exports: ['wealthBreakdown'] });
   const credit = (o = {}) => ({ id: 'c1', name: 'Auto', kind: 'auto', amount: 12000, rate: 0, years: 4, signDate: '2026-10-22', ...o });
   it('seule ma part du capital restant dû est déduite du patrimoine net ; le brut ne change pas', () => {
     const full = W2.wealthBreakdown([acc({ value: 20000 })], [], TODAY, [credit()]);
@@ -181,8 +181,8 @@ describe('quotes-parts dans le patrimoine (E04, E05)', () => {
 });
 
 describe('part d un compte : seulement pour les types détenus à plusieurs', () => {
-  const rules = loadClassic('js/features/account-rules.js', { exports: ['accJointAllowed'] });
-  const W2 = loadClassic('js/features/wealth.js', { globals: { ...calc, ...rules }, exports: ['accShare'] });
+  const rules = loadClassic('js/features/account-rules.ts', { exports: ['accJointAllowed'] });
+  const W2 = loadClassic('js/features/wealth.ts', { globals: { ...calc, ...rules }, exports: ['accShare'] });
   it('compte-titres joint à 50 % : 0,5 ; PEA ou livret avec une part saisie avant : compté à 100 %', () => {
     expect(W2.accShare({ type: 'Compte-Titres Ordinaire', share: 50 })).toBe(0.5);
     expect(W2.accShare({ type: "Plan d'Épargne en Actions (PEA)", share: 50 })).toBe(1);
@@ -191,7 +191,7 @@ describe('part d un compte : seulement pour les types détenus à plusieurs', ()
 });
 
 describe('grande classe « Fonds euros »', () => {
-  const FE = loadClassic('js/features/wealth.js', { globals: calc, exports: ['analysisData', 'isFondsEuros'] });
+  const FE = loadClassic('js/features/wealth.ts', { globals: calc, exports: ['analysisData', 'isFondsEuros'] });
   const av = { id: 'av', type: 'Assurance-Vie', value: 100, holdings: [
     { name: 'Fonds Euros', type: 'Obligation', sector: 'Fonds euros', valueRef: 70 },
     { name: 'Amundi EM', type: 'ETF', valueRef: 25 },

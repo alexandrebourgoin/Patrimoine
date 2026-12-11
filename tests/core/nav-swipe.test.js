@@ -5,7 +5,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 describe('ordre de balayage = barre du bas', () => {
   const calls = [];
   const S = { assistantEnabled: false, navItems: ['dashboard', 'analysis', 'refresh', 'dca', 'comptes'], screen: 'dca' };
-  const sh = loadClassic('js/core/shell.js', {
+  const sh = loadClassic('js/core/shell.ts', {
     globals: { S, assistantAlertCount: () => 0, NAV_SCREENS: ['dashboard', 'comptes', 'recherche', 'analysis'], go: (k, d) => calls.push([k, d]) },
     exports: ['navSwipeOrder', 'runShortcut'],
   });

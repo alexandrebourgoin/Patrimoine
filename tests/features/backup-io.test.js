@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-// Interface de la sauvegarde (js/features/backup.js, partie basse du fichier) : enregistrement du fichier (partage,
+// Interface de la sauvegarde (js/features/backup.ts, partie basse du fichier) : enregistrement du fichier (partage,
 // « Enregistrer sous », téléchargement), restauration depuis un fichier choisi, rappel à l'ouverture, câblage des boutons.
 // La logique pure (buildBackup, parseBackup, restoreBackup, dates) est dans backup.test.js ; backupTargets dans backup-targets.test.js.
 
@@ -55,7 +55,7 @@ function make({ storage = fakeStorage({ 'patrimoine-accounts': '{"accounts":[{"i
     toast: vi.fn(), renderScreen: vi.fn(), registerModal: vi.fn(),
     openConfirm: vi.fn((msg, cb, label) => { hold.msg = msg; hold.confirm = cb; hold.label = label; }),
   };
-  const m = loadClassic('js/features/backup.js', {
+  const m = loadClassic('js/features/backup.ts', {
     globals: { S, APP_VERSION: '1.11.200', localStorage: storage, document, location, navigator: { ...navigatorOverrides }, window: { ...windowOverrides },
       FileReader: makeFileReader(readerFails), ...fns, ...extra },
     exports: ['saveBackupFile', 'backupTo', 'restoreBackupFromFile', 'backupFileName', 'maybeRemindBackup', 'openBackupReminder', 'closeBackupReminder',
@@ -71,7 +71,7 @@ it('exporte le mouvement encore en mémoire après un refus du stockage', async 
   let file;
   const t = make({ storage, navigatorOverrides: { share: async data => { [file] = data.files; } },
     extra: { STORE_ACCOUNTS: 'patrimoine-accounts', activeAccountsRecord: () => api.activeAccountsRecord() } });
-  const api = loadClassic('js/core/storage.js', {
+  const api = loadClassic('js/core/storage.ts', {
     globals: { S: t.S, localStorage: storage, toast: t.toast }, exports: ['saveAccounts', 'activeAccountsRecord'],
   });
   t.S.accounts = [{ id: 'a', cashflows: [{ id: 'virement', amount: 25 }] }];

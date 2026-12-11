@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const P = loadClassic('js/features/account-perf.js', {
+const P = loadClassic('js/features/account-perf.ts', {
   globals: { PU: globalThis.PU },
   exports: ['accFlows', 'accPerfFlows', 'accPerfInfo', 'accPerfPeriod', 'accPerfSummary', 'accPerfPct', 'accValueOnDay'],
 });
@@ -76,6 +76,12 @@ describe('accPerfPeriod : performance pondérée des flux (Dietz modifié)', () 
     const r = P.accPerfPeriod(acc([dep('2025-01-01', 1000), dep('2025-07-02', 1000)]), '2025-01-01', 0, true, ctx('2026-01-01', 2200));
     expect(r.gain).toBeCloseTo(200, 8);
     expect(r.pct).toBeCloseTo(200 / 1500 * 100, 0);
+  });
+  it('pondère un retrait en dollars à mi-période après conversion, y compris le 29 février', () => {
+    const a = acc([wit('2024-02-29', 216, { ccy: 'USD' })]);
+    const result = P.accPerfPeriod(a, '2024-02-28', 1000, false, ctx('2024-03-01', 890));
+    expect(result.gain).toBeCloseTo(90, 10);
+    expect(result.pct).toBeCloseTo(10, 10);
   });
   it('un retrait réduit le dénominateur et le gain est calculé après retrait', () => {
     const r = P.accPerfPeriod(acc([dep('2025-01-01', 1000), wit('2025-07-02', 500)]), '2025-01-01', 0, true, ctx('2026-01-01', 650));

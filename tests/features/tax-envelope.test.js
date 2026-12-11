@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 import { LOAN } from '../helpers/loan.js';
 
-const P = loadClassic('js/features/account-perf.js', { globals: { PU: globalThis.PU }, exports: ['accFlows', '_apDay'] });
-const R = loadClassic('js/features/account-rules.js', { exports: ['ACCOUNT_TYPES'] });
-const T = loadClassic('js/features/tax-envelope.js', {
+const P = loadClassic('js/features/account-perf.ts', { globals: { PU: globalThis.PU }, exports: ['accFlows', '_apDay'] });
+const R = loadClassic('js/features/account-rules.ts', { exports: ['ACCOUNT_TYPES'] });
+const T = loadClassic('js/features/tax-envelope.ts', {
   globals: { ...LOAN, accFlows: P.accFlows, _apDay: P._apDay },
   exports: ['TAX_ENVELOPES', 'taxEnvelopeProblems', 'taxEnvelopeInfo', 'taxMilestonesSoon'],
 });

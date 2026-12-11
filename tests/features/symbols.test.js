@@ -1,3 +1,4 @@
+import { readClassicScript } from '../../scripts/read-classic-script.js';
 // Cotations choisies par l'utilisateur : mémorisées par ticker, valables partout, sauvegardées
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -7,7 +8,7 @@ function fakeStorage(init = {}) {
   const m = new Map(Object.entries(init));
   return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), dump: () => Object.fromEntries(m) };
 }
-const SY = loadClassic('js/features/symbols.js', {
+const SY = loadClassic('js/features/symbols.ts', {
   globals: { localStorage: fakeStorage() },
   exports: ['SYMBOLS_STORE', 'symbolsAll', 'symbolUser', 'symbolSet', 'symbolClear', 'symbolQuery', 'yahooCandidates', 'cgCandidates', 'symbolEntry'],
 });
@@ -91,8 +92,8 @@ describe('crypto dans la devise de la position', () => {
 
 describe('le choix vaut pour toute l\'app', () => {
   const st = fakeStorage();
-  const S = loadClassic('js/features/symbols.js', { globals: { localStorage: st }, exports: ['symbolSet', 'symbolUser'] });
-  const D = loadClassic('js/data/securities.js', { globals: { symbolUser: t => S.symbolUser(t, st) }, exports: ['yahooSymbolFor', 'cgIdFor'] });
+  const S = loadClassic('js/features/symbols.ts', { globals: { localStorage: st }, exports: ['symbolSet', 'symbolUser'] });
+  const D = loadClassic('js/data/securities.ts', { globals: { symbolUser: t => S.symbolUser(t, st) }, exports: ['yahooSymbolFor', 'cgIdFor'] });
   it('symbole Yahoo choisi prioritaire sur la résolution ISIN du holding et la table', () => {
     expect(D.yahooSymbolFor('3CP')).toBe('3CP');
     expect(D.yahooSymbolFor('3CP', 'XIA.DE')).toBe('XIA.DE');
@@ -108,7 +109,7 @@ describe('le choix vaut pour toute l\'app', () => {
 });
 
 describe('fiche du titre : source du cours et accès direct à « Trouver le cours »', () => {
-  const X = loadClassic('js/features/symbols.js', { globals: { localStorage: fakeStorage() }, exports: ['symbolSourceInfo'] });
+  const X = loadClassic('js/features/symbols.ts', { globals: { localStorage: fakeStorage() }, exports: ['symbolSourceInfo'] });
   const deps = (o = {}) => ({ stale: () => false, user: () => null, yahoo: (t, ov) => ov || t, cg: t => (t === 'BTC' ? 'bitcoin' : null), ...o });
   it('cours non synchronisé (import CSV, titre inconnu) : « Trouver le cours »', () => {
     expect(X.symbolSourceInfo({ ticker: '3CP', type: 'Action' }, deps({ stale: () => true }))).toEqual({ state: 'stale', text: 'Cours non synchronisé', action: 'Trouver le cours' });
@@ -125,17 +126,17 @@ describe('fiche du titre : source du cours et accès direct à « Trouver le cou
     expect(X.symbolSourceInfo({ ticker: 'EUR', type: 'Cash' }, deps())).toBe(null);
   });
   it('branché sur la fiche du titre ; un choix rafraîchit la fiche', () => {
-    const stock = readFileSync('js/screens/stock.js', 'utf8');
+    const stock = readFileSync('src/js/screens/stock.ts', 'utf8');
     expect(stock).toContain('symbolSourceInfo(h)');
     expect(stock).toContain('openSymbolSheet(a,hh,');
-    const stale = readFileSync('js/screens/stale.js', 'utf8');
+    const stale = readFileSync('src/js/screens/stale.ts', 'utf8');
     expect(stale.match(/S\.screen === 'stock'\) renderScreen\(S\.screen\)/g).length).toBe(2);   // changer de titre, cours saisi
     expect(stale).toContain("if (!done && ['stale', 'stock', 'account'].includes(S.screen))");   // choisir une cotation (_symRerender)
   });
 });
 
 describe('changer de titre : toute la position change, pas la cotation de l\'ancien ticker', () => {
-  const R = loadClassic('js/features/symbols.js', { globals: { localStorage: fakeStorage() }, exports: ['symbolRetitle', 'symbolCountryOf'] });
+  const R = loadClassic('js/features/symbols.ts', { globals: { localStorage: fakeStorage() }, exports: ['symbolRetitle', 'symbolCountryOf'] });
   const total = { id: 'h1', ticker: 'TTE', name: 'TotalEnergies', type: 'Action', country: 'France', sector: 'Énergie', currency: 'EUR' };
   const ai = { kind: 'yahoo', id: 'AI.PA', ticker: 'AI', type: 'Action', name: 'Air Liquide', place: 'Paris', currency: 'EUR', price: 160 };
   const DB = { AI: { name: 'Air Liquide', type: 'Action', country: 'France', sector: 'Industrie', currency: 'EUR' } };
@@ -162,8 +163,8 @@ describe('changer de titre : toute la position change, pas la cotation de l\'anc
       .toBe('PEA : actions européennes uniquement');
   });
   it('branché : fiche du titre synchronisé → mode « retitle » ; seule la cotation du NOUVEAU ticker est mémorisée', () => {
-    expect(readFileSync('js/screens/stock.js', 'utf8')).toContain("openSymbolSheet(a,hh,symbolSourceInfo(hh)?.state==='live'?'retitle':'')");
-    const st = readFileSync('js/screens/stale.js', 'utf8');
+    expect(readFileSync('src/js/screens/stock.ts', 'utf8')).toContain("openSymbolSheet(a,hh,symbolSourceInfo(hh)?.state==='live'?'retitle':'')");
+    const st = readClassicScript('src/js/screens/stale.ts');
     const fn = st.slice(st.indexOf('function symbolSheetRetitle'), st.indexOf('function symbolSheetManual'));
     expect(fn).toContain('symbolSet(h.ticker, symbolEntry(c));');
     expect(fn.indexOf('Object.assign(h, r.fields)')).toBeLessThan(fn.indexOf('symbolSet(h.ticker'));
@@ -173,7 +174,7 @@ describe('changer de titre : toute la position change, pas la cotation de l\'anc
 
 describe('ajout de position : la cotation choisie remplit aussi le pays', () => {
   it('base des titres, sinon place de cotation', () => {
-    const pos = readFileSync('js/modals/position.js', 'utf8');
+    const pos = readFileSync('src/js/modals/position.ts', 'utf8');
     const fn = pos.slice(pos.indexOf('function pickCandidate'), pos.indexOf("tickerInp.addEventListener('input'"));
     expect(fn).toContain('(db&&db.country)||symbolCountryOf(c)');
     expect(fn).toContain("document.getElementById('pos-country').value=ctry");
@@ -181,10 +182,10 @@ describe('ajout de position : la cotation choisie remplit aussi le pays', () => 
 });
 
 describe('« Changer de titre » vers une autre devise : la confirmation passe devant (une seule fenêtre à la fois)', () => {
-  // Boîte de confirmation réelle (js/modals/confirm.js) avec un DOM minimal
+  // Boîte de confirmation réelle (js/modals/confirm.ts) avec un DOM minimal
   function confirmBox() {
     const els = {}, el = id => (els[id] ||= { id, textContent: '', handlers: {}, classList: { on: new Set(), add(c) { this.on.add(c); }, remove(c) { this.on.delete(c); }, toggle(c, v) { v ? this.on.add(c) : this.on.delete(c); } }, addEventListener(t, f) { this.handlers[t] = f; } });
-    const api = loadClassic('js/modals/confirm.js', { globals: { document: { getElementById: el }, haptic() {}, registerModal() {} }, exports: ['openConfirm', 'closeConfirm'] });
+    const api = loadClassic('js/modals/confirm.ts', { globals: { document: { getElementById: el }, haptic() {}, registerModal() {} }, exports: ['openConfirm', 'closeConfirm'] });
     return { ...api, el, click: id => el(id).handlers.click() };
   }
   it('annuler (bouton, fond ou retour) appelle siAnnulé ; valider ne l\'appelle pas', () => {
@@ -200,7 +201,7 @@ describe('« Changer de titre » vers une autre devise : la confirmation passe d
     c.click('confirm-cancel'); expect([ok, ko]).toEqual([1, 2]);
   });
   it('la fenêtre « Trouver le cours » se masque avant la confirmation et revient si on annule', () => {
-    const st = readFileSync('js/screens/stale.js', 'utf8');
+    const st = readClassicScript('src/js/screens/stale.ts');
     const fn = st.slice(st.indexOf('function symbolSheetRetitle'), st.indexOf('function symbolSheetManual'));
     const acc = { id: 'a1', holdings: [{ id: 'h1', ticker: 'TTE', name: 'Total', currency: 'EUR' }] };
     const shown = [], confirms = [];

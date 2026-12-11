@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import '../../utils.js';
+import '../../src/utils.ts';
 import { loadClassic, fakeDocument } from '../helpers/load-classic.js';
 
-// Modales de compte et de position avec les VRAIES règles (js/features/account-rules.js).
-const rules = loadClassic('js/features/account-rules.js', {
+// Modales de compte et de position avec les VRAIES règles (js/features/account-rules.ts).
+const rules = loadClassic('js/features/account-rules.ts', {
   exports: ['ACCOUNT_TYPES', 'ACCOUNT_TYPE_GROUPS', 'accountRulesProblems', 'allowedAssetTypes', 'assetTypeError', 'accTypeViolations', 'accCurrencyForType', 'assetTypeOptions', 'accJointAllowed', 'accTypeLimitError', 'accTypeLimitProblems', 'accDefaultName', 'accApplyTypeChange', 'accToReclassify', 'accTypeBlockReason'],
 });
-const wealthF = loadClassic('js/features/wealth.js', { globals: { ...rules }, exports: ['accShare'] });
-const cashPockets = loadClassic('js/features/cash-pockets.js', { globals: { PU: globalThis.PU }, exports: ['cfStampCcy'] });
-const taxEnv = loadClassic('js/features/tax-envelope.js', { exports: ['TAX_ENVELOPES', 'taxEnvelopeProblems'] });
-const accPerf = loadClassic('js/features/account-perf.js', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
-const savings = loadClassic('js/features/savings.js', { globals: { ...taxEnv, ...accPerf },
+const wealthF = loadClassic('js/features/wealth.ts', { globals: { ...rules }, exports: ['accShare'] });
+const cashPockets = loadClassic('js/features/cash-pockets.ts', { globals: { PU: globalThis.PU }, exports: ['cfStampCcy'] });
+const taxEnv = loadClassic('js/features/tax-envelope.ts', { exports: ['TAX_ENVELOPES', 'taxEnvelopeProblems'] });
+const accPerf = loadClassic('js/features/account-perf.ts', { globals: { PU: globalThis.PU }, exports: ['accFlows'] });
+const savings = loadClassic('js/features/savings.ts', { globals: { ...taxEnv, ...accPerf },
   exports: ['SAVINGS_RATES', 'isSavingsType', 'isSavingsAccount', 'savingsRateInput', 'savingsOpeningFlows', 'savingsSummary', 'savingsCeiling', 'savingsDepositError'] });
 const PEA = "Plan d'Épargne en Actions (PEA)", CTO = 'Compte-Titres Ordinaire';
 
@@ -30,7 +30,7 @@ describe('modale de compte : devise et type', () => {
     S = { currency: 'EUR', screen: 'comptes', accounts };
     dom = makeDom(); toasts = []; calls = { main: 0, saved: 0 };
     for (const id of ['acc-currency', 'rename-acc-currency']) dom.els[id] = { ...dom.document.getElementById(id), options: opts('EUR', 'USD', 'CHF', 'GBP', 'JPY') };
-    api = loadClassic('js/modals/account.js', {
+    api = loadClassic('js/modals/account.ts', {
       globals: {
         ...rules, ...wealthF, ...cashPockets, ...taxEnv, ...savings, S, document: dom.document, PU: globalThis.PU, esc: s => String(s), setAccIcon() {}, closeIconPicker() {}, toast: m => toasts.push(m),
         refreshMain() { calls.main++; }, saveAccounts() { calls.saved++; }, accTotal: () => 1, renderScreen() {}, _dayKey: () => '2026-11-24',
@@ -244,7 +244,7 @@ describe('modale de position : types d\'actifs du compte', () => {
     dom = makeDom(); toasts = [];
     const types = () => opts('Action', 'ETF', 'Obligation', 'Cash', 'Crypto');
     for (const id of ['pos-type', 'eh-type']) dom.els[id] = { ...dom.document.getElementById(id), options: types(), value: 'Action' };
-    api = loadClassic('js/modals/position.js', {
+    api = loadClassic('js/modals/position.ts', {
       globals: {
         ...rules, S, document: dom.document, SECURITIES_DB: {}, toast: m => toasts.push(m), esc: s => String(s), toRefCcy: v => v, accTotal: () => 1,
         refreshMain() {}, saveAccounts() {}, recalcHolding() {}, renderHoldsHTML() {}, renderScreen() {}, registerModal() {}, fetchTickerPrice() {}, resolveTickerOnline: async () => null,

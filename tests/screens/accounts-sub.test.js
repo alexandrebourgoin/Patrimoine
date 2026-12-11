@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
-const A = loadClassic('js/screens/accounts.js', {
+const A = loadClassic('js/screens/accounts.ts', {
   globals: { SCREEN_BIND: {}, ACCOUNT_TYPE_INFO: { 'PEA-PME': {}, 'Livret A': {}, 'Compte courant': {} }, isSavingsAccount: a => a.type === 'Livret A' || a.type === 'Compte courant' },
   exports: ['accListSub'],
 });
@@ -25,8 +25,8 @@ describe('liste des comptes : sous-titre', () => {
 });
 
 describe('Livret A et LDDS : mêmes informations, taux saisi ou non', () => {
-  const SV = loadClassic('js/features/savings.js', { globals: { TAX_ENVELOPES: {}, accFlows: () => [] }, exports: ['savingsRate'] });
-  const B = loadClassic('js/screens/accounts.js', {
+  const SV = loadClassic('js/features/savings.ts', { globals: { TAX_ENVELOPES: {}, accFlows: () => [] }, exports: ['savingsRate'] });
+  const B = loadClassic('js/screens/accounts.ts', {
     globals: { SCREEN_BIND: {}, ACCOUNT_TYPE_INFO: { 'Livret A': {}, LDDS: {} }, isSavingsAccount: a => ['Livret A', 'LDDS'].includes(a.type), ...SV },
     exports: ['accListSub'],
   });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Migration guidée des comptes dont le type a été retiré de la liste (26/11/2026)
-const R = loadClassic('js/features/account-rules.js', {
+const R = loadClassic('js/features/account-rules.ts', {
   exports: ['ACCOUNT_TYPES', 'accTypeRetired', 'accRetiredHint', 'accToReclassify', 'accApplyTypeChange'],
 });
 const RETIRED = ['SCPI / Immobilier', 'Métaux précieux', 'Compte à terme'];

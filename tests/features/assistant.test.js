@@ -4,7 +4,7 @@ import { loadClassic } from '../helpers/load-classic.js';
 // Le moteur reçoit S en argument ; seuls accCash et fmtPct sont des globales de l'appli (injectées ici).
 const fmtPct = v => (v >= 0 ? '+' : '') + v.toFixed(1) + ' %';
 const GS = {}; // « S » global lu par assistantAlertCount()
-const { analyzePortfolio, assistantAlertCount } = loadClassic('js/features/assistant.js', {
+const { analyzePortfolio, assistantAlertCount } = loadClassic('js/features/assistant.ts', {
   globals: { S: GS, accCash: a => a.cash || 0, fmtPct },
   exports: ['analyzePortfolio', 'assistantAlertCount'],
 });

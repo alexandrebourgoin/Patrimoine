@@ -1,10 +1,23 @@
 {
   "type": "module",
   "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.worker.json",
+    "build": "vite build",
+    "build:proxy": "tsc -p worker/tsconfig.json",
+    "preview": "vite preview",
     "test": "vitest run",
+    "test:browser": "vite . --open /tests/tests.html",
     "test:watch": "vitest"
   },
   "devDependencies": {
+    "rolldown": "^1.2.19",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
     "vitest": "^5.1.2"
+  },
+  "private": true,
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
   }
 }
