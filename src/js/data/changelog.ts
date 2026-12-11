@@ -2,6 +2,10 @@
 // La clé doit correspondre à APP_VERSION (version.ts). Sans entrée pour la version courante, aucun popup.
 
 const CHANGELOG: Record<string, { type: string; text: string }[]> = {
+  '1.11.139': [
+    { type:'new', text:"Accueil : des confettis quand ton patrimoine net franchit un nouveau palier rond (50 000 €, 100 000 €, 150 000 €…). Chaque palier n'est fêté qu'une fois ; rien en mode démo, et le montant reste masqué en mode discret." },
+    { type:'new', text:"Un petit secret se cache dans Réglages, à la ligne « Version »…" },
+  ],
   '1.11.137': [
     { type:'new', text:"Comptes : regroupement au choix, par type de compte ou par établissement, avec le total de chaque groupe." },
     { type:'improve', text:"Comptes : regroupement et « Tout replier / Tout déplier » sont des boutons en haut de l'écran, à côté de liste / grille." },

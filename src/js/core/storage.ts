@@ -78,6 +78,8 @@ function saveSettings() {
       lockFails:   S.lockFails,
       lockUntil:   S.lockUntil,
       fmpApiKey:   S.fmpApiKey,
+      milestone:   S.milestone,
+      milestoneCcy: S.milestoneCcy,
     }));
     return true;
   } catch(e) { return _saveFailed('Réglages'); }
@@ -161,6 +163,9 @@ function loadData() {
       if (s.lockFails !== undefined)   S.lockFails   = s.lockFails;
       if (s.lockUntil !== undefined)   S.lockUntil   = s.lockUntil;
       if (s.fmpApiKey)              S.fmpApiKey   = s.fmpApiKey;
+      if (typeof s.milestone === 'number' && Number.isFinite(s.milestone) && s.milestone >= 0 && typeof s.milestoneCcy === 'string') {
+        S.milestone = s.milestone; S.milestoneCcy = s.milestoneCcy;
+      }
     }
     if (legacy !== null) {
       if (rawAccounts === null) localStorage.setItem(STORE_ACCOUNTS, JSON.stringify(a));

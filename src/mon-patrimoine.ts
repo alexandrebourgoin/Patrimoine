@@ -140,6 +140,8 @@ interface AppState {
   _debugLog: string[];
   _tdOffset: number;
   lastDcaBooking?: string | null;
+  milestone?: number;       // plus haut palier de patrimoine net déjà atteint (js/features/celebrate.ts)
+  milestoneCcy?: string;    // devise dans laquelle ce palier a été mesuré
 }
 
 const S: AppState = {

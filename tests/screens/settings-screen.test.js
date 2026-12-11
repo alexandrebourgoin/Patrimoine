@@ -40,6 +40,7 @@ function make({ S: s = {}, bioOk = false, crypto = true, armed = false, due = fa
     applyTheme: rec('applyTheme'), _bgPrivacySync: rec('_bgPrivacySync'), _bgShield: rec('_bgShield'), _idleReset: rec('_idleReset'),
     lockEnable: vi.fn(cb => { calls.push(['lockEnable']); cb(); }), lockDisable: vi.fn(cb => { calls.push(['lockDisable']); cb(); }), lockChange: vi.fn(cb => { calls.push(['lockChange']); cb(); }),
     lockResetCode: vi.fn(cb => { calls.push(['lockResetCode']); cb(); }), bioRegister: vi.fn(async () => 'bio-id'),
+    versionEggTap: rec('versionEggTap'),
     openFxModal: rec('openFxModal'), openChangelogModal: rec('openChangelogModal'), forceAppUpdate: rec('forceAppUpdate'), _copyText: rec('_copyText'), HOME_WATCH: {},
   };
   const m = loadClassic('js/screens/settings.ts', { globals: g, exports: ['renderSettings', 'renderFxModalRows', 'fxSubText'] });
@@ -293,6 +294,12 @@ describe('écran Réglages : binding général', () => {
     const t = make().mount();
     t.q('#js-fx-row').click(); t.q('#js-open-changelog').click(); t.q('#js-force-update').click();
     expect(t.names()).toEqual(['openFxModal', 'openChangelogModal', 'forceAppUpdate']);
+  });
+  it('ligne « Version » : chaque appui est transmis au clin d\'œil caché, sans autre effet', () => {
+    const t = make().mount();
+    expect(t.q('#js-about').textContent).toContain('Version 9.9.9');
+    t.q('#js-about').click(); t.q('#js-about').click();
+    expect(t.names()).toEqual(['versionEggTap', 'versionEggTap']);
   });
   it('clés API : rognées, enregistrées, message selon présence ou suppression', () => {
     const t = make().mount();
