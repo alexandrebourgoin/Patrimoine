@@ -68,8 +68,8 @@ const GUIDE_ARTICLES: readonly GuideArticle[] = [
   { id: 'fire', title: 'Indépendance financière', sub: 'Quand vos placements paieront vos dépenses', screens: [], open: 'analysis', needs: 'synFireHTML',
     summary: "Le jour où vos placements peuvent payer vos dépenses : il faut environ <b>25 fois vos dépenses annuelles</b> si vous retirez 4 % par an.",
     sections: [
-      { title: 'Le calcul', steps: ["Synthèse › <b>Indépendance financière</b> : indiquez vos dépenses du mois et un taux de retrait (3 à 4 %).", "Capital visé = dépenses de l'année ÷ taux de retrait.", "Le pourcentage compare votre patrimoine financier d'aujourd'hui à ce capital visé.", "L'épargne du mois reprend votre investissement programmé : l'appli en déduit l'année d'arrivée selon le rendement (2, 4 ou 6 % par an)."] },
-      { tips: ["Un taux de retrait plus bas (3 %) est plus prudent : il demande un capital plus grand.", "Les rendements sont « réels » : après inflation."] },
+      { title: 'Le calcul', steps: ["Synthèse › <b>Indépendance financière</b>, sous la projection : indiquez vos dépenses du mois et un taux de retrait (3 à 4 %).", "Capital visé = dépenses de l'année ÷ taux de retrait.", "Le pourcentage compare votre patrimoine financier d'aujourd'hui à ce capital visé.", "La date d'arrivée vient de <b>Projection et objectifs</b> : même investissement programmé, mêmes rendements. Pour l'avancer, investissez davantage chaque mois."] },
+      { tips: ["Un taux de retrait plus bas (3 %) est plus prudent : il demande un capital plus grand.", "La projection ne compte ni l'inflation ni les impôts : la date prudente est le repère le plus sûr."] },
     ], related: ['synthesis', 'dca', 'glossary'] },
 
   { id: 'lpp', title: 'Frontaliers : 2e pilier', sub: 'LPP, libre passage, certificat', screens: [], open: 'comptes', needs: 'lppCardHTML',
