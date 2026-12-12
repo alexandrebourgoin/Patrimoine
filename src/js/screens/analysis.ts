@@ -255,8 +255,8 @@ function renderAnalysis() {
   ${synMapHTML(d)}
   ${synExpoHTML(d)}
   ${synTargetsHTML(d)}
-  ${typeof synFireHTML === 'function' ? synFireHTML(d) : ''}
-  <details class="syn-fold" id="syn-proj"${_syn.proj ? ' open' : ''}><summary><span><b>Projection et objectifs</b><br><span class="t-sm">${projSub}</span></span></summary>${proj}</details>`;
+  <details class="syn-fold" id="syn-proj"${_syn.proj ? ' open' : ''}><summary><span><b>Projection et objectifs</b><br><span class="t-sm">${projSub}</span></span></summary>${proj}</details>
+  ${typeof synFireHTML === 'function' ? synFireHTML(d) : ''}`;
 }
 
 function _synReadTargets(el: HTMLElement) {
