@@ -5,7 +5,7 @@
 // dcaProjectionBase, dcaProjectionSettings, dcaCapitalProjection, DCA_RETURN_MIN (js/features/dca-calc.ts).
 
 // hors sauvegarde : section ouverte ou non (session)
-const _fire = { open: false };
+const _fire = { open: false, info: false };   // info : explication « i » ouverte
 const _fireMode = () => (S.isDemo ? 'demo' : 'real') as 'demo' | 'real';
 // Dépenses du mois déjà données dans le profil investisseur (s'il existe) : reprises tant qu'aucune n'est saisie ici
 const _fireProfileSpending = () => { const r = (S.user as { risk?: { spending?: number } } | undefined)?.risk; return r && r.spending! > 0 ? r.spending! : null; };
@@ -46,7 +46,10 @@ function synFireHTML(d: { wealth: { financial: number } }) {
     : `${_fireCur(plan.target)} visés, soit ${pct} % aujourd'hui${plan.reach ? ` · ${central ? `atteint vers ${central.year}` : 'pas avant 60 ans'} d'après la projection` : ''}`;
   const rateChips = FIRE_RATES.map(r => `<button class="syn-chip${(plan ? plan.rate : (set.rate ?? 4)) === r ? ' on' : ''}" data-fire-rate="${r}">${_firePct(r)}</button>`).join('');
   const row = (a: string, b: string, strong = true) => `<div class="row" style="justify-content:space-between;gap:10px;font-size:13px;padding:3px 0"><span>${a}</span><span class="t-num"${strong ? ' style="font-weight:700"' : ''}>${b}</span></div>`;
-  const reach = plan && plan.reach && !plan.reached && proj ? `<div class="t-label" style="margin-top:14px">D'après votre projection</div>
+  // Bouton « i » (retour de Julien, 12/12) : pas de paramètre d'inflation ni d'impôt, une explication à la demande
+  const infoBtn = `<button type="button" id="js-fire-info" aria-expanded="${_fire.info}" aria-controls="js-fire-info-txt" aria-label="Ce que le calcul ne compte pas" style="width:18px;height:18px;border-radius:50%;border:1px solid var(--border);background:none;color:var(--text2);font:italic 700 11px/16px Georgia,serif;padding:0;margin-left:6px;cursor:pointer;vertical-align:1px">i</button>`;
+  const infoTxt = `<div id="js-fire-info-txt" class="t-sm" style="line-height:1.5;margin:6px 0;padding:10px 12px;border-radius:10px;background:var(--bg2, rgba(127,127,127,.08));${_fire.info ? '' : 'display:none'}">Calcul volontairement simple. <b>Impôts</b> : non comptés, ils dépendent de la situation de chacun. <b>Inflation</b> : non comptée non plus ; pour raisonner en euros d'aujourd'hui, indiquez dans la projection des rendements nets d'inflation (par exemple 5 % au lieu de 7 % pour 2 % d'inflation). Le repère des 4 % vient d'études sur les marchés américains : un ordre de grandeur, pas une garantie. L'immobilier n'est pas compté.</div>`;
+  const reach = plan && plan.reach && !plan.reached && proj ? `<div class="t-label" style="margin-top:14px">D'après votre projection${infoBtn}</div>${infoTxt}
       <div class="t-sm" style="line-height:1.5;margin:4px 0 6px">Avec ${proj.monthly > 0 ? `votre investissement programmé (${masked(proj.monthly)} par mois)` : 'aucun investissement programmé'} et les rendements de « Projection et objectifs » (autres actifs ${_firePct(proj.set.rr)} par an, liquidités ${_firePct(proj.set.rl)}), le capital visé serait atteint :</div>
       ${row('Central', when(plan.reach.central, true))}
       ${row(`Prudent (${_firePct(Math.max(DCA_RETURN_MIN, proj.set.rr - 3))})`, when(plan.reach.prudent, true), false)}
@@ -69,7 +72,7 @@ function synFireHTML(d: { wealth: { financial: number } }) {
       <div class="form-label" style="margin-top:10px">Taux de retrait</div>
       <div class="syn-chips" style="margin-top:6px">${rateChips}</div>
       ${body}
-      <div class="t-sm" style="margin-top:10px;color:var(--text3);line-height:1.5">Capital visé en euros d'aujourd'hui ; la projection ne compte ni l'inflation ni les impôts : la date prudente est le repère le plus sûr. Le repère des 4 % vient d'études sur les marchés américains : un ordre de grandeur, pas une garantie. Immobilier non compté.</div>
+      ${reach ? '' : `<div class="t-sm" style="margin-top:10px">Ce que le calcul ne compte pas${infoBtn}</div>${infoTxt}`}
     </div></details>`;
 }
 
@@ -84,6 +87,12 @@ function bindFire(el: HTMLElement, rer: () => void) {
     rer();
   };
   box.querySelector<HTMLInputElement>('#js-fire-spending')?.addEventListener('change', () => save());
-  box.querySelector<HTMLElement>('#js-fire-dca')?.addEventListener('click', () => go('dca'));   // le montant se règle dans l'investissement programmé
+  box.querySelector<HTMLElement>('#js-fire-dca')?.addEventListener('click', () => go('dca'));
+  // « i » : ouvre ou ferme l'explication sans redessiner la Synthèse
+  box.querySelector<HTMLElement>('#js-fire-info')?.addEventListener('click', e => {
+    e.preventDefault(); _fire.info = !_fire.info;
+    const t = box.querySelector<HTMLElement>('#js-fire-info-txt'); if (t) t.style.display = _fire.info ? '' : 'none';
+    (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(_fire.info));
+  });   // le montant se règle dans l'investissement programmé
   box.querySelectorAll<HTMLElement>('[data-fire-rate]').forEach(b => b.addEventListener('click', () => save(Number(b.dataset.fireRate))));
 }

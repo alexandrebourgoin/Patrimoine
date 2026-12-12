@@ -44,6 +44,18 @@ describe('section « Indépendance financière » reliée à la projection (12/1
     expect(h).toContain('js-fire-dca');
     expect(h).not.toContain('À 2 % par an');     // plus de rendements propres à la section
   });
+  it('bouton « i » : impôts et inflation non comptés, expliqués à la demande, sans paramètre en plus (12/12)', () => {
+    const h = norm(make({ 'patrimoine-fire-real': '{"spending":4000}' }, { monthly: 1500 }).synFireHTML(W));
+    expect(h).toContain('id="js-fire-info"');
+    expect(h).toContain('aria-expanded="false"');
+    expect(h).toMatch(/id="js-fire-info-txt"[^>]*display:none/);
+    expect(h).toContain('<b>Impôts</b> : non comptés, ils dépendent de la situation de chacun');
+    expect(h).toContain('rendements nets d\'inflation');
+    expect(h).not.toContain('la date prudente est le repère le plus sûr');
+    expect(h).not.toContain('inflation"');   // aucun champ d'inflation
+    // capital déjà atteint : l'explication reste accessible
+    expect(norm(make({ 'patrimoine-fire-real': '{"spending":500}' }).synFireHTML(W))).toContain('Ce que le calcul ne compte pas');
+  });
   it('investir davantage avance la date', () => {
     const y = mo => +norm(make({ 'patrimoine-fire-real': '{"spending":4000}' }, { monthly: mo, projection: { rl: 2, rr: 7 } }).synFireHTML(W)).match(/atteint vers (\d{4})/)[1];
     expect(y(3000)).toBeLessThan(y(500));
