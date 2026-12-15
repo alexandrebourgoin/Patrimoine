@@ -137,9 +137,9 @@ describe('Accueil : profil à revoir (12/12)', () => {
 });
 
 describe('menu Profil : informations personnelles', () => {
-  const mount = () => {
+  const mount = (extra = {}) => {
     const m = loadClassic('js/screens/profile.ts', {
-      globals: { ...risk, S, _syn: syn, SCREEN_BIND: globalThis.__pfBind = {}, _dayKey: () => TODAY, esc: s => globalThis.PU.esc(s), masked: v => v.toFixed(0) + ' €',
+      globals: { ...extra, refreshMain: () => calls.push(['refresh']), ...risk, S, _syn: syn, SCREEN_BIND: globalThis.__pfBind = {}, _dayKey: () => TODAY, esc: s => globalThis.PU.esc(s), masked: v => v.toFixed(0) + ' €',
         synTargetsDefined: t => !!(t && t.set), renderScreen: id => calls.push(['render', id]), go: id => calls.push(['go', id]), back: () => calls.push(['back']),
         saveData: () => calls.push(['save']), toast: m2 => calls.push(['toast', m2]), openConfirm: () => {}, HOME_WATCH: HW, navLabel: () => 'Profil', backBarHTML: () => '' },
       exports: ['renderProfile', '_rp', 'PROFILE_TAX_RESIDENCES'],
@@ -176,5 +176,24 @@ describe('menu Profil : informations personnelles', () => {
     const { m, el } = mount();
     el.querySelector('#rp-start').click();
     expect(m._rp.draft.birthYear).toBe(1980);
+  });
+  it('Préférences : devise d\'affichage EUR / USD / CHF ; un clic change la devise et rafraîchit', () => {
+    S.currency = 'EUR';
+    const { el } = mount();
+    expect(el.querySelectorAll('[data-pf-cur]').map(b => b.getAttribute('data-pf-cur'))).toEqual(['EUR', 'USD', 'CHF']);
+    expect(el.querySelector('[data-pf-cur="EUR"]').getAttribute('class')).toContain(' on');
+    el.querySelector('[data-pf-cur="CHF"]').click();
+    expect(S.currency).toBe('CHF');
+    expect(calls).toContainEqual(['refresh']);
+    expect(calls).toContainEqual(['toast', 'Devise : CHF']);
+  });
+  it('Préférences : passe par la fonction des Réglages quand elle existe', () => {
+    S.currency = 'EUR';
+    const got = [];
+    globalThis.appCurrencySet = c => got.push(c);
+    try { const { el } = mount(); el.querySelector('[data-pf-cur="USD"]').click(); el.querySelector('[data-pf-cur="EUR"]').click(); }
+    finally { delete globalThis.appCurrencySet; }
+    expect(got).toEqual(['USD']);   // même devise : rien
+    expect(S.currency).toBe('EUR');
   });
 });

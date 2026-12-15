@@ -105,14 +105,32 @@ function _pfPersonalHTML() {
     </div>`;
 }
 
+// Préférences : devise d'affichage (Réglages › Devise la propose aussi tant que les deux écrans coexistent)
+const PROFILE_CURRENCIES: readonly string[] = ['EUR', 'USD', 'CHF'];
+function _pfPrefsHTML() {
+  const cur = S.currency || 'EUR';
+  return `<div class="syn-card pf-perso" style="margin-top:12px">
+      <div class="syn-label">Préférences</div>
+      <div class="pf-row"><span>Devise</span><div class="cur-opts" role="group" aria-label="Devise d'affichage">${PROFILE_CURRENCIES.map(c => `<button type="button" class="cur-opt tap${cur === c ? ' on' : ''}" data-pf-cur="${c}">${c}</button>`).join('')}</div></div>
+      <div class="t-sm" style="margin-top:6px">Tous les totaux sont affichés dans cette devise ; chaque compte garde la sienne.</div>
+    </div>`;
+}
+// Change la devise d'affichage : la fonction des Réglages si elle existe (conversion de l'historique), sinon le changement simple
+function profileSetCurrency(ccy: string) {
+  if (!PROFILE_CURRENCIES.includes(ccy) || ccy === (S.currency || 'EUR')) return;
+  const g = globalThis as { appCurrencySet?: (c: string) => void };
+  if (typeof g.appCurrencySet === 'function') { g.appCurrencySet(ccy); return; }
+  S.currency = ccy; refreshMain(); toast('Devise : ' + ccy);
+}
+
 function renderProfile() {
   const rec = _rpRecord();
   const head = backBarHTML('Retour') + `<div class="module-sub" style="padding-top:4px"><b style="font-size:20px;color:var(--text)">${navLabel('profile')}</b></div>`;
   if (_rp.step >= 0 && _rp.step < _RP_STEPS) return head + `<div class="px rp-wrap">${_rpQuestionHTML(_rp.step)}</div>`;
   if (_rp.step === _RP_STEPS) return head + _rpResultHTML(_rp.draft as RiskAnswers, false);
   const inv = '<div class="t-section px" style="margin:18px 0 8px">Profil investisseur</div>';
-  if (rec) return head + _pfPersonalHTML() + inv + _rpResultHTML(rec, true);
-  return head + _pfPersonalHTML() + inv + `<div class="px rp-wrap">
+  if (rec) return head + _pfPersonalHTML() + _pfPrefsHTML() + inv + _rpResultHTML(rec, true);
+  return head + _pfPersonalHTML() + _pfPrefsHTML() + inv + `<div class="px rp-wrap">
     <h2 class="rp-q">Quel investisseur êtes-vous ?</h2>
     <p class="rp-text">5 questions, une minute : votre âge, quand vous aurez besoin de votre argent et comment vous vivez les baisses. On en déduit votre profil et une <b>allocation cible</b> conseillée, que vous pouvez ensuite personnaliser.</p>
     <p class="t-sm">Pas de question de connaissances : seulement votre tolérance au risque.</p>
@@ -166,6 +184,7 @@ SCREEN_BIND.profile = function (el) {
     setUser(risk ? { birthYear: y, risk: { ...risk, id: riskProfileResult(risk, _rpToday()).profile.id } } : { birthYear: y }, 'Année de naissance enregistrée');
     rer();
   });
+  el.querySelectorAll<HTMLButtonElement>('[data-pf-cur]').forEach(b => b.addEventListener('click', () => { profileSetCurrency(b.dataset.pfCur || ''); rer(); }));
   el.querySelector<HTMLSelectElement>('#pf-res')?.addEventListener('change', e => { setUser({ taxResidence: (e.target as HTMLSelectElement).value || undefined }, 'Résidence fiscale enregistrée'); });
   el.querySelector<HTMLInputElement>('#pf-cross')?.addEventListener('change', e => { setUser({ crossBorder: (e.target as HTMLInputElement).checked }, 'Profil enregistré'); });
   el.querySelector<HTMLButtonElement>('#rp-restart')?.addEventListener('click', () => {
