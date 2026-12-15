@@ -366,6 +366,22 @@ function renderSettings() {
 }
 
 
+// Change la devise d'affichage (Réglages, et Profil › Préférences quand il existe)
+function appCurrencySet(ccy: string) {
+  const prevCcy=S.currency||'EUR';
+  S.currency=ccy;
+  // Historique du patrimoine net (relevés sans devise) : converti au taux du jour, sinon la courbe sauterait
+  if(prevCcy!==S.currency&&!S.isDemo){ const k=(FX_RATES[S.currency]||1)/(FX_RATES[prevCcy]||1); saveWealth(loadWealth().map(w=>({...w,v:+(w.v*k).toFixed(2)}))); }
+  // Valeurs converties tout de suite avec les taux connus (sinon seulement à la prochaine actualisation des cours :
+  // les montants gardaient leurs chiffres avec le nouveau symbole), comme après une mise à jour des taux
+  S.accounts.forEach(acc=>{
+    (acc.holdings||[]).forEach(h=>{ h.valueRef=+toRefCcy(h.value||0,h.currency).toFixed(2); h.pnlRef=+toRefCcy(h.pnl||0,h.currency).toFixed(2); });
+    acc.value=accTotal(acc);
+  });
+  refreshMain();
+  toast('Devise : '+S.currency);
+}
+
 SCREEN_BIND.settings = function (el, id) {
     // Retirer le badge de logs sur tous les boutons ⚙
     document.querySelectorAll<HTMLElement>('.log-badge').forEach(b => b.remove());
@@ -424,19 +440,8 @@ SCREEN_BIND.settings = function (el, id) {
     el.querySelector<HTMLDivElement>('#js-csv-btn')?.addEventListener('click',()=>document.getElementById('csv-file').click());
     el.querySelector<HTMLDivElement>('#js-csv-export-btn')?.addEventListener('click',()=>exportCsvFull());
     el.querySelectorAll<HTMLDivElement>('[data-cur]').forEach(b=>b.addEventListener('click',()=>{
-      const prevCcy=S.currency||'EUR';
-      S.currency=b.dataset.cur!;
-      // Historique du patrimoine net (relevés sans devise) : converti au taux du jour, sinon la courbe sauterait
-      if(prevCcy!==S.currency&&!S.isDemo){ const k=(FX_RATES[S.currency]||1)/(FX_RATES[prevCcy]||1); saveWealth(loadWealth().map(w=>({...w,v:+(w.v*k).toFixed(2)}))); }
-      // Valeurs converties tout de suite avec les taux connus (sinon seulement à la prochaine actualisation des cours :
-      // les montants gardaient leurs chiffres avec le nouveau symbole), comme après une mise à jour des taux
-      S.accounts.forEach(acc=>{
-        (acc.holdings||[]).forEach(h=>{ h.valueRef=+toRefCcy(h.value||0,h.currency).toFixed(2); h.pnlRef=+toRefCcy(h.pnl||0,h.currency).toFixed(2); });
-        acc.value=accTotal(acc);
-      });
+      appCurrencySet(b.dataset.cur!);
       el.querySelectorAll<HTMLDivElement>('[data-cur]').forEach(x=>x.classList.toggle('on',x.dataset.cur===S.currency));
-      refreshMain();
-      toast('Devise : '+S.currency);
     }));
     el.querySelectorAll<HTMLDivElement>('[data-theme-opt]').forEach(b=>b.addEventListener('click',()=>{
       S.theme=b.dataset.themeOpt!;
