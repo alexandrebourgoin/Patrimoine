@@ -125,3 +125,10 @@ function accFlowsCardHTML(acc: AppAccount, perf: ReturnType<typeof accPerfInfo>,
     ${perf ? `<div class="t-sm" style="margin-top:8px;display:flex;gap:4px 14px;flex-wrap:wrap;justify-content:space-between"><span>Apports cumulés <b class="t-num">${accNative(acc, perf.dep)}</b></span><span>Retraits cumulés <b class="t-num">${accNative(acc, perf.wit)}</b></span></div>` : ''}
   </div>`;
 }
+
+// Cartes d'autres branches (3e pilier : lacunes de versement ; 2e pilier : certificat de libre passage), si elles sont chargées.
+// Appel par nom pour ne pas dépendre de ces branches : sans elles, chaîne vide.
+function accOptionalCardHTML(fn: 'pillar3aCardHTML' | 'lppCardHTML', acc: AppAccount) {
+  const f = (globalThis as Record<string, unknown>)[fn];
+  return typeof f === 'function' ? String((f as (a: AppAccount) => string)(acc) || '') : '';
+}

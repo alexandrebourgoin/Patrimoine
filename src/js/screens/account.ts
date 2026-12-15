@@ -194,7 +194,7 @@ function renderAccount() {
     ${tracked&&cash<0?`<div class="t-sm" style="margin-top:8px;color:var(--loss)">Liquidités négatives : vos achats dépassent les apports saisis. Il manque probablement un apport, ou régularisez les liquidités.</div>`:''}
     ${accDetailsHTML(accTypeScreenRule(acc.type).split==='av'
       ? accEnvelopeHTML(acc)+accTypeBlocksHTML(acc)+accBenchHTML(acc,perf,sum)+(tracked?accFlowsCardHTML(acc,perf,netCf,adj):'')
-      : accBenchHTML(acc,perf,sum)+accEnvelopeHTML(acc)+accTypeBlocksHTML(acc)+(tracked?accFlowsCardHTML(acc,perf,netCf,adj):''))}
+      : accBenchHTML(acc,perf,sum)+accEnvelopeHTML(acc)+accOptionalCardHTML('pillar3aCardHTML',acc)+accTypeBlocksHTML(acc)+(tracked?accFlowsCardHTML(acc,perf,netCf,adj):''))}
   </div>
   <div class="search-wrap">
     <div class="search-box">

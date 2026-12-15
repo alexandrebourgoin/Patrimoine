@@ -11,7 +11,7 @@ const screen = (rate, store = {}) => {
   const base = { S: { user: {}, currency: 'EUR' }, masked: v => v.toFixed(2), fmtDate: d => d, esc: s => String(s), toRefCcy: v => v, _dayKey: () => '2026-12-15',
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } } };
   const D = loadClassic('js/screens/account-details.ts', { globals: { ...base, ...TR },
-    exports: ['_accCard', 'accActionsHTML', 'accDetailsHTML', 'accTypeBlocksHTML', '_ACC_BOX'] });
+    exports: ['_accCard', 'accOptionalCardHTML', 'accActionsHTML', 'accDetailsHTML', 'accTypeBlocksHTML', '_ACC_BOX'] });
   return loadClassic('js/screens/savings.ts', {
     globals: { ...base, ...SV, ...D, TAX_ENVELOPES: taxEnv.TAX_ENVELOPES, accTypeBadgeHTML: t => '[' + t + ']', accHeroValHTML: a => a.value.toFixed(2), accEnvelopeHTML: () => '<ENV/>' },
     exports: ['renderSavingsAccount'],

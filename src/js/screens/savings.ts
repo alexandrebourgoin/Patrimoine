@@ -27,6 +27,7 @@ function renderSavingsAccount(acc: AppAccount) {
     </div>
     <div class="acc-hero-val t-num" id="js-acc-val">${accHeroValHTML(acc)}</div>
     ${cards}
+    ${accOptionalCardHTML('lppCardHTML', acc)}
     ${accActionsHTML(acc, true)}
     ${accDetailsHTML(accEnvelopeHTML(acc) + accTypeBlocksHTML(acc) + interest)}
   </div>

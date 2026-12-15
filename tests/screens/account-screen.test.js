@@ -48,7 +48,7 @@ function make({ acc: a = {}, S: s = {}, orders = [], hist = {}, benchTried = {},
   };
   const late = {};   // accNative vient de account.ts, chargé ensuite
   const D = loadClassic('js/screens/account-details.ts', { globals: { ...g, ...types, isFondsEuros: h => h.type === 'Fonds euros', accNative: (...a2) => late.accNative(...a2) },
-    exports: ['accDetailsOpen', 'accDetailsSetOpen', 'accTopCardsHTML', 'accActionsHTML', 'accDetailsHTML', 'bindAccDetails', 'accTypeBlocksHTML', 'bindAccTypeBlocks', 'accFlowsCardHTML', '_accBirthYear'] });
+    exports: ['accDetailsOpen', 'accOptionalCardHTML', 'accDetailsSetOpen', 'accTopCardsHTML', 'accActionsHTML', 'accDetailsHTML', 'bindAccDetails', 'accTypeBlocksHTML', 'bindAccTypeBlocks', 'accFlowsCardHTML', '_accBirthYear'] });
   Object.assign(g, types, D);
   const m = loadClassic('js/screens/account.ts', { globals: g, exports: ['renderAccount', 'renderHoldsHTML', 'renderMovesHTML', 'getFilteredHoldings', 'getAccountMoves', 'deleteHolding', 'initPTR',
     'accNative', 'accHeroValHTML', 'accCashDetailHTML', 'accEnvelopeHTML', 'accRetiredTypeHTML', 'accPerfCardHTML', 'accBenchHTML', 'accPerfPctNow', 'holdingClosed', 'openHoldings',
@@ -635,3 +635,14 @@ describe('Compte : règles par type (maquettes du 13/12)', () => {
     expect(make({ acc: { type: CTO } }).renderAccount()).toContain('31,4 %');
   });
 });
+
+describe('cartes des autres branches (3e pilier, 2e pilier)', () => {
+  it('accOptionalCardHTML : chaîne vide sans la fonction, son HTML quand elle est chargée', () => {
+    const D = loadClassic('js/screens/account-details.ts', { globals: { S: { accounts: [] } }, exports: ['accOptionalCardHTML'] });
+    expect(D.accOptionalCardHTML('pillar3aCardHTML', { id: 'a' })).toBe('');
+    globalThis.pillar3aCardHTML = a => `<P3 ${a.id}/>`;
+    try { expect(D.accOptionalCardHTML('pillar3aCardHTML', { id: 'a' })).toBe('<P3 a/>'); }
+    finally { delete globalThis.pillar3aCardHTML; }
+  });
+});
+
