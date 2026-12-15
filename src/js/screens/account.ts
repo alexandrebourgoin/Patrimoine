@@ -148,8 +148,10 @@ function accBenchHTML(acc: AppAccount, perf: ReturnType<typeof accPerfInfo>, sum
 
 // Type retiré de la liste (migration guidée) : bandeau avec conseil, « Choisir un type » (fiche Modifier) ou « Garder ce type »
 function accRetiredTypeHTML(acc: AppAccount) {
-  if (!accToReclassify([acc]).length) return '';
-  return `<div class="acc-retired" style="margin-top:10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px">
+  // Carte « Versements 3a » (js/screens/pillar3a.ts) juste au-dessus ; avec le bloc « Détails du compte » (feat/ecran-compte), c'est lui qui l'affiche
+  const p3 = typeof pillar3aCardHTML === 'function' && typeof (globalThis as Record<string, unknown>).accDetailsHTML !== 'function' ? pillar3aCardHTML(acc) : '';
+  if (!accToReclassify([acc]).length) return p3;
+  return p3 + `<div class="acc-retired" style="margin-top:10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px">
     <div style="font-size:13px;font-weight:700">Le type « ${esc(acc.type)} » n'est plus proposé</div>
     <div class="t-sm" style="margin-top:4px">${esc(accRetiredHint(acc.type))} La valeur du compte et ses mouvements ne changent pas.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
@@ -191,7 +193,6 @@ function renderAccount() {
     ${accBenchHTML(acc,perf,sum)}
     ${typeof walletCardHTML==='function'?walletCardHTML(acc):''}
     ${accEnvelopeHTML(acc)}
-    ${typeof pillar3aCardHTML==='function'?pillar3aCardHTML(acc):''}
     ${accRetiredTypeHTML(acc)}
     ${tracked?`<div class="row gap8" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);align-items:center">
       <div style="flex:1">
