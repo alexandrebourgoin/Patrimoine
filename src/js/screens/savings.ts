@@ -23,11 +23,11 @@ function renderSavingsAccount(acc: AppAccount) {
     <div class="acc-hero-val t-num" id="js-acc-val">${accHeroValHTML(acc)}</div>
     <div class="t-sm" style="margin-top:4px" id="js-sv-rate">${rateTxt}</div>${reg}
     ${accEnvelopeHTML(acc)}
-    ${typeof lppCardHTML === 'function' ? lppCardHTML(acc) : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
       <div id="js-cf-btn" class="tap" style="${_CHIP}">+ Versement / Retrait / Intérêts</div>
     </div>
   </div>
+  ${typeof lppCardHTML === 'function' && typeof (globalThis as Record<string, unknown>).accDetailsHTML !== 'function' ? `<div class="px">${lppCardHTML(acc)}</div>` : ''}
   <div class="row" style="padding:20px 20px 6px;justify-content:space-between;align-items:center">
     <div class="t-section">Mouvements</div>
     <div id="js-mcnt" style="font-size:12px;font-weight:600;color:var(--text2)"></div>
