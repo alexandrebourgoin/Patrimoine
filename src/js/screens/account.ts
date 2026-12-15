@@ -202,7 +202,7 @@ function renderAccount() {
       </div>
       <div style="flex:1">
         <div class="t-label">Liquidités</div>
-        <div style="font-size:14px;font-weight:800" class="${cash>=0?'':'t-loss'} t-num">${accNative(acc,cash)}</div>
+        <div style="font-size:14px;font-weight:800" class="${cash>=0?'':'t-loss'} t-num">${masked(cash)}</div>
       </div>
       <div id="js-cf-btn" class="tap" style="${_CHIP}">Apports / Retraits</div>
     </div>
