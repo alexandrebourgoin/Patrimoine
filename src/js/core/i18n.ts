@@ -22,9 +22,10 @@ const _I18N_SUFFIX = '(s|x|e|es|ée|ées|é|nt|[^A-Za-zÀ-ÿ].*?|)';   // termin
 // dict : { texte français : texte anglais } ; « {} » marque une partie variable, reprise dans l'ordre par {0}, {1}… (ou « {} »)
 function i18nBuild(dict: Readonly<Record<string, string>>): I18nTable {
   const t: I18nTable = { exact: new Map(), english: new Set(), patterns: [], parts: [] };
-  for (const [fr, en] of Object.entries(dict)) {
+  for (let [fr, en] of Object.entries(dict)) {
     const k = _i18nNorm(fr);
     if (!k || !en) continue;
+    en = en.replace(/&amp;/g, '&');
     if (!en.includes('{')) t.english.add(_i18nNorm(en));
     if (k.includes('{}')) {
       const pieces = k.split('{}');
@@ -59,6 +60,8 @@ function i18nTranslate(t: I18nTable, text: string, depth = 0): string {
   if (depth < 3) for (const p of t.patterns) {
     if (p.first && !core.startsWith(p.first)) continue;
     const m = core.match(p.rx);
+    // Modèle court (« {} compte{} ») : ses parties variables sont des nombres ou des noms, pas une phrase en minuscules
+    if (m && p.lit < 10 && m.slice(1).some(g => /(^|\s)[a-zà-ÿ]{3,}/.test(g || ''))) continue;
     if (m) return lead + p.out.replace(/\{(\d+)\}/g, (_x, i) => i18nTranslate(t, m[+i + 1] ?? '', depth + 1)) + trail;
   }
   // Texte composé (« Assurance-vie · Action », « Valeur ↓ ») : chaque morceau traduit séparément
