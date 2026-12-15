@@ -2408,6 +2408,10 @@ const I18N_EN: Readonly<Record<string, string>> = {
   "Année de naissance du titulaire": "Holder's year of birth",
   "(Profil : {})": "(Profile: {})",
   "ex : 2008": "e.g. 2008",
+  // Import CSV des comptes jeunes (feat/comptes-jeunes, 16/12)
+  "Année de naissance du titulaire illisible : « {} »": "Holder's year of birth unreadable: “{}”",
+  "« PEA jeune » ignoré : le compte « {} » n'est pas un PEA": "“Young PEA” ignored: account “{}” is not a PEA",
+  "Année de naissance du titulaire ignorée : seulement pour un PEA ou un Livret Jeune": "Holder's year of birth ignored: only for a PEA or a Livret Jeune",
   // Journal des nouveautés (js/data/changelog.ts) : chaque texte a sa traduction (demande de Julien, 15/12)
   "Synthèse : un bouton en haut, à côté du menu, change la forme de la carte « Où est ton argent » : blocs, camembert ou barres. Ton choix est mémorisé.": "Summary: a button at the top, next to the menu, changes the shape of the “Where is your money” map: blocks, pie or bars. Your choice is remembered.",
   "Accueil : les confettis fêtent chaque tranche de 50 000 € de patrimoine net, à partir de 50 000 €.": "Home: confetti celebrates every €50,000 step of net worth, from €50,000.",
