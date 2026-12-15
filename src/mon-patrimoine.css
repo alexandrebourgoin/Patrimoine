@@ -216,7 +216,9 @@ body.storage-error > #startup-error{display:block;max-width:32rem;margin:10vh au
    Le bloc est son propre conteneur : les seuils portent sur sa zone de texte (bloc − 8 px de marge − 2 px de bordure). */
 .syn-tm-b{container-type:size}
 @container (max-height:48px){.syn-tm-b b{-webkit-line-clamp:1;overflow-wrap:normal;white-space:nowrap;text-overflow:ellipsis;display:block}}
-@container (max-height:32px) or (max-width:44px){.syn-tm-b b{display:none}}
+@container (max-height:32px){.syn-tm-b b{display:none}}
+/* Nom trop large pour son bloc (mesuré par js/screens/map-labels.ts) : masqué plutôt que coupé ; jamais de coupure au milieu d'un mot */
+.syn-tm-b b{overflow-wrap:normal}.syn-tm-noname b{display:none}
 @container (max-width:30px){.syn-tm-b span{font-size:10px;letter-spacing:-.3px}}
 @container (max-height:13px) or (max-width:17px){.syn-tm-b span{display:none}}
 .syn-legend{margin-top:12px}
