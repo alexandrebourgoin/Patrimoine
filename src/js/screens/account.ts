@@ -186,25 +186,15 @@ function renderAccount() {
     <div class="acc-hero-val t-num" id="js-acc-val">${accHeroValHTML(acc)}</div>
     ${isSavingsAccount(acc)?`<div class="t-sm" style="margin-top:4px;color:var(--loss)">Ce ${esc(acc.type)} contient des titres saisis auparavant : supprime-les pour passer à l'affichage livret (solde, taux, versements).</div>`:''}
     ${linkedChipHTML(acc)}
-    ${tracked?`<div class="t-sm" style="margin-top:2px">${accNative(acc,secVal)} de titres · ${accNative(acc,cash)} de liquidités</div>`:''}${accCashDetailHTML(acc,perf)}
+    ${accTopCardsHTML(acc,secVal,cash,tracked)}
     ${accPerfCardHTML(acc,perf,sum)}
-    ${accBenchHTML(acc,perf,sum)}
+    ${accActionsHTML(acc)}
     ${typeof walletCardHTML==='function'?walletCardHTML(acc):''}
-    ${accEnvelopeHTML(acc)}
     ${accRetiredTypeHTML(acc)}
-    ${tracked?`<div class="row gap8" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);align-items:center">
-      <div style="flex:1">
-        <div class="t-label">Apport net</div>
-        <div style="font-size:14px;font-weight:800" class="${netCf>=0?'t-gain':'t-loss'} t-num">${netCf>=0?'+':''}${accNative(acc,netCf)}</div>
-      </div>
-      <div style="flex:1">
-        <div class="t-label">Liquidités</div>
-        <div style="font-size:14px;font-weight:800" class="${cash>=0?'':'t-loss'} t-num">${masked(cash)}</div>
-      </div>
-      <div id="js-cf-btn" class="tap" style="${_CHIP}">Apports / Retraits</div>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><div id="js-ca-btn" class="tap" style="${_CHIP}">Régulariser les liquidités</div>${adj?`<span class="t-sm">régularisé le ${fmtDate(adj.date)}</span>`:''}</div>
-    ${cash<0?`<div class="t-sm" style="margin-top:6px;color:var(--loss)">Liquidités négatives : vos achats dépassent les apports saisis — il manque probablement un apport, ou régularise les liquidités.</div>`:''}`:'<div id="js-cf-btn" class="tap" style="display:inline-block;margin-top:10px;padding:6px 14px;border-radius:20px;border:1px solid var(--border);font-size:11px;font-weight:700;color:var(--text2);cursor:pointer">+ Apport / Retrait</div>'}
+    ${tracked&&cash<0?`<div class="t-sm" style="margin-top:8px;color:var(--loss)">Liquidités négatives : vos achats dépassent les apports saisis. Il manque probablement un apport, ou régularisez les liquidités.</div>`:''}
+    ${accDetailsHTML(accTypeScreenRule(acc.type).split==='av'
+      ? accEnvelopeHTML(acc)+accTypeBlocksHTML(acc)+accBenchHTML(acc,perf,sum)+(tracked?accFlowsCardHTML(acc,perf,netCf,adj):'')
+      : accBenchHTML(acc,perf,sum)+accEnvelopeHTML(acc)+accTypeBlocksHTML(acc)+(tracked?accFlowsCardHTML(acc,perf,netCf,adj):''))}
   </div>
   <div class="search-wrap">
     <div class="search-box">
@@ -216,7 +206,7 @@ function renderAccount() {
   <div class="sort-row">${pills}</div>
   <div class="ptr-bar" id="js-ptr">↓ Tirez pour actualiser</div>
   <div class="row" style="padding:12px 20px 6px;justify-content:space-between;align-items:center">
-    <div class="t-section">Portefeuille</div>
+    <div class="t-section">${accHoldingsTitle(acc.type)}</div>
     <div class="row gap8" style="align-items:center">
       <div id="js-hcnt" style="font-size:12px;font-weight:600;color:var(--text2)"></div>
       <div class="hold-add-btn" id="js-add-hold" title="Ajouter une position">
@@ -501,6 +491,7 @@ SCREEN_BIND.account = function (el, id) {
     if (!acc) return;
     const savings=savingsView(acc);
     if(acc) { if(savings) renderMovesHTML(acc); else renderHoldsHTML(acc); }
+    bindAccDetails(el); bindAccTypeBlocks(el,acc);   // bloc « Détails du compte » (js/screens/account-details.ts)
     bindLinkedAccount(el,acc);   // compte lié à un service : lecture seule (js/screens/linked.js)
 
     el.querySelector<HTMLDivElement>('#js-add-hold')?.addEventListener('click',()=>openPosModal(acc.id));
