@@ -167,7 +167,7 @@ describe('prêt à paliers', () => {
     expect(p.properties[0].loans[0]).toMatchObject({ type: 'paliers', steps: [{ months: 120, payment: 732.25 }], amount: 255000 });
     const out = F2.csvfExport(p);
     expect(out.text).toContain(';à paliers;');
-    expect(out.text).toMatch(/;120:732,25\r?$/m);
+    expect(out.text).toContain(';120:732,25;');
     const again = F2.csvfPlan(F2.csvfParse(F2.csvfTable(out.text)), st());
     expect(again.errors).toEqual([]);
     expect(again.properties[0].loans[0].steps).toEqual([{ months: 120, payment: 732.25 }]);
@@ -209,7 +209,7 @@ describe('export puis réimport', () => {
   it('on retrouve exactement les mêmes données dans un appareil vide', () => {
     const p = source();
     const out = F.csvfExport(p);
-    expect(out.text.split('\r\n')[0]).toBe(HDR + ';Paliers');   // colonne ajoutée en dernier : les anciens fichiers (HDR) restent lisibles
+    expect(out.text.split('\r\n')[0].startsWith(HDR + ';Paliers;')).toBe(true);   // colonnes ajoutées à la fin : les anciens fichiers (HDR) restent lisibles
     expect(out.count).toBe(9);
     const again = F.csvfPlan(F.csvfParse(F.csvfTable(out.text)), st());
     expect(again.errors).toEqual([]);

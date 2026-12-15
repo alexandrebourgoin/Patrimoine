@@ -64,6 +64,9 @@ const CSVF_NATURES: Record<string, [string, string[]]> = {
   credit: ['Crédit', ['credit', 'pret', 'loan']],
 };
 const CSVF_ASSET_TYPES = ['Action', 'ETF', 'Obligation', 'Cash', 'Crypto'];
+// PEA jeune et année de naissance du titulaire (js/screens/youth-accounts.ts) : sur la ligne Compte, colonnes ajoutées à la fin
+CSVF_COLS.push(['peajeune', 'PEA jeune'], ['naissance', 'Année de naissance du titulaire']);
+interface CsvAccountDeclaration { peaYoung?: boolean; holderBirthYear?: number }
 // Autres en-têtes acceptés (normalisés) → clé interne
 const CSVF_ALIASES: Record<string, string> = { ticker: 'code', isin: 'code', symbole: 'code', libelle: 'nom', name: 'nom', account: 'compte', banque: 'etab',
   courtier: 'etab', qte: 'quantite', quantity: 'quantite', price: 'prix', cours: 'prix', amount: 'montant', currency: 'devise', type: 'categorie' };
@@ -221,6 +224,14 @@ function csvfParse(table: readonly (readonly string[])[]) {
           insurance: num('assurance', 'Assurance', { nonneg: true, def: 0 }), debtShare: pct('part', 'Part') });
       }
     } catch (e) { err((e as Error).message); }
+    if (nature === 'account' && (r.peajeune || r.naissance)) {   // PEA jeune, année de naissance du titulaire
+      const acc = items[items.length - 1];
+      if (acc && acc.line === line && acc.nature === 'account') {
+        const y = Number(String(r.naissance || '').trim()), now = new Date().getFullYear();
+        if (r.naissance && !(Number.isInteger(y) && y > 1900 && y <= now)) { items.pop(); err(`Année de naissance du titulaire illisible : « ${r.naissance} »`); }
+        else { if (_cfYes(r.peajeune)) acc.peaYoung = true; if (r.naissance) acc.holderBirthYear = y; }
+      }
+    }
   });
   return { items, errors };
 }
@@ -253,6 +264,9 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
       value: 0, change1d: 0, holdings: [], cashflows: [], observer: !!src.observer,
       ...(src.startDate ? { startDate: src.startDate } : {}), ...(src.share && src.share < 100 ? { share: src.share } : {}), ...(src.rate != null ? { rate: src.rate } : {}) };
     accounts.push(acc); newAccounts.push(acc); stats.accounts++;
+    const PEA = "Plan d'Épargne en Actions (PEA)", LJ = 'Livret Jeune';   // comptes jeunes (js/screens/youth-accounts.ts)
+    if (src.peaYoung) { if (src.type === PEA) acc.peaYoung = true; else warn(it, `« PEA jeune » ignoré : le compte « ${acc.name} » n'est pas un PEA`); }
+    if (src.holderBirthYear) { if (src.type === PEA || src.type === LJ) acc.holderBirthYear = src.holderBirthYear; else warn(it, `Année de naissance du titulaire ignorée : seulement pour un PEA ou un Livret Jeune`); }
     return acc;
   };
   items.filter(it => it.nature === 'account').forEach(it => {
@@ -421,6 +435,10 @@ function csvfExport(st: CsvPortfolio) {
       devise: c.ccy || a.currency || '', note: c.note || '' }));
     (a.cashAdjust || []).forEach(x => Object.entries(x.balances || {}).forEach(([ccy, v]) =>
       add({ nature: 'Régularisation', compte: a.name, date: x.date, montant: n(v), devise: ccy })));
+    if (a.peaYoung || a.holderBirthYear) {   // PEA jeune, année de naissance du titulaire : sur la ligne Compte
+      const r = rows.find(x => x[0] === 'Compte' && x[2] === a.name), c = (k: string) => CSVF_COLS.findIndex(([x]) => x === k);
+      if (r) { r[c('peajeune')] = a.peaYoung ? 'oui' : ''; r[c('naissance')] = a.holderBirthYear ? String(a.holderBirthYear) : ''; }
+    }
     (a.holdings || []).forEach(h => (h.transactions || []).forEach(t => add({
       nature: { BUY: 'Achat', SELL: 'Vente', DIV: 'Dividende' }[t.type] || 'Achat', compte: a.name, date: t.date, code: h.ticker, nom: h.name,
       categorie: h.type || '', pays: h.country || '', secteur: h.sector || '', devise: h.currency || '', quantite: n(t.qty), prix: n(t.price) })));
