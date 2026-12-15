@@ -142,19 +142,20 @@ describe('menu Profil : informations personnelles', () => {
       globals: { ...risk, S, _syn: syn, SCREEN_BIND: globalThis.__pfBind = {}, _dayKey: () => TODAY, esc: s => globalThis.PU.esc(s), masked: v => v.toFixed(0) + ' €',
         synTargetsDefined: t => !!(t && t.set), renderScreen: id => calls.push(['render', id]), go: id => calls.push(['go', id]), back: () => calls.push(['back']),
         saveData: () => calls.push(['save']), toast: m2 => calls.push(['toast', m2]), openConfirm: () => {}, HOME_WATCH: HW, navLabel: () => 'Profil', backBarHTML: () => '' },
-      exports: ['renderProfile', '_rp', 'PROFILE_TAX_RESIDENCES'],
+      exports: ['renderProfile', '_rp', 'PROFILE_TAX_RESIDENCES', 'profileCrossBorder'],
     });
     const el = parseHTML(`<div>${m.renderProfile()}</div>`);
     globalThis.__pfBind.profile(el);
     return { m, el };
   };
   it('affiche nom, année de naissance, résidence fiscale et frontalier, puis le profil investisseur', () => {
-    S.user = { name: 'Julien', birthYear: 1985, taxResidence: 'FR', crossBorder: true };
+    S.user = { name: 'Julien', birthYear: 1985, taxResidence: 'FR', workCountry: 'CH' };
     const { el } = mount();
     expect(el.querySelector('#pf-name').getAttribute('value')).toBe('Julien');
     expect(el.querySelector('#pf-year').getAttribute('value')).toBe('1985');
     expect(el.querySelector('#pf-res option[selected]').getAttribute('value')).toBe('FR');
-    expect(el.querySelector('#pf-cross').getAttribute('checked')).not.toBeNull();
+    expect(el.querySelector('#pf-work option[selected]').getAttribute('value')).toBe('CH');
+    expect(el.querySelector('#pf-cross').textContent).toBe('Frontalier : résidence fiscale en France, travail en Suisse.');
     expect(el.textContent).toContain('Profil investisseur');
     expect(el.textContent).toContain('Quel investisseur êtes-vous ?');
   });
@@ -176,5 +177,30 @@ describe('menu Profil : informations personnelles', () => {
     const { m, el } = mount();
     el.querySelector('#rp-start').click();
     expect(m._rp.draft.birthYear).toBe(1980);
+  });
+});
+
+describe('menu Profil : frontalier déduit des deux pays', () => {
+  it('résidence et travail dans le même pays : pas frontalier ; pays différents : frontalier ; « Autre pays » ou inconnu : non', () => {
+    const m = loadClassic('js/screens/profile.ts', { globals: { ...risk, S, _syn: syn, SCREEN_BIND: {}, _dayKey: () => TODAY, esc: s => String(s), masked: v => String(v), HOME_WATCH: HW }, exports: ['profileCrossBorder'] });
+    expect(m.profileCrossBorder({ taxResidence: 'CH', workCountry: 'CH' })).toBe(false);
+    expect(m.profileCrossBorder({ taxResidence: 'FR', workCountry: 'CH' })).toBe(true);
+    expect(m.profileCrossBorder({ taxResidence: 'FR', workCountry: 'OTHER' })).toBe(false);
+    expect(m.profileCrossBorder({ taxResidence: 'FR' })).toBe(false);
+  });
+  it('changer le pays de travail met à jour la mention sans redessiner', () => {
+    S.user = { name: '', taxResidence: 'CH' };
+    const m = loadClassic('js/screens/profile.ts', {
+      globals: { ...risk, S, _syn: syn, SCREEN_BIND: globalThis.__pfBind2 = {}, _dayKey: () => TODAY, esc: s => String(s), masked: v => String(v), synTargetsDefined: () => false,
+        renderScreen: () => {}, go: () => {}, back: () => {}, saveData: () => {}, toast: () => {}, openConfirm: () => {}, HOME_WATCH: HW, navLabel: () => 'Profil', backBarHTML: () => '' },
+      exports: ['renderProfile'] });
+    const el = parseHTML(`<div>${m.renderProfile()}</div>`);
+    globalThis.__pfBind2.profile(el);
+    expect(el.querySelector('#pf-cross').getAttribute('hidden')).not.toBeNull();
+    const res = el.querySelector('#pf-res'); res.value = 'FR'; res.fire('change', { target: res });
+    const w = el.querySelector('#pf-work'); w.value = 'CH'; w.fire('change', { target: w });
+    expect(S.user.workCountry).toBe('CH');
+    expect(el.querySelector('#pf-cross').hidden).toBe(false);
+    expect(el.querySelector('#pf-cross').textContent).toContain('Frontalier');
   });
 });

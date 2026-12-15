@@ -1,7 +1,8 @@
 // Écran « Profil » : informations personnelles (nom, année de naissance, résidence fiscale, frontalier) puis profil investisseur
 // (questionnaire → profil → allocation cible conseillée) ; écran « Règles de base » (règles vérifiées sur le patrimoine + pyramide).
 // Calculs : js/features/risk-profile.ts (purs).
-// Enregistrés dans S.user (sauvegardé avec les comptes) : name, birthYear, taxResidence, crossBorder ; profil dans S.user.risk ;
+// Enregistrés dans S.user (sauvegardé avec les comptes) : name, birthYear, taxResidence, workCountry ;
+// « Frontalier » n'est pas saisi : il se déduit d'un pays de travail différent de la résidence fiscale (profileCrossBorder). profil dans S.user.risk ;
 // allocation cible dans S.targets. L'année de naissance est la même pour les deux parties (ex. disponibilité du 3a, transmission).
 
 // hors sauvegarde : brouillon du questionnaire en cours (étape et réponses), gardé si on quitte l'écran et qu'on y revient
@@ -90,17 +91,30 @@ function _rpResultHTML(rec: RiskAnswers, saved: boolean) {
 
 // Résidences fiscales proposées (code pays ISO)
 const PROFILE_TAX_RESIDENCES: readonly [string, string][] = [['FR', 'France'], ['CH', 'Suisse'], ['BE', 'Belgique'], ['LU', 'Luxembourg'], ['DE', 'Allemagne'], ['IT', 'Italie'], ['OTHER', 'Autre pays']];
+// Frontalier : travaille dans un autre pays que celui de sa résidence fiscale (les deux connus, « Autre pays » exclu)
+function profileCrossBorder(u?: Partial<AppState['user']> | null) {
+  const r = u && u.taxResidence, w = u && u.workCountry;
+  return !!(r && w && r !== 'OTHER' && w !== 'OTHER' && r !== w);
+}
+function _pfCountryOpts(sel?: string) {
+  return `<option value=""${sel ? '' : ' selected'}>À choisir</option>` + PROFILE_TAX_RESIDENCES.map(([c, l]) => `<option value="${c}"${sel === c ? ' selected' : ''}>${l}</option>`).join('');
+}
+function _pfCrossNote(u: Partial<AppState['user']>) {
+  if (!profileCrossBorder(u)) return '';
+  const name = (c?: string) => (PROFILE_TAX_RESIDENCES.find(x => x[0] === c) || ['', ''])[1];
+  return `Frontalier : résidence fiscale en ${name(u.taxResidence)}, travail en ${name(u.workCountry)}.`;
+}
 function _pfYearOk(y: number) { const now = Number(_rpToday().slice(0, 4)); return Number.isInteger(y) && y >= now - 110 && y <= now - 15; }
 function _pfPersonalHTML() {
   const u = (S.user || {}) as AppState['user'];
   const by = u.birthYear || (u.risk && u.risk.birthYear) || '';
-  const opt = PROFILE_TAX_RESIDENCES.map(([c, l]) => `<option value="${c}"${u.taxResidence === c ? ' selected' : ''}>${l}</option>`).join('');
   return `<div class="syn-card pf-perso">
       <div class="syn-label">Informations personnelles</div>
       <label class="pf-row"><span>Nom</span><input class="form-input" id="pf-name" value="${esc(u.name || '')}" placeholder="Votre nom" autocomplete="name"></label>
       <label class="pf-row"><span>Année de naissance</span><input class="form-input" id="pf-year" type="number" inputmode="numeric" min="1900" max="2100" placeholder="ex : 1985" value="${by}"></label>
-      <label class="pf-row"><span>Résidence fiscale</span><select class="form-input" id="pf-res"><option value=""${u.taxResidence ? '' : ' selected'}>À choisir</option>${opt}</select></label>
-      <label class="pf-row pf-check"><span>Je travaille en Suisse (frontalier)</span><input type="checkbox" id="pf-cross"${u.crossBorder ? ' checked' : ''}></label>
+      <label class="pf-row"><span>Résidence fiscale</span><select class="form-input" id="pf-res">${_pfCountryOpts(u.taxResidence)}</select></label>
+      <label class="pf-row"><span>Pays de travail</span><select class="form-input" id="pf-work">${_pfCountryOpts(u.workCountry)}</select></label>
+      <div class="t-sm pf-cross" id="pf-cross"${profileCrossBorder(u) ? '' : ' hidden'} style="margin-top:4px;font-weight:700">${_pfCrossNote(u)}</div>
       <div class="t-sm" style="margin-top:6px">Servent aux règles des comptes (disponibilité du 3e pilier, transmission de l'assurance-vie) et au profil investisseur. Restent sur cet appareil et dans vos sauvegardes.</div>
     </div>`;
 }
@@ -166,8 +180,10 @@ SCREEN_BIND.profile = function (el) {
     setUser(risk ? { birthYear: y, risk: { ...risk, id: riskProfileResult(risk, _rpToday()).profile.id } } : { birthYear: y }, 'Année de naissance enregistrée');
     rer();
   });
-  el.querySelector<HTMLSelectElement>('#pf-res')?.addEventListener('change', e => { setUser({ taxResidence: (e.target as HTMLSelectElement).value || undefined }, 'Résidence fiscale enregistrée'); });
-  el.querySelector<HTMLInputElement>('#pf-cross')?.addEventListener('change', e => { setUser({ crossBorder: (e.target as HTMLInputElement).checked }, 'Profil enregistré'); });
+  // Résidence fiscale et pays de travail : la mention « Frontalier » se met à jour sans redessiner l'écran
+  const cross = () => { const n = el.querySelector<HTMLElement>('#pf-cross'); if (n) { n.textContent = _pfCrossNote(S.user); n.hidden = !profileCrossBorder(S.user); } };
+  el.querySelector<HTMLSelectElement>('#pf-res')?.addEventListener('change', e => { setUser({ taxResidence: (e.target as HTMLSelectElement).value || undefined }, 'Résidence fiscale enregistrée'); cross(); });
+  el.querySelector<HTMLSelectElement>('#pf-work')?.addEventListener('change', e => { setUser({ workCountry: (e.target as HTMLSelectElement).value || undefined }, 'Pays de travail enregistré'); cross(); });
   el.querySelector<HTMLButtonElement>('#rp-restart')?.addEventListener('click', () => {
     const r = _rpRecord(); _rp.draft = r ? { birthYear: r.birthYear, horizon: r.horizon, reaction: r.reaction, loss: r.loss, spending: r.spending } : {};
     _rp.step = 0; _rp.err = ''; rer();

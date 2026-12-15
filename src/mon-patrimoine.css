@@ -251,7 +251,6 @@ body.storage-error > #startup-error{display:block;max-width:32rem;margin:10vh au
 .pf-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--border);font-size:14px}
 .pf-row:first-of-type{border-top:0}
 .pf-row .form-input{max-width:55%;margin:0}
-.pf-check input{width:20px;height:20px;accent-color:var(--accent)}
 .rp-progress{display:flex;gap:6px}.rp-progress span{flex:1;height:4px;border-radius:2px;background:var(--border)}.rp-progress span.on{background:var(--accent)}
 .rp-q{margin:4px 0 8px;font-size:21px;line-height:1.25}
 .rp-why{margin:0 0 12px}

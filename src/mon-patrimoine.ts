@@ -108,7 +108,7 @@ interface AppState {
   theme: string;
   currency: string;
   privacy: boolean;
-  user: { name: string; risk?: RiskProfileRecord; birthYear?: number; taxResidence?: string; crossBorder?: boolean };   // menu Profil (js/screens/profile.ts)
+  user: { name: string; risk?: RiskProfileRecord; birthYear?: number; taxResidence?: string; workCountry?: string };   // menu Profil (js/screens/profile.ts)
   sort: string;
   sortDir: number;
   search: string;
