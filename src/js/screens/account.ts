@@ -108,7 +108,7 @@ function accEnvelopeHTML(acc: AppAccount) {
       + (c.sharedNote ? `<div class="t-sm" style="margin-top:4px">${esc(c.sharedNote)}</div>` : '');
   }
   if (info.note) h += `<div class="t-sm" style="margin-top:6px">${esc(info.note)}</div>`;
-  return `<div id="js-acc-env" style="margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--card2)"><div class="t-label">Enveloppe fiscale · ${esc(info!.short)}</div>${h}</div>`;
+  return `<div id="js-acc-env" style="margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--card2)"><div class="t-label">Enveloppe fiscale · ${esc(info!.short)}</div>${h}${typeof accYouthHTML === 'function' ? accYouthHTML(acc) : ''}</div>`;
 }
 // Accueil « À surveiller » : jalon fiscal (PEA 5 ans, assurance-vie 8 ans) dans les 90 jours
 HOME_WATCH.taxEnvelope = () => taxMilestonesSoon(S.accounts, { today: _dayKey(Date.now()), conv: (v: number, c: string) => toRefCcy(v, c) }, 90)

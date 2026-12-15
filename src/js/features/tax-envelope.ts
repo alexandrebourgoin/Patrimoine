@@ -54,8 +54,12 @@ const TAX_ENVELOPES: Record<string, TaxEnvelopeRule> = {
   "Livret A": { short: 'Livret A', ceiling: 22950, basis: 'balance', note: 'Intérêts exonérés d\'impôt et de prélèvements sociaux ; les intérêts capitalisés peuvent dépasser le plafond.' },
   "LDDS": { short: 'LDDS', ceiling: 12000, basis: 'balance', note: 'Intérêts exonérés d\'impôt et de prélèvements sociaux ; les intérêts capitalisés peuvent dépasser le plafond.' },
   "LEP": { short: 'LEP', ceiling: 10000, basis: 'balance', note: 'Réservé sous conditions de revenus ; intérêts exonérés.' },
-  "Livret Jeune": { short: 'Livret Jeune', ceiling: 1600, basis: 'balance', note: 'Réservé aux 12-25 ans ; intérêts exonérés.' },
+  "Livret Jeune": { short: 'Livret Jeune', ceiling: 1600, basis: 'balance', note: 'Réservé aux 12-25 ans, à clôturer au plus tard le 31 décembre de l\'année des 25 ans ; taux fixé par la banque, au moins celui du Livret A ; intérêts exonérés.' },
 };
+// Plafond propre au compte : PEA coché « PEA jeune » → 20 000 € (youthCeiling, js/screens/youth-accounts.ts, s'il est chargé)
+function _teCeiling(acc: TaxAccount, ceiling: number) {
+  return typeof youthCeiling === 'function' ? youthCeiling(acc as TaxAccount & { peaYoung?: boolean }, ceiling) : ceiling;
+}
 
 // Types de la table absents de la liste des comptes (faute de frappe) → [] si tout va bien
 function taxEnvelopeProblems(types: readonly string[]) {
@@ -94,7 +98,7 @@ function taxEnvelopeInfo(acc: TaxAccount | null | undefined, ctx: TaxEnvelopeCon
   if (rule.ceiling) {
     const used = _teUsed(acc, rule, conv);
     if (used != null) {
-      let amount = rule.ceiling, sharedNote = '';
+      let amount = _teCeiling(acc, rule.ceiling), sharedNote = '';
       const shared = rule.shared;
       if (shared) {
         // Plafond commun : ce qui est déjà versé sur les autres plans (PEA) réduit la place restante de celui-ci
@@ -118,7 +122,7 @@ function envelopeDepositRoom(acc: TaxAccount | null | undefined, accounts?: read
   if (!acc || !rule || rule.basis !== 'deposits' || !rule.ceiling) return null;
   const usedOf = (a: TaxAccount) => { const r = TAX_ENVELOPES[a.type]; return r && r.basis === 'deposits' ? (_teUsed(a, r, conv) || 0) : 0; };
   const used = usedOf(acc);
-  let left = rule.ceiling - used, shared: number | null = null;
+  let left = _teCeiling(acc, rule.ceiling) - used, shared: number | null = null;
   Object.entries(TAX_ENVELOPES).forEach(([type, r]) => {
     if (!r.shared) return;
     const group = [type, ...r.shared.with];
