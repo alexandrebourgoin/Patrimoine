@@ -15,7 +15,7 @@ function renderFxModalRows() {
     { ccy:'EUR', symbol:'€',  flag:'🇪🇺', label:'Euro' },
     { ccy:'USD', symbol:'$',  flag:'🇺🇸', label:'Dollar US' },
     { ccy:'GBP', symbol:'£',  flag:'🇬🇧', label:'Livre sterling' },
-    { ccy:'CHF', symbol:'Fr', flag:'🇨🇭', label:'Franc suisse' },
+    { ccy:'CHF', symbol:'CHF', flag:'🇨🇭', label:'Franc suisse' },
     { ccy:'JPY', symbol:'¥',  flag:'🇯🇵', label:'Yen japonais' },
   ];
   const pairs = ALL_CCY.filter(p => p.ccy !== appCcy);

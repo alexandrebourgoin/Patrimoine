@@ -229,7 +229,7 @@ function createPortfolioUtils() {
     const appFx = fxRates[appCcy] || 1;
     const ALL = [
       { ccy: 'USD', sym: '$' }, { ccy: 'EUR', sym: '€' },
-      { ccy: 'GBP', sym: '£' }, { ccy: 'CHF', sym: 'Fr' }, { ccy: 'JPY', sym: '¥' },
+      { ccy: 'GBP', sym: '£' }, { ccy: 'CHF', sym: 'CHF' }, { ccy: 'JPY', sym: '¥' },
     ];
     // Seules les devises dont le taux est disponible, fini et > 0 sont retenues (sinon « 1 EUR = 1.0000 $ » affiché à tort)
     const top2 = ALL.filter(p => p.ccy !== appCcy && Number.isFinite(fxRates[p.ccy]) && fxRates[p.ccy] > 0).slice(0, 2);
