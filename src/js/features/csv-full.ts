@@ -49,6 +49,9 @@ const CSVF_COLS = [
   ['autresfrais', 'Autres frais'], ['revalo', 'Revalorisation (%/an)'], ['observateur', 'Observateur'], ['note', 'Note'],
   ['paliers', 'Paliers'],   // ajoutée en dernier : les fichiers exportés avant restent lisibles tels quels
 ];
+// Certificat de prévoyance d'un 2e pilier ou d'un libre passage (acc.lpp, js/features/lpp.ts) : sur la ligne Compte, colonnes ajoutées à la fin
+CSVF_COLS.push(['lppdate', 'Date du certificat'], ['lppavoir', 'Avoir de vieillesse'], ['lppcapital', 'Capital projeté'], ['lpprente', 'Rente projetée'], ['lpprachat', 'Rachat possible']);
+interface CsvAccountDeclaration { lpp?: { date: string; avoir?: number | null; capital?: number | null; pension?: number | null; buyIn?: number | null } }
 // Natures : libellé de l'export ← variantes acceptées à l'import (minuscules, sans accent ni espace)
 const CSVF_NATURES: Record<string, [string, string[]]> = {
   account: ['Compte', ['compte', 'account']],
@@ -220,6 +223,17 @@ function csvfParse(table: readonly (readonly string[])[]) {
           signDate: date('date', 'Date de signature', true), first: date('premiere', 'Première échéance'),
           insurance: num('assurance', 'Assurance', { nonneg: true, def: 0 }), debtShare: pct('part', 'Part') });
       }
+      if (nature === 'account' && ['lppdate', 'lppavoir', 'lppcapital', 'lpprente', 'lpprachat'].some(k => r[k])) {   // certificat LPP
+        const acc = items[items.length - 1] as Extract<CsvItem, { nature: 'account' }>;
+        try {
+          ['lppavoir', 'lppcapital', 'lpprente', 'lpprachat'].forEach(k => { if (r[k]) r[k] = r[k].replace(/['’]/g, ''); });   // 85'000 (usage suisse)
+          const lpp = { date: date('lppdate', 'Date du certificat', true), avoir: num('lppavoir', 'Avoir de vieillesse', { nonneg: true }),
+            capital: num('lppcapital', 'Capital projeté', { nonneg: true }), pension: num('lpprente', 'Rente projetée', { nonneg: true }),
+            buyIn: num('lpprachat', 'Rachat possible', { nonneg: true }) };
+          if ([lpp.avoir, lpp.capital, lpp.pension, lpp.buyIn].every(v => v === null)) throw new Error('Certificat LPP : au moins un montant');
+          acc.lpp = Object.fromEntries(Object.entries(lpp).filter(([, v]) => v !== null)) as typeof acc.lpp;
+        } catch (e) { items.pop(); throw e; }   // ligne refusée en entier : pas de compte sans son certificat
+      }
     } catch (e) { err((e as Error).message); }
   });
   return { items, errors };
@@ -258,6 +272,13 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
   items.filter(it => it.nature === 'account').forEach(it => {
     if (find(it.account)) dups.push({ line: it.line, msg: `Compte « ${it.account} » déjà présent : non modifié` });
     else mkAccount(it, it);
+  });
+  // Certificat LPP : seulement sur un compte créé par l'import, de type 2e pilier ou libre passage, daté au plus tard aujourd'hui
+  items.filter((it): it is Extract<CsvItem, { nature: 'account' }> => it.nature === 'account' && !!it.lpp).forEach(it => {
+    const a = newAccounts.find(x => _cfName(x.name) === _cfName(it.account)); if (!a || !it.lpp) return;
+    if (typeof isLppType === 'function' && !isLppType(a.type)) return warn(it, `Certificat LPP ignoré : « ${a.type} » n'est ni un 2e pilier ni un libre passage`);
+    if (it.lpp.date > st.today) return warn(it, `Certificat LPP du ${it.lpp.date}, dans le futur : ignoré`);
+    a.lpp = it.lpp;
   });
   const accOf = (it: CsvItem & CsvAccountMovement) => {
     let a = find(it.account);
@@ -417,6 +438,10 @@ function csvfExport(st: CsvPortfolio) {
     if (a.sync || (a.wallets || []).length) { skipped.push(a.name); return; }
     add({ nature: 'Compte', compte: a.name, typecompte: a.type, etab: a.bank || '', devise: a.currency || '', date: a.startDate || '',
       part: a.share && a.share < 100 ? n(a.share) : '', taux: a.rate != null ? n(a.rate) : '', observateur: a.observer ? 'oui' : '' });
+    if (a.lpp && a.lpp.date) {   // certificat de prévoyance, sur la ligne Compte
+      const r = rows[rows.length - 1], c = (k: string) => CSVF_COLS.findIndex(([x]) => x === k), v = (x?: number | null) => (x == null ? '' : n(x));
+      r[c('lppdate')] = a.lpp.date; r[c('lppavoir')] = v(a.lpp.avoir); r[c('lppcapital')] = v(a.lpp.capital); r[c('lpprente')] = v(a.lpp.pension); r[c('lpprachat')] = v(a.lpp.buyIn);
+    }
     (a.cashflows || []).forEach(c => add({ nature: c.type === 'WIT' ? 'Retrait' : c.type === 'INT' ? 'Intérêts' : 'Apport', compte: a.name, date: c.date, montant: n(c.amount),
       devise: c.ccy || a.currency || '', note: c.note || '' }));
     (a.cashAdjust || []).forEach(x => Object.entries(x.balances || {}).forEach(([ccy, v]) =>
