@@ -16,7 +16,9 @@ const APP_LANG = appLangRead();   // fixé au démarrage : changer de langue rec
 interface I18nTable { exact: Map<string, string>; patterns: { rx: RegExp; out: string; first: string }[]; parts: { rx: RegExp; out: string }[] }
 const _I18N_W = 'A-Za-zÀ-ÖØ-öø-ÿ';
 function _i18nEsc(s: string) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
-function _i18nNorm(s: string) { return s.replace(/[\s  ]+/g, ' ').trim(); }
+function _i18nNorm(s: string) { return s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/[\s\u00a0\u202f]+/g, ' ').trim(); }
+// Partie variable collée à un mot (« compte{} », « an{} ») : une terminaison de pluriel ou d'accord, pas n'importe quel texte
+const _I18N_SUFFIX = '(s|x|e|es|ée|ées|é|nt|)';
 // dict : { texte français : texte anglais } ; « {} » marque une partie variable, reprise dans l'ordre par {0}, {1}… (ou « {} »)
 function i18nBuild(dict: Readonly<Record<string, string>>): I18nTable {
   const t: I18nTable = { exact: new Map(), patterns: [], parts: [] };
@@ -27,7 +29,9 @@ function i18nBuild(dict: Readonly<Record<string, string>>): I18nTable {
       const pieces = k.split('{}');
       let n = 0;
       const out = en.replace(/\{(\d*)\}/g, (_m, d) => `{${d === '' ? n++ : d}}`);
-      t.patterns.push({ rx: new RegExp('^' + pieces.map(_i18nEsc).join('(.*?)') + '$', 's'), out, first: pieces[0] });
+      let src = '^' + _i18nEsc(pieces[0]);
+      for (let i = 1; i < pieces.length; i++) src += (/[A-Za-zÀ-ÿ]$/.test(pieces[i - 1]) ? _I18N_SUFFIX : '(.*?)') + _i18nEsc(pieces[i]);
+      t.patterns.push({ rx: new RegExp(src + '$', 's'), out, first: pieces[0] });
     } else {
       t.exact.set(k, en);
       // Morceau réutilisable dans un texte assemblé ('Ma part (' + x + ' %)') : au moins deux mots ou un mot accentué long
@@ -51,6 +55,14 @@ function i18nTranslate(t: I18nTable, text: string, depth = 0): string {
     const m = core.match(p.rx);
     if (m) return lead + p.out.replace(/\{(\d+)\}/g, (_x, i) => i18nTranslate(t, m[+i + 1] ?? '', depth + 1)) + trail;
   }
+  // Texte composé (« Assurance-vie · Action », « Valeur ↓ ») : chaque morceau traduit séparément
+  for (const sep of depth > 0 ? [' · ', ' — ', ', '] : [' · ', ' — ']) {
+    if (!core.includes(sep)) continue;
+    const bits = core.split(sep), out = bits.map(b => i18nTranslate(t, b, depth + 1));
+    if (out.some((o, i) => o !== bits[i])) return lead + out.join(sep) + trail;
+  }
+  const arrow = core.match(/^(.*?)\s*([↓↑›‹→←✓]+)$/);
+  if (arrow && arrow[1]) { const o = i18nTranslate(t, arrow[1], depth + 1); if (o !== arrow[1]) return lead + o + ' ' + arrow[2] + trail; }
   if (depth > 0) return text;
   let out = core, changed = false;
   for (const p of t.parts) { const r = out.replace(p.rx, p.out); if (r !== out) { out = r; changed = true; } }
@@ -60,7 +72,13 @@ function i18nTranslate(t: I18nTable, text: string, depth = 0): string {
 // ── Application à la page ──
 let _i18nTable: I18nTable | null = null;
 function i18nTable() { return _i18nTable || (_i18nTable = i18nBuild(typeof I18N_EN !== 'undefined' ? I18N_EN : {})); }
-function tr(text: string) { return APP_LANG === 'en' ? i18nTranslate(i18nTable(), text) : text; }
+// Typographie anglaise : pas d'espace avant « : ; ! ? », virgule décimale des pourcentages écrits à la main (« 2,72 % »)
+function _i18nTypo(s: string) { return s.replace(/(\d),(\d+)(?=\s?%)/g, '$1.$2').replace(/(\S)[ \u00a0\u202f]([:;!?])(?=\s|$)/g, '$1$2'); }
+function tr(text: string) {
+  if (APP_LANG !== 'en') return text;
+  const out = i18nTranslate(i18nTable(), text);
+  return /\d,\d|\s[:;!?]/.test(out) ? _i18nTypo(out) : out;
+}
 const _I18N_ATTRS = ['placeholder', 'title', 'aria-label'];
 const _i18nDone = new WeakMap<Node, string>();   // hors sauvegarde : dernier texte posé par la traduction, pour ne pas retraduire
 function _i18nText(n: Text) {
