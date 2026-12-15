@@ -13,7 +13,7 @@ function appLangRead(): string { try { return localStorage.getItem(APP_LANG_KEY)
 const APP_LANG = appLangRead();   // fixé au démarrage : changer de langue recharge l'application
 
 // ── Traduction d'un texte ──
-interface I18nTable { exact: Map<string, string>; patterns: { rx: RegExp; out: string; first: string; lit: number }[]; parts: { rx: RegExp; out: string }[] }
+interface I18nTable { exact: Map<string, string>; english: Set<string>; patterns: { rx: RegExp; out: string; first: string; lit: number }[]; parts: { rx: RegExp; out: string }[] }
 const _I18N_W = 'A-Za-zÀ-ÖØ-öø-ÿ';
 function _i18nEsc(s: string) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 function _i18nNorm(s: string) { return s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/[\s\u00a0\u202f]+/g, ' ').trim(); }
@@ -21,10 +21,11 @@ function _i18nNorm(s: string) { return s.replace(/&amp;/g, '&').replace(/&quot;/
 const _I18N_SUFFIX = '(s|x|e|es|ée|ées|é|nt|[^A-Za-zÀ-ÿ].*?|)';   // terminaison, ou suite qui ne commence pas par une lettre
 // dict : { texte français : texte anglais } ; « {} » marque une partie variable, reprise dans l'ordre par {0}, {1}… (ou « {} »)
 function i18nBuild(dict: Readonly<Record<string, string>>): I18nTable {
-  const t: I18nTable = { exact: new Map(), patterns: [], parts: [] };
+  const t: I18nTable = { exact: new Map(), english: new Set(), patterns: [], parts: [] };
   for (const [fr, en] of Object.entries(dict)) {
     const k = _i18nNorm(fr);
     if (!k || !en) continue;
+    if (!en.includes('{')) t.english.add(_i18nNorm(en));
     if (k.includes('{}')) {
       const pieces = k.split('{}');
       let n = 0;
@@ -54,6 +55,7 @@ function i18nTranslate(t: I18nTable, text: string, depth = 0): string {
   const core = _i18nNorm(text);
   const hit = t.exact.get(core);
   if (hit != null) return lead + hit + trail;
+  if (t.english.has(core)) return text;   // déjà traduit (texte remis tel quel dans la page)
   if (depth < 3) for (const p of t.patterns) {
     if (p.first && !core.startsWith(p.first)) continue;
     const m = core.match(p.rx);
