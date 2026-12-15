@@ -1929,7 +1929,7 @@ const I18N_EN: Readonly<Record<string, string>> = {
   "date de la dernière sauvegarde de CET appareil": "date of THIS device's last backup",
   "date inconnue": "unknown date",
   "de capital le {}": "of capital on {}",
-  "de la carte Patrimoine comptent ces éléments pour votre part ou en entier. L'accueil garde votre part et rappellez le total du foyer.": "on the Wealth card count these items for your share or in full. The home screen keeps your share and reminds you of the household total.",
+  "de la carte Patrimoine comptent ces éléments pour votre part ou en entier. L'accueil garde votre part et rappelle le total du foyer.": "on the Wealth card count these items for your share or in full. The home screen keeps your share and reminds you of the household total.",
   "de plus que placer au {}.": "more than investing at {}.",
   "de plus que rembourser au {}.": "more than repaying at {}.",
   "de votre portefeuille (Ledger, Trezor, Phantom, MetaMask…) : les soldes sont lus sur la blockchain, en lecture seule. Ne collez jamais votre phrase de récupération ni une clé privée.": "of your wallet (Ledger, Trezor, Phantom, MetaMask…): balances are read on the blockchain, read-only. Never paste your recovery phrase or a private key.",
@@ -2373,5 +2373,22 @@ const I18N_EN: Readonly<Record<string, string>> = {
   "➕ Créer un nouveau compte": "➕ Create a new account",
   "＋ Ajouter une adresse": "＋ Add an address",
   "＋ Saisir le certificat": "＋ Enter the certificate",
-  "＋ Suivre une adresse publique (portefeuille personnel)": "＋ Track a public address (personal wallet)"
+  "＋ Suivre une adresse publique (portefeuille personnel)": "＋ Track a public address (personal wallet)",
+  // Comptes jeunes (feat/comptes-jeunes) et texte du livret sans feat/ecran-compte (15/12)
+  "Taux non renseigné : indique-le dans « Modifier » pour estimer les intérêts": "Rate not provided: enter it in “Edit” to estimate interest",
+  "Réservé aux 12-25 ans, à clôturer au plus tard le 31 décembre de l'année des 25 ans ; taux fixé par la banque, au moins celui du Livret A ; intérêts exonérés.": "For 12–25 year olds; must be closed by 31 December of the year the holder turns 25. Rate set by the bank, at least the Livret A rate; interest tax-free.",
+  "PEA jeune (18-25 ans rattaché au foyer fiscal de ses parents)": "Youth PEA (aged 18–25, included in the parents' tax household)",
+  "Plafond de 20 000 € tant que le titulaire est rattaché au foyer fiscal de ses parents. Ensuite, le plan devient un PEA classique (150 000 €), avec la même ancienneté.": "€20,000 cap while the holder is included in the parents' tax household. Afterwards, the plan becomes a standard PEA (€150,000), keeping its opening date.",
+  "Plafond de 20 000 € tant que le titulaire est rattaché au foyer fiscal de ses parents (possible jusqu'à 21 ans, 25 ans s'il est étudiant). Ensuite, le plan devient un PEA classique (150 000 €), avec la même ancienneté.": "€20,000 cap while the holder is included in the parents' tax household (possible up to age 21, or 25 for a student). Afterwards, the plan becomes a standard PEA (€150,000), keeping its opening date.",
+  "Un PEA ne s'ouvre qu'à partir de 18 ans.": "A PEA can only be opened from age 18.",
+  "Après 21 ans, le rattachement au foyer fiscal des parents n'est possible que pour un étudiant (jusqu'à 25 ans). Sinon, décochez « PEA jeune » : le plafond redevient 150 000 €.": "After 21, only a student (up to 25) can stay in the parents' tax household. Otherwise, untick “Youth PEA”: the cap goes back to €150,000.",
+  "Le titulaire a {} ans : il ne peut plus être rattaché au foyer fiscal de ses parents. Ce plan est devenu un PEA classique : décochez « PEA jeune » (plafond 150 000 €).": "The holder is {} years old and can no longer be included in the parents' tax household. This plan is now a standard PEA: untick “Youth PEA” (cap €150,000).",
+  "Le Livret Jeune s'ouvre à partir de 12 ans (en {}).": "A Livret Jeune can be opened from age 12 (in {}).",
+  "À clôturer au plus tard le 31 décembre {}, l'année des 25 ans du titulaire.": "Must be closed by 31 December {}, the year the holder turns 25.",
+  "Le titulaire a 25 ans cette année : le livret doit être clôturé au plus tard le 31 décembre {}. Pensez à transférer l'épargne vers un autre livret.": "The holder turns 25 this year: the account must be closed by 31 December {}. Remember to move the savings to another account.",
+  "Ce livret aurait dû être clôturé le 31 décembre {} (année des 25 ans du titulaire).": "This account should have been closed on 31 December {} (the year the holder turned 25).",
+  "Indiquez l'année de naissance du titulaire pour suivre la date de clôture (31 décembre de l'année des 25 ans).": "Enter the holder's year of birth to track the closing date (31 December of the year they turn 25).",
+  "Année de naissance du titulaire": "Holder's year of birth",
+  "(Profil : {})": "(Profile: {})",
+  "ex : 2008": "e.g. 2008"
 };
