@@ -69,7 +69,7 @@ const NAV_CATALOG: Record<string, { label: string; kind: 'screen' | 'action' }> 
   orders:    { label:'Ordres',     kind:'screen' },
   immo:      { label:'Immo & crédits', kind:'screen' },   // biens, leurs crédits et les autres crédits (un seul module)
   stale:     { label:'Non synchro', kind:'screen' },
-  profile:   { label:'Profil investisseur', kind:'screen' },   // questionnaire de risque → allocation cible (js/screens/profile.ts)
+  profile:   { label:'Profil', kind:'screen' },   // informations personnelles et profil investisseur (js/screens/profile.ts)
   assistant: { label:'Assistant',  kind:'screen' },
   settings:  { label:'Réglages',   kind:'screen' },
   refresh:   { label:'Actualiser', kind:'action' },

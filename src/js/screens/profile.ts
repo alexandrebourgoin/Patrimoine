@@ -1,6 +1,8 @@
-// Écrans « Profil investisseur » (questionnaire → profil → allocation cible conseillée) et « Règles de base »
-// (règles vérifiées sur le patrimoine + pyramide). Calculs : js/features/risk-profile.ts (purs).
-// Le profil est enregistré dans S.user.risk, l'allocation cible dans S.targets (sauvegardés avec les comptes).
+// Écran « Profil » : informations personnelles (nom, année de naissance, résidence fiscale, frontalier) puis profil investisseur
+// (questionnaire → profil → allocation cible conseillée) ; écran « Règles de base » (règles vérifiées sur le patrimoine + pyramide).
+// Calculs : js/features/risk-profile.ts (purs).
+// Enregistrés dans S.user (sauvegardé avec les comptes) : name, birthYear, taxResidence, crossBorder ; profil dans S.user.risk ;
+// allocation cible dans S.targets. L'année de naissance est la même pour les deux parties (ex. disponibilité du 3a, transmission).
 
 // hors sauvegarde : brouillon du questionnaire en cours (étape et réponses), gardé si on quitte l'écran et qu'on y revient
 const _rp: { step: number; draft: Partial<RiskAnswers>; err: string } = { step: -1, draft: {}, err: '' };
@@ -86,13 +88,31 @@ function _rpResultHTML(rec: RiskAnswers, saved: boolean) {
     <p class="t-sm px" style="margin:0 0 24px">Indication générale, pas un conseil en investissement personnalisé.</p>`;
 }
 
+// Résidences fiscales proposées (code pays ISO)
+const PROFILE_TAX_RESIDENCES: readonly [string, string][] = [['FR', 'France'], ['CH', 'Suisse'], ['BE', 'Belgique'], ['LU', 'Luxembourg'], ['DE', 'Allemagne'], ['IT', 'Italie'], ['OTHER', 'Autre pays']];
+function _pfYearOk(y: number) { const now = Number(_rpToday().slice(0, 4)); return Number.isInteger(y) && y >= now - 110 && y <= now - 15; }
+function _pfPersonalHTML() {
+  const u = (S.user || {}) as AppState['user'];
+  const by = u.birthYear || (u.risk && u.risk.birthYear) || '';
+  const opt = PROFILE_TAX_RESIDENCES.map(([c, l]) => `<option value="${c}"${u.taxResidence === c ? ' selected' : ''}>${l}</option>`).join('');
+  return `<div class="syn-card pf-perso">
+      <div class="syn-label">Informations personnelles</div>
+      <label class="pf-row"><span>Nom</span><input class="form-input" id="pf-name" value="${esc(u.name || '')}" placeholder="Votre nom" autocomplete="name"></label>
+      <label class="pf-row"><span>Année de naissance</span><input class="form-input" id="pf-year" type="number" inputmode="numeric" min="1900" max="2100" placeholder="ex : 1985" value="${by}"></label>
+      <label class="pf-row"><span>Résidence fiscale</span><select class="form-input" id="pf-res"><option value=""${u.taxResidence ? '' : ' selected'}>À choisir</option>${opt}</select></label>
+      <label class="pf-row pf-check"><span>Je travaille en Suisse (frontalier)</span><input type="checkbox" id="pf-cross"${u.crossBorder ? ' checked' : ''}></label>
+      <div class="t-sm" style="margin-top:6px">Servent aux règles des comptes (disponibilité du 3e pilier, transmission de l'assurance-vie) et au profil investisseur. Restent sur cet appareil et dans vos sauvegardes.</div>
+    </div>`;
+}
+
 function renderProfile() {
   const rec = _rpRecord();
   const head = backBarHTML('Retour') + `<div class="module-sub" style="padding-top:4px"><b style="font-size:20px;color:var(--text)">${navLabel('profile')}</b></div>`;
   if (_rp.step >= 0 && _rp.step < _RP_STEPS) return head + `<div class="px rp-wrap">${_rpQuestionHTML(_rp.step)}</div>`;
   if (_rp.step === _RP_STEPS) return head + _rpResultHTML(_rp.draft as RiskAnswers, false);
-  if (rec) return head + _rpResultHTML(rec, true);
-  return head + `<div class="px rp-wrap">
+  const inv = '<div class="t-section px" style="margin:18px 0 8px">Profil investisseur</div>';
+  if (rec) return head + _pfPersonalHTML() + inv + _rpResultHTML(rec, true);
+  return head + _pfPersonalHTML() + inv + `<div class="px rp-wrap">
     <h2 class="rp-q">Quel investisseur êtes-vous ?</h2>
     <p class="rp-text">5 questions, une minute : votre âge, quand vous aurez besoin de votre argent et comment vous vivez les baisses. On en déduit votre profil et une <b>allocation cible</b> conseillée, que vous pouvez ensuite personnaliser.</p>
     <p class="t-sm">Pas de question de connaissances : seulement votre tolérance au risque.</p>
@@ -124,14 +144,30 @@ function _rpReadStep(el: HTMLElement) {
 
 function _rpSave(rec: RiskAnswers) {
   const r = riskProfileResult(rec, _rpToday());
-  S.user = { ...S.user, risk: { ...rec, id: r.profile.id, at: _rpToday() } };
+  S.user = { ...S.user, birthYear: rec.birthYear, risk: { ...rec, id: r.profile.id, at: _rpToday() } };
   return r;
 }
 
 SCREEN_BIND.profile = function (el) {
   const rer = () => renderScreen('profile');
   el.querySelector<HTMLElement>('#js-back')?.addEventListener('click', back);
-  el.querySelector<HTMLButtonElement>('#rp-start')?.addEventListener('click', () => { _rp.step = 0; _rp.err = ''; rer(); });
+  el.querySelector<HTMLButtonElement>('#rp-start')?.addEventListener('click', () => {
+    if (S.user && S.user.birthYear && !_rp.draft.birthYear) _rp.draft.birthYear = S.user.birthYear;   // déjà saisie dans les informations personnelles
+    _rp.step = 0; _rp.err = ''; rer();
+  });
+  // Informations personnelles : enregistrées à chaque modification. L'année de naissance est reportée dans le profil investisseur.
+  const setUser = (patch: Partial<AppState['user']>, msg: string) => { S.user = { ...S.user, ...patch }; saveData(); toast(msg); };
+  el.querySelector<HTMLInputElement>('#pf-name')?.addEventListener('change', e => { setUser({ name: (e.target as HTMLInputElement).value.trim() }, 'Nom mis à jour'); });
+  el.querySelector<HTMLInputElement>('#pf-year')?.addEventListener('change', e => {
+    const raw = (e.target as HTMLInputElement).value.trim(), y = Number(raw);
+    if (!raw) { const u = { ...S.user }; delete u.birthYear; S.user = u; saveData(); toast('Année de naissance effacée'); return; }
+    if (!_pfYearOk(y)) { toast('Indiquez votre année de naissance (4 chiffres)'); return; }
+    const risk = S.user.risk ? { ...S.user.risk, birthYear: y } : undefined;
+    setUser(risk ? { birthYear: y, risk: { ...risk, id: riskProfileResult(risk, _rpToday()).profile.id } } : { birthYear: y }, 'Année de naissance enregistrée');
+    rer();
+  });
+  el.querySelector<HTMLSelectElement>('#pf-res')?.addEventListener('change', e => { setUser({ taxResidence: (e.target as HTMLSelectElement).value || undefined }, 'Résidence fiscale enregistrée'); });
+  el.querySelector<HTMLInputElement>('#pf-cross')?.addEventListener('change', e => { setUser({ crossBorder: (e.target as HTMLInputElement).checked }, 'Profil enregistré'); });
   el.querySelector<HTMLButtonElement>('#rp-restart')?.addEventListener('click', () => {
     const r = _rpRecord(); _rp.draft = r ? { birthYear: r.birthYear, horizon: r.horizon, reaction: r.reaction, loss: r.loss, spending: r.spending } : {};
     _rp.step = 0; _rp.err = ''; rer();

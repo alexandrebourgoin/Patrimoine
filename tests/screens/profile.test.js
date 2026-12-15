@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
+import { parseHTML } from '../helpers/mini-dom.js';
 
 // Écrans « Profil investisseur » et « Règles de base » (js/screens/profile.ts), avec les vrais calculs de js/features/risk-profile.ts.
 const RISK = ['RISK_PROFILES', 'RISK_QUESTIONS', 'riskAgeCap', 'riskAnswersError', 'riskProfileResult', 'riskAllocation', 'riskIsSuggested',
@@ -132,5 +133,48 @@ describe('Accueil : profil à revoir (12/12)', () => {
     expect(HW.riskProfile()).toEqual([]);
     S.user.risk = undefined;
     expect(HW.riskProfile()).toEqual([]);
+  });
+});
+
+describe('menu Profil : informations personnelles', () => {
+  const mount = () => {
+    const m = loadClassic('js/screens/profile.ts', {
+      globals: { ...risk, S, _syn: syn, SCREEN_BIND: globalThis.__pfBind = {}, _dayKey: () => TODAY, esc: s => globalThis.PU.esc(s), masked: v => v.toFixed(0) + ' €',
+        synTargetsDefined: t => !!(t && t.set), renderScreen: id => calls.push(['render', id]), go: id => calls.push(['go', id]), back: () => calls.push(['back']),
+        saveData: () => calls.push(['save']), toast: m2 => calls.push(['toast', m2]), openConfirm: () => {}, HOME_WATCH: HW, navLabel: () => 'Profil', backBarHTML: () => '' },
+      exports: ['renderProfile', '_rp', 'PROFILE_TAX_RESIDENCES'],
+    });
+    const el = parseHTML(`<div>${m.renderProfile()}</div>`);
+    globalThis.__pfBind.profile(el);
+    return { m, el };
+  };
+  it('affiche nom, année de naissance, résidence fiscale et frontalier, puis le profil investisseur', () => {
+    S.user = { name: 'Julien', birthYear: 1985, taxResidence: 'FR', crossBorder: true };
+    const { el } = mount();
+    expect(el.querySelector('#pf-name').getAttribute('value')).toBe('Julien');
+    expect(el.querySelector('#pf-year').getAttribute('value')).toBe('1985');
+    expect(el.querySelector('#pf-res option[selected]').getAttribute('value')).toBe('FR');
+    expect(el.querySelector('#pf-cross').getAttribute('checked')).not.toBeNull();
+    expect(el.textContent).toContain('Profil investisseur');
+    expect(el.textContent).toContain('Quel investisseur êtes-vous ?');
+  });
+  it('modifications enregistrées ; l\'année de naissance est reportée dans le profil investisseur', () => {
+    S.user = { name: '', risk: { ...answered, id: 'dynamique', at: TODAY } };
+    const { el } = mount();
+    const res = el.querySelector('#pf-res'); res.value = 'CH'; res.fire('change', { target: res });
+    expect(S.user.taxResidence).toBe('CH');
+    const y = el.querySelector('#pf-year'); y.value = '1990'; y.fire('change', { target: y });
+    expect(S.user.birthYear).toBe(1990);
+    expect(S.user.risk.birthYear).toBe(1990);
+    y.value = '12'; y.fire('change', { target: y });
+    expect(S.user.birthYear).toBe(1990);
+    expect(calls).toContainEqual(['toast', 'Indiquez votre année de naissance (4 chiffres)']);
+    expect(calls.filter(c => c[0] === 'save').length).toBe(2);
+  });
+  it('« Commencer » reprend l\'année déjà saisie ; le questionnaire enregistre l\'année dans les informations personnelles', () => {
+    S.user = { name: '', birthYear: 1980 };
+    const { m, el } = mount();
+    el.querySelector('#rp-start').click();
+    expect(m._rp.draft.birthYear).toBe(1980);
   });
 });
