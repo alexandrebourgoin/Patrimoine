@@ -13,12 +13,12 @@ function appLangRead(): string { try { return localStorage.getItem(APP_LANG_KEY)
 const APP_LANG = appLangRead();   // fixé au démarrage : changer de langue recharge l'application
 
 // ── Traduction d'un texte ──
-interface I18nTable { exact: Map<string, string>; patterns: { rx: RegExp; out: string; first: string }[]; parts: { rx: RegExp; out: string }[] }
+interface I18nTable { exact: Map<string, string>; patterns: { rx: RegExp; out: string; first: string; lit: number }[]; parts: { rx: RegExp; out: string }[] }
 const _I18N_W = 'A-Za-zÀ-ÖØ-öø-ÿ';
 function _i18nEsc(s: string) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 function _i18nNorm(s: string) { return s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/[\s\u00a0\u202f]+/g, ' ').trim(); }
 // Partie variable collée à un mot (« compte{} », « an{} ») : une terminaison de pluriel ou d'accord, pas n'importe quel texte
-const _I18N_SUFFIX = '(s|x|e|es|ée|ées|é|nt|)';
+const _I18N_SUFFIX = '(s|x|e|es|ée|ées|é|nt|[^A-Za-zÀ-ÿ].*?|)';   // terminaison, ou suite qui ne commence pas par une lettre
 // dict : { texte français : texte anglais } ; « {} » marque une partie variable, reprise dans l'ordre par {0}, {1}… (ou « {} »)
 function i18nBuild(dict: Readonly<Record<string, string>>): I18nTable {
   const t: I18nTable = { exact: new Map(), patterns: [], parts: [] };
@@ -31,7 +31,7 @@ function i18nBuild(dict: Readonly<Record<string, string>>): I18nTable {
       const out = en.replace(/\{(\d*)\}/g, (_m, d) => `{${d === '' ? n++ : d}}`);
       let src = '^' + _i18nEsc(pieces[0]);
       for (let i = 1; i < pieces.length; i++) src += (/[A-Za-zÀ-ÿ]$/.test(pieces[i - 1]) ? _I18N_SUFFIX : '(.*?)') + _i18nEsc(pieces[i]);
-      t.patterns.push({ rx: new RegExp(src + '$', 's'), out, first: pieces[0] });
+      t.patterns.push({ rx: new RegExp(src + '$', 's'), out, first: pieces[0], lit: pieces.join('').length });
     } else {
       t.exact.set(k, en);
       // Morceau réutilisable dans un texte assemblé ('Ma part (' + x + ' %)') : au moins deux mots ou un mot accentué long
@@ -39,7 +39,7 @@ function i18nBuild(dict: Readonly<Record<string, string>>): I18nTable {
     }
   }
   // Modèles les plus précis d'abord (plus de texte fixe), morceaux les plus longs d'abord
-  t.patterns.sort((a, b) => b.rx.source.length - a.rx.source.length);
+  t.patterns.sort((a, b) => b.lit - a.lit);
   t.parts.sort((a, b) => b.rx.source.length - a.rx.source.length);
   return t;
 }
