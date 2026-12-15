@@ -29,8 +29,12 @@ function i18nBuild(dict: Readonly<Record<string, string>>): I18nTable {
       const pieces = k.split('{}');
       let n = 0;
       const out = en.replace(/\{(\d*)\}/g, (_m, d) => `{${d === '' ? n++ : d}}`);
-      let src = '^' + _i18nEsc(pieces[0]);
-      for (let i = 1; i < pieces.length; i++) src += (/[A-Za-zÀ-ÿ]$/.test(pieces[i - 1]) ? _I18N_SUFFIX : '(.*?)') + _i18nEsc(pieces[i]);
+      let src = '^' + _i18nEsc(pieces[0]), lastLit = pieces[0];
+      for (let i = 1; i < pieces.length; i++) {
+        // collée à un mot, ou à une partie variable elle-même collée à un mot (« an{}{} ») : terminaison seulement
+        src += (/[A-Za-zÀ-ÿ]$/.test(lastLit) ? _I18N_SUFFIX : '(.*?)') + _i18nEsc(pieces[i]);
+        if (pieces[i]) lastLit = pieces[i];
+      }
       t.patterns.push({ rx: new RegExp(src + '$', 's'), out, first: pieces[0], lit: pieces.join('').length });
     } else {
       t.exact.set(k, en);
@@ -45,7 +49,7 @@ function i18nBuild(dict: Readonly<Record<string, string>>): I18nTable {
 }
 const _I18N_LETTERS = /[A-Za-zÀ-ÿ]{2}/;
 function i18nTranslate(t: I18nTable, text: string, depth = 0): string {
-  if (!text || !_I18N_LETTERS.test(text)) return text;
+  if (!text || !(depth > 0 ? /[A-Za-zÀ-ÿ]/ : _I18N_LETTERS).test(text)) return text;
   const lead = text.match(/^[\s  ]*/)![0], trail = text.slice(lead.length).match(/[\s  ]*$/)![0];
   const core = _i18nNorm(text);
   const hit = t.exact.get(core);
@@ -62,6 +66,8 @@ function i18nTranslate(t: I18nTable, text: string, depth = 0): string {
     if (out.some((o, i) => o !== bits[i])) return lead + out.join(sep) + trail;
   }
   const arrow = core.match(/^(.*?)\s*([↓↑›‹→←✓]+)$/);
+  const num = core.match(/^(.*?[A-Za-zÀ-ÿ].*?)\s+([−+-]?[\d.,\s\u202f\u00a0]*\d ?%?)$/);   // « Croissance 50 % »
+  if (num) { const o = i18nTranslate(t, num[1], depth + 1); if (o !== num[1]) return lead + o + ' ' + num[2] + trail; }
   if (arrow && arrow[1]) { const o = i18nTranslate(t, arrow[1], depth + 1); if (o !== arrow[1]) return lead + o + ' ' + arrow[2] + trail; }
   if (depth > 0) return text;
   let out = core, changed = false;
