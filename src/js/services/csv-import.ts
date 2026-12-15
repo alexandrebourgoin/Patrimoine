@@ -183,7 +183,8 @@ function _csvFullReadErrors() {
   return out;
 }
 function _csvFullState() {
-  return { accounts: S.accounts, properties: imRead(), credits: crRead(), today: _dayKey(Date.now()), appCcy: S.currency, conv: (v: number, c: string) => toRefCcy(v, c) };
+  return { accounts: S.accounts, properties: imRead(), credits: crRead(), today: _dayKey(Date.now()), appCcy: S.currency, conv: (v: number, c: string) => toRefCcy(v, c),
+    symbols: typeof symbolsAll === 'function' ? symbolsAll() : {} };
 }
 function openFullImport(table: string[][]) {
   const parsed = csvfParse(table);
@@ -205,6 +206,8 @@ function openFullImport(table: string[][]) {
       ${chip(S_.tx, S_.tx > 1 ? 'achats, ventes, dividendes' : 'achat, vente ou dividende', 'var(--gain)')}
       ${chip(S_.flows, S_.flows > 1 ? 'apports et retraits' : 'apport ou retrait', '#F59E0B')}
       ${chip(S_.adj, S_.adj > 1 ? 'régularisations' : 'régularisation', 'var(--text2)')}
+      ${chip(S_.prices, S_.prices > 1 ? 'cours saisis à la main' : 'cours saisi à la main', 'var(--text2)')}
+      ${chip(S_.symbols, S_.symbols > 1 ? 'symboles de cotation' : 'symbole de cotation', 'var(--text2)')}
       ${chip(S_.properties, S_.properties > 1 ? 'biens' : 'bien', '#10B981')}
       ${chip(S_.loans, S_.loans > 1 ? 'crédits immobiliers' : 'crédit immobilier', 'var(--loss)')}
       ${chip(S_.credits, S_.credits > 1 ? 'autres crédits' : 'autre crédit', 'var(--loss)')}
@@ -237,6 +240,8 @@ function _csvApplyFull() {
     if (S_.credits && !crSave(fresh.credits)) { if (S_.properties || S_.loans) imSave(oldProps); return; }
     fresh.accounts.forEach(a => { (a.holdings || []).forEach(h => recalcHolding(h)); a.value = accTotal(a); });
     S.accounts = fresh.accounts;
+    // Symboles choisis (clé « patrimoine-symbols », hors comptes) : seulement ceux qui manquaient
+    if (typeof symbolSet === 'function') Object.entries(fresh.symbols || {}).forEach(([code, e]) => { try { symbolSet(code, e); } catch (_) { /* symbole vide : ignoré */ } });
     saveData();
     _csvFull = null;
     closeCsvModal();
@@ -254,7 +259,7 @@ function _csvApplyFull() {
 function exportCsvFull() {
   const readErr = _csvFullReadErrors();
   if (readErr.length) { toast(`Export impossible : ${readErr.join(' et ')}`); return; }
-  const out = csvfExport({ accounts: S.accounts, properties: imRead(), credits: crRead() });
+  const out = csvfExport({ accounts: S.accounts, properties: imRead(), credits: crRead(), symbols: typeof symbolsAll === 'function' ? symbolsAll() : {} });
   const blob = new Blob(['\uFEFF' + out.text], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = `mon-patrimoine-${_dayKey(Date.now())}${S.isDemo ? '-demo' : ''}.csv`;

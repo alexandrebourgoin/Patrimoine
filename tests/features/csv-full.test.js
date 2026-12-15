@@ -78,7 +78,7 @@ describe('import', () => {
     ]);
     expect(p.errors).toEqual([]);
     expect(p.dups).toEqual([]);
-    expect(p.stats).toEqual({ accounts: 1, tx: 4, flows: 2, adj: 1, properties: 1, loans: 2, credits: 1 });
+    expect(p.stats).toEqual({ accounts: 1, tx: 4, flows: 2, adj: 1, properties: 1, loans: 2, credits: 1, prices: 0, symbols: 0 });
     const a = p.accounts[0];
     expect(a).toMatchObject({ name: 'CTO Degiro', type: 'Compte-Titres Ordinaire', bank: 'Degiro', currency: 'EUR', startDate: '2024-01-02' });
     expect(a.cashflows.map(c => [c.type, c.amount, c.ccy, c.note])).toEqual([['DEP', 10000, 'EUR', 'virement'], ['WIT', 500, 'EUR', '']]);
@@ -167,7 +167,7 @@ describe('prêt à paliers', () => {
     expect(p.properties[0].loans[0]).toMatchObject({ type: 'paliers', steps: [{ months: 120, payment: 732.25 }], amount: 255000 });
     const out = F2.csvfExport(p);
     expect(out.text).toContain(';à paliers;');
-    expect(out.text).toMatch(/;120:732,25\r?$/m);
+    expect(out.text).toContain(';120:732,25;');
     const again = F2.csvfPlan(F2.csvfParse(F2.csvfTable(out.text)), st());
     expect(again.errors).toEqual([]);
     expect(again.properties[0].loans[0].steps).toEqual([{ months: 120, payment: 732.25 }]);
@@ -209,7 +209,7 @@ describe('export puis réimport', () => {
   it('on retrouve exactement les mêmes données dans un appareil vide', () => {
     const p = source();
     const out = F.csvfExport(p);
-    expect(out.text.split('\r\n')[0]).toBe(HDR + ';Paliers');   // colonne ajoutée en dernier : les anciens fichiers (HDR) restent lisibles
+    expect(out.text.split('\r\n')[0].startsWith(HDR + ';Paliers;')).toBe(true);   // colonnes ajoutées à la fin : les anciens fichiers (HDR) restent lisibles
     expect(out.count).toBe(9);
     const again = F.csvfPlan(F.csvfParse(F.csvfTable(out.text)), st());
     expect(again.errors).toEqual([]);
@@ -221,7 +221,7 @@ describe('export puis réimport', () => {
     const p = source();
     const again = F.csvfPlan(F.csvfParse(F.csvfTable(F.csvfExport(p).text)), st({ accounts: p.accounts, properties: p.properties, credits: p.credits }));
     expect(again.errors).toEqual([]);
-    expect(again.stats).toEqual({ accounts: 0, tx: 0, flows: 0, adj: 0, properties: 0, loans: 0, credits: 0 });
+    expect(again.stats).toEqual({ accounts: 0, tx: 0, flows: 0, adj: 0, properties: 0, loans: 0, credits: 0, prices: 0, symbols: 0 });
     expect(again.dups).toHaveLength(9);
     expect(strip(again.accounts)).toEqual(strip(p.accounts));
   });

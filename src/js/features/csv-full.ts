@@ -1,6 +1,6 @@
 // Import / export CSV « Mon Patrimoine » : un seul fichier pour tout ce que l'application gère.
 // Une ligne = un élément, désigné par la colonne « Nature » :
-//   Compte · Achat · Vente · Dividende · Apport · Retrait · Intérêts · Régularisation · Bien · Crédit immobilier · Crédit
+//   Compte · Achat · Vente · Dividende · Apport · Retrait · Intérêts · Régularisation · Cours · Symbole · Bien · Crédit immobilier · Crédit
 // Les colonnes inutiles pour une nature restent vides. Spécification : claude/spec-csv-complet.md (projet).
 //
 // Fonctions PURES : l'état (comptes, biens, crédits) est passé en paramètre, rien n'est écrit ici.
@@ -14,6 +14,7 @@
 interface CsvMessage { line: number; msg: string }
 interface CsvAccountDeclaration {
   account: string; type: string; bank?: string; ccy: string; startDate?: string; share?: number | null; rate?: number | null; observer?: boolean;
+  benchmark?: string; keepType?: boolean;   // indice de comparaison (texte du fichier, lu au plan) ; « garder le type » d'un type retiré
 }
 interface CsvAccountMovement {
   account: string; accType: string; date: string; ccy: string;
@@ -26,11 +27,17 @@ type CsvItem = { line: number } & (
   | ({ nature: 'property'; name: string; kind: RealEstateProperty['kind']; buyDate: string; price: number; notary: number; works: number; otherFees: number; growth: number; share: number | null })
   | ({ nature: 'ploan'; property: string; label: string; amount: number; rate: number; years: number; payment: number; insurance: number; first: string; debtShare: number | null; infine: boolean; steps?: LoanStep[] })
   | ({ nature: 'credit'; name: string; kind: StoredCredit['kind']; amount: number; rate: number; years: number; signDate: string; first: string; insurance: number; debtShare: number | null })
+  // Cours saisi à la main (price : null = seulement le symbole) et symbole de cotation propre à la position
+  | ({ nature: 'price'; ticker: string; price: number | null; symbol: string } & CsvAccountMovement)
+  // Symbole de cotation choisi pour un titre, valable pour toute l'application (js/features/symbols.ts)
+  | ({ nature: 'symbol'; code: string; symbol: string; crypto: boolean })
 );
+type CsvSymbols = Record<string, { yahoo?: string; cg?: string; label?: string; at?: number }>;
 interface CsvPortfolio {
   accounts: AppAccount[];
   properties: RealEstateProperty[];
   credits: StoredCredit[];
+  symbols?: CsvSymbols;   // symboles choisis (clé « patrimoine-symbols ») : export et contrôle des doublons à l'import
 }
 interface CsvImportContext extends CsvPortfolio {
   today: string;
@@ -48,6 +55,7 @@ const CSVF_COLS = [
   ['typecredit', 'Type de crédit'], ['premiere', 'Première échéance'], ['notaire', 'Frais de notaire'], ['travaux', 'Travaux'],
   ['autresfrais', 'Autres frais'], ['revalo', 'Revalorisation (%/an)'], ['observateur', 'Observateur'], ['note', 'Note'],
   ['paliers', 'Paliers'],   // ajoutée en dernier : les fichiers exportés avant restent lisibles tels quels
+  ['symbole', 'Symbole de cotation'], ['indice', 'Indice de comparaison'], ['gardertype', 'Garder le type'],   // idem (15/12/2026)
 ];
 // Natures : libellé de l'export ← variantes acceptées à l'import (minuscules, sans accent ni espace)
 const CSVF_NATURES: Record<string, [string, string[]]> = {
@@ -62,6 +70,8 @@ const CSVF_NATURES: Record<string, [string, string[]]> = {
   property: ['Bien', ['bien', 'immobilier', 'property']],
   ploan: ['Crédit immobilier', ['creditimmobilier', 'creditimmo', 'pretimmobilier', 'mortgage']],
   credit: ['Crédit', ['credit', 'pret', 'loan']],
+  price: ['Cours', ['cours', 'coursmanuel', 'price']],
+  symbol: ['Symbole', ['symbole', 'symbol']],
 };
 const CSVF_ASSET_TYPES = ['Action', 'ETF', 'Obligation', 'Cash', 'Crypto'];
 // Autres en-têtes acceptés (normalisés) → clé interne
@@ -181,7 +191,7 @@ function csvfParse(table: readonly (readonly string[])[]) {
       if (nature === 'account') {
         items.push({ line, nature, account: need('compte', 'Compte'), type: need('typecompte', 'Type de compte'), bank: r.etab || '',
           ccy: ccy(), startDate: date('date', "Date d'ouverture"), share: pct('part', 'Part'), rate: num('taux', 'Taux', { nonneg: true }),
-          observer: _cfYes(r.observateur) });
+          observer: _cfYes(r.observateur), ...(r.indice ? { benchmark: r.indice } : {}), ...(_cfYes(r.gardertype) ? { keepType: true } : {}) });
       } else if (nature === 'buy' || nature === 'sell' || nature === 'div') {
         let code = need('code', 'Code').toUpperCase();
         const isin = /^[A-Z]{2}[A-Z0-9]{10}$/.test(code) && typeof ISIN_MAP !== 'undefined' ? ISIN_MAP[code] : null;
@@ -211,6 +221,15 @@ function csvfParse(table: readonly (readonly string[])[]) {
           rate: num('taux', 'Taux', { nonneg: true, def: 0 }), years: num('duree', 'Durée', { req: true, pos: true }),
           payment: num('mensualite', 'Mensualité', { nonneg: true, def: 0 }), insurance: num('assurance', 'Assurance', { nonneg: true, def: 0 }),
           first: date('premiere', 'Première échéance') || date('date', 'Date'), debtShare: pct('part', 'Part'), infine: t === 'infine', ...(steps ? { steps } : {}) });
+      } else if (nature === 'price') {
+        let code = need('code', 'Code').toUpperCase();
+        const isin = /^[A-Z]{2}[A-Z0-9]{10}$/.test(code) && typeof ISIN_MAP !== 'undefined' ? ISIN_MAP[code] : null;
+        if (isin && isin.ticker) code = isin.ticker;
+        const price = num('prix', 'Cours (Prix)', { pos: true }), symbol = r.symbole || '';
+        if (price === null && !symbol) throw new Error('Cours : remplissez Prix (cours saisi à la main) ou Symbole de cotation');
+        items.push({ line, nature, account: need('compte', 'Compte'), accType: r.typecompte || '', ticker: code, price, date: date('date', 'Date'), symbol, ccy: ccy() });
+      } else if (nature === 'symbol') {
+        items.push({ line, nature, code: need('code', 'Code').toUpperCase(), symbol: need('symbole', 'Symbole de cotation'), crypto: _cfKey(r.categorie) === 'crypto' });
       } else if (nature === 'credit') {
         const kinds: Record<string, string> = typeof CREDIT_KINDS !== 'undefined' ? CREDIT_KINDS : {};
         const kind = r.categorie ? (Object.keys(kinds) as StoredCredit['kind'][]).find(k => _cfKey(k) === _cfKey(r.categorie) || _cfKey(kinds[k]) === _cfKey(r.categorie)) : 'other';
@@ -237,7 +256,7 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
   const id = st.ids || ((p: string) => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
   const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o));
   const accounts = clone(st.accounts || []), properties = clone(st.properties || []), credits = clone(st.credits || []);
-  const stats = { accounts: 0, tx: 0, flows: 0, adj: 0, properties: 0, loans: 0, credits: 0 };
+  const stats = { accounts: 0, tx: 0, flows: 0, adj: 0, properties: 0, loans: 0, credits: 0, prices: 0, symbols: 0 };
   const newAccounts: AppAccount[] = [];
   const find = (name: string) => accounts.find(a => _cfName(a.name) === _cfName(name));
   const bad = (it: CsvItem, msg: string) => errors.push({ line: it.line, msg });
@@ -251,7 +270,15 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
     if (lim) warn(it, `${lim} (compte créé quand même, signalé dans « À surveiller »)`);
     const acc: AppAccount = { id: id('acc'), name: src.account.trim(), type: src.type, bank: src.bank || '', currency: src.ccy || st.appCcy || 'EUR',
       value: 0, change1d: 0, holdings: [], cashflows: [], observer: !!src.observer,
-      ...(src.startDate ? { startDate: src.startDate } : {}), ...(src.share && src.share < 100 ? { share: src.share } : {}), ...(src.rate != null ? { rate: src.rate } : {}) };
+      ...(src.startDate ? { startDate: src.startDate } : {}), ...(src.share && src.share < 100 ? { share: src.share } : {}), ...(src.rate != null ? { rate: src.rate } : {}),
+      ...(src.keepType ? { keepType: src.type } : {}) };
+    if (src.benchmark) {   // vide = par défaut (selon le type) ; « Aucun » = pas d'indice ; sinon code ou libellé d'un indice proposé
+      const list: Record<string, { label: string } | undefined> = typeof BENCHMARKS !== 'undefined' ? BENCHMARKS : {};
+      const k = _cfKey(src.benchmark), hit = Object.keys(list).find(b => _cfKey(b) === k || _cfKey(list[b]?.label) === k);
+      if (k === 'aucun' || k === 'none') acc.benchmark = '';
+      else if (hit) acc.benchmark = hit;
+      else warn(it, `Indice de comparaison inconnu : « ${src.benchmark} » (${Object.values(list).map(b => b!.label).join(', ')}) : indice par défaut`);
+    }
     accounts.push(acc); newAccounts.push(acc); stats.accounts++;
     return acc;
   };
@@ -357,6 +384,38 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
     (a.holdings || []).forEach(h => { delete h._csvNew; });
   });
 
+  // 4 bis. Cours saisis à la main et symboles propres à une position (après les achats : le titre doit être détenu)
+  const dayMs = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), 12);
+  items.filter((it): it is Extract<CsvItem, { nature: 'price' }> => it.nature === 'price').forEach(it => {
+    const a = accOf(it); if (!a) return;
+    const h = (a.holdings || []).find(x => x.ticker === it.ticker);
+    if (!h) return bad(it, `${it.ticker} : titre absent du compte « ${a.name} » (ajoutez d'abord ses achats)`);
+    const date = it.date || st.today, at = dayMs(date);
+    if (date > st.today) return bad(it, `${it.ticker} : cours daté du ${date}, dans le futur`);
+    let changed = false;
+    if (it.price !== null) {
+      if (h.manualPrice === true && r8(h.currentPrice) === r8(it.price)) { /* même cours : rien à faire */ }
+      else if (h.manualPrice === true && (h.manualAt || 0) > at) warn(it, `${it.ticker} : un cours plus récent est déjà saisi, conservé`);
+      else { h.currentPrice = it.price; h.manualPrice = true; h.manualAt = at; changed = true; }
+    }
+    if (it.symbol) {
+      if (!h.yahooSymbol) { h.yahooSymbol = it.symbol; changed = true; }
+      else if (h.yahooSymbol !== it.symbol) warn(it, `${it.ticker} : symbole « ${h.yahooSymbol} » déjà enregistré, conservé`);
+    }
+    if (changed) stats.prices++; else dups.push({ line: it.line, msg: 'Cours déjà présent' });
+  });
+  // Symboles choisis pour un titre (toute l'application) : jamais remplacés
+  const symbols: CsvSymbols = {};
+  items.filter((it): it is Extract<CsvItem, { nature: 'symbol' }> => it.nature === 'symbol').forEach(it => {
+    const entry = it.crypto ? { cg: it.symbol } : { yahoo: it.symbol };
+    const prev = (st.symbols || {})[it.code] || symbols[it.code];
+    if (prev && (prev.yahoo || prev.cg)) {
+      if ((prev.yahoo || prev.cg) === it.symbol) return dups.push({ line: it.line, msg: 'Symbole déjà présent' });
+      return warn(it, `${it.code} : symbole « ${prev.yahoo || prev.cg} » déjà choisi, conservé`);
+    }
+    symbols[it.code] = entry; stats.symbols++;
+  });
+
   // 5. Biens, puis leurs crédits
   const findProp = (name: string) => properties.find(p => _cfName(p.name) === _cfName(name));
   const newProps = new Set();
@@ -397,7 +456,7 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
   });
 
   [errors, warnings, dups].forEach(l => l.sort((x, y) => x.line - y.line));
-  return { accounts, properties, credits, stats, errors, warnings, dups, newAccounts };
+  return { accounts, properties, credits, symbols, stats, errors, warnings, dups, newAccounts };
 }
 
 // ── Export : tout ce que l'application gère, au même format (rechargeable tel quel) ──
@@ -424,7 +483,16 @@ function csvfExport(st: CsvPortfolio) {
     (a.holdings || []).forEach(h => (h.transactions || []).forEach(t => add({
       nature: { BUY: 'Achat', SELL: 'Vente', DIV: 'Dividende' }[t.type] || 'Achat', compte: a.name, date: t.date, code: h.ticker, nom: h.name,
       categorie: h.type || '', pays: h.country || '', secteur: h.sector || '', devise: h.currency || '', quantite: n(t.qty), prix: n(t.price) })));
+    // Indice de comparaison et « garder le type » sur la ligne Compte ; cours saisis à la main et symboles propres aux positions
+    const accRow = rows.find(r => r[0] === 'Compte' && r[2] === a.name), col = (k: string) => CSVF_COLS.findIndex(([c]) => c === k);
+    const bench: Record<string, { label: string } | undefined> = typeof BENCHMARKS !== 'undefined' ? BENCHMARKS : {};
+    if (accRow && a.benchmark !== undefined) accRow[col('indice')] = a.benchmark === '' ? 'Aucun' : (bench[a.benchmark]?.label || a.benchmark);
+    if (accRow && a.keepType && a.keepType === a.type) accRow[col('gardertype')] = 'oui';
+    (a.holdings || []).filter(h => (h.manualPrice === true && h.currentPrice > 0) || h.yahooSymbol).forEach(h => add({ nature: 'Cours', compte: a.name, code: h.ticker, nom: h.name,
+      prix: h.manualPrice === true && h.currentPrice > 0 ? n(h.currentPrice) : '', devise: h.currency || '',
+      date: h.manualPrice === true && h.manualAt ? new Date(h.manualAt).toISOString().slice(0, 10) : '', symbole: h.yahooSymbol || '' }));
   });
+  Object.entries(st.symbols || {}).forEach(([code, e]) => { if (e && (e.yahoo || e.cg)) add({ nature: 'Symbole', code, symbole: e.yahoo || e.cg, categorie: e.cg ? 'Crypto' : '', note: e.label || '' }); });
   const kinds: Record<string, string> = typeof IMMO_KINDS !== 'undefined' ? IMMO_KINDS : {};
   (st.properties || []).forEach(p => {
     add({ nature: 'Bien', nom: p.name, categorie: kinds[p.kind] || p.kind, date: p.buyDate, prix: n(p.price), notaire: n(p.notary || 0),
