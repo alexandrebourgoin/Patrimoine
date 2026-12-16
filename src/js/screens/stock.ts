@@ -136,11 +136,18 @@ SCREEN_BIND.stock = function (el, id) {
       const h   = acc?.holdings.find(h => h.id === S.holdingId);
       if (!h) return;
       const idx = S.watchlist.findIndex(w => w.ticker === h.ticker);
-      haptic(idx >= 0 ? 6 : 12);
       if (idx >= 0) {
-        S.watchlist.splice(idx, 1);
-        toast(`${h.ticker} retiré des favoris`);
+        // Retirer un favori supprime une donnée saisie : confirmation, comme depuis l'Accueil (15/12/2026)
+        openConfirm(`Retirer ${h.name || h.ticker} des favoris ? Son cours ne sera plus suivi sur l'accueil. Votre position n'est pas touchée.`, () => {
+          const i = S.watchlist.findIndex(w => w.ticker === h.ticker); if (i < 0) return;
+          haptic(6);
+          S.watchlist.splice(i, 1);
+          toast(`${h.ticker} retiré des favoris`);
+          saveAccounts(); refreshMain(); renderScreen('stock');
+        }, 'Retirer');
+        return;
       } else {
+        haptic(12);
         S.watchlist.push({ ticker: h.ticker, name: h.name, price: h.currentPrice, change1d: acc!.change1d || 0, currency: h.currency || 'EUR' });
         toast(`${h.ticker} ajouté aux favoris ⭐`);
         const starEl = el.querySelector<HTMLDivElement>('#js-watch-toggle');

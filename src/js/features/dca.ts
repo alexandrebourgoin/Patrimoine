@@ -761,7 +761,14 @@ document.getElementById('dca-modal-body')!.addEventListener('click', async e => 
     return _dcaRenderForm();
   }
   const del = t.closest<HTMLElement>('[data-ldel]');
-  if (del && !del.classList.contains('off')) { readDcaForm(); _dcaDraft.lines.splice(+del.dataset.ldel!, 1); return _dcaRenderForm(); }
+  if (del && !del.classList.contains('off')) {
+    readDcaForm();
+    const i = +del.dataset.ldel!, line = _dcaDraft.lines[i];
+    const drop = () => { if (!_dcaDraft) return; _dcaDraft.lines.splice(i, 1); _dcaRenderForm(); };
+    // Ligne d'un programme déjà enregistré : confirmation (toute suppression d'une donnée saisie, 15/12/2026)
+    if (_dcaDraft.id && line && line.ticker) return openConfirm(`Retirer ${line.name || line.ticker} du programme ? La ligne sera supprimée à l'enregistrement.`, drop, 'Retirer');
+    return drop();
+  }
   const row = t.closest<DcaSearchRow>('.dca-line')!;
   if (!row) return;
   const pick = t.closest<HTMLElement>('[data-pick]');

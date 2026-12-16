@@ -223,6 +223,20 @@ describe('DCA : saisie', () => {
     expect(p.lines).toEqual([{ ticker: 'AI', name: 'Air Liquide', accId: 'pea', type: 'Action', country: 'France', currency: 'EUR', amount: 150, pct: 100 }]);
     expect(p.budget).toBeUndefined();
   });
+  it('retirer une ligne d\'un programme enregistré demande confirmation, puis elle disparaît à l\'enregistrement', () => {
+    const t = setup({ dca: { v: 2, goals: [], programs: [prog({ lines: [
+      { ticker: 'CW8', name: 'MSCI World', accId: 'pea', amount: 100, type: 'ETF' }, { ticker: 'AI', name: 'Air Liquide', accId: 'pea', amount: 50, type: 'Action' }] })] } });
+    t.api.openDcaForm('p1'); fill(t);
+    t.modal.setLines([['pea', '100'], ['pea', '50'], ['', '']]);
+    const click = i => t.handlers['dca-modal-body'].click({ target: { closest: sel => (sel === '[data-ldel]' ? { dataset: { ldel: String(i) }, classList: { contains: () => false } } : null) } });
+    click(1);
+    expect(t.confirms).toHaveLength(1);
+    expect(t.confirms[0].m).toBe("Retirer Air Liquide du programme ? La ligne sera supprimée à l'enregistrement.");
+    t.confirms[0].cb();
+    t.modal.setLines([['pea', '100'], ['', '']]);
+    t.api.saveDcaForm();
+    expect(t.S.dca.programs[0].lines.map(l => l.ticker)).toEqual(['CW8']);
+  });
   it('en % : montants calculés au centime à partir du montant par échéance', () => {
     const t = setup();
     t.api.openDcaForm(); fill(t);

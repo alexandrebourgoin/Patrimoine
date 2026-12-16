@@ -368,9 +368,16 @@ _imEl('im-loans').addEventListener('click', e => {
     _imPreview(); return;
   }
   const del = (e.target as HTMLElement).closest<HTMLSpanElement>('[data-loan-del]'); if (!del) return;
-  del.closest<HTMLDivElement>('[data-loan]')!.remove();
-  [...document.querySelectorAll<HTMLDivElement>('#im-loans [data-loan]')].forEach((b, i) => { b.dataset.loan = String(i); b.querySelector('b')!.textContent = 'Crédit ' + (i + 1); });
-  _imPreview();
+  const block = del.closest<HTMLDivElement>('[data-loan]')!;
+  const drop = () => {
+    block.remove();
+    [...document.querySelectorAll<HTMLDivElement>('#im-loans [data-loan]')].forEach((b, i) => { b.dataset.loan = String(i); b.querySelector('b')!.textContent = 'Crédit ' + (i + 1); });
+    _imPreview();
+  };
+  // Crédit déjà enregistré : confirmation (toute suppression d'une donnée saisie, 15/12/2026) ; ligne ajoutée dans ce formulaire : retirée tout de suite
+  if (!block.dataset.lid) return drop();
+  const label = block.querySelector<HTMLInputElement>('[data-lf="label"]')?.value.trim();
+  openConfirm(`Retirer ${label ? '« ' + label + ' »' : 'ce crédit'} du bien ? Il sera supprimé à l'enregistrement du bien.`, drop, 'Retirer');
 });
 _imEl('im-notary-est').addEventListener('click', () => {
   const price = _imNum('im-price');
