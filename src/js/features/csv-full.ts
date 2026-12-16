@@ -442,7 +442,7 @@ function csvfExport(st: CsvPortfolio) {
       devise: c.ccy || a.currency || '', note: c.note || '' }));
     (a.cashAdjust || []).forEach(x => Object.entries(x.balances || {}).forEach(([ccy, v]) =>
       add({ nature: 'Régularisation', compte: a.name, date: x.date, montant: n(v), devise: ccy })));
-    (a.holdings || []).forEach(h => (h.transactions || []).forEach(t => add({ ...csvfTxCols(t),
+    (a.holdings || []).forEach(h => (h.transactions || []).forEach(t => add({
       nature: { BUY: 'Achat', SELL: 'Vente', DIV: 'Dividende' }[t.type] || 'Achat', compte: a.name, date: t.date, code: h.ticker, nom: h.name,
       categorie: h.type || '', pays: h.country || '', secteur: h.sector || '', devise: h.currency || '', quantite: n(t.qty), prix: n(t.price) })));
   });
@@ -459,6 +459,13 @@ function csvfExport(st: CsvPortfolio) {
   (st.credits || []).forEach(c => add({ nature: 'Crédit', nom: c.name, categorie: ck[c.kind] || c.kind, montant: n(c.amount), taux: n(c.rate || 0),
     duree: n(c.years), date: c.signDate, premiere: c.first || '', assurance: c.insurance ? n(c.insurance) : '',
     part: c.debtShare && c.debtShare < 100 ? n(c.debtShare) : '' }));
+  // Frais, règlement et échange : colonnes des lignes Achat / Vente / Dividende, dans l'ordre où elles ont été écrites ci-dessus
+  {
+    const txs = (st.accounts || []).filter(a => !(a.sync || (a.wallets || []).length)).flatMap(a => (a.holdings || []).flatMap(h => h.transactions || []));
+    const txRows = rows.filter(r => ['Achat', 'Vente', 'Dividende'].includes(r[0]));
+    const col = (k: string) => CSVF_COLS.findIndex(([c]) => c === k);
+    txRows.forEach((r, i) => { const t = txs[i]; if (t) Object.entries(csvfTxCols(t)).forEach(([k, v]) => { if (v) r[col(k)] = v; }); });
+  }
   const cell = (v: string) => { const s = String(v).replace(/[\r\n]+/g, ' ').replace(/"/g, '’'); return /[;"]/.test(s) ? `"${s}"` : s; };
   const text = [CSVF_COLS.map(([, l]) => l), ...rows].map(r => r.map(cell).join(';')).join('\r\n');
   return { text, skipped, count: rows.length };
