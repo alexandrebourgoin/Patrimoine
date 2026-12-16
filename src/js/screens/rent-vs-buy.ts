@@ -73,7 +73,7 @@ function _rvbChartSVG(rows: readonly RvbRow[], real: boolean) {
   const lines = series.map((s, j) => `<polyline fill="none" stroke="${RVB_COLORS[j]}" stroke-width="2.2" stroke-linejoin="round" points="${s.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/>`).join('');
   const zero = min < 0 ? `<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--border)" stroke-dasharray="3 3"/>` : '';
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Patrimoine net de chaque scénario, année par année">${zero}${lines}</svg>
-    <div class="row" style="justify-content:space-between;font-size:10px;color:var(--text3)"><span>an 1</span><span>${_rvbEur(max)}</span><span>an ${n}</span></div>`;
+    <div class="row" style="justify-content:space-between;font-size:10px;color:var(--text3)"><span>an 1</span><span>max. ${_rvbEur(max)}</span><span>an ${n}</span></div>`;
 }
 
 function rvbResultsHTML(p: RvbInput) {
