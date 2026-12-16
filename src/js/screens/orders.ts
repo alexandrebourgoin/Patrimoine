@@ -271,11 +271,13 @@ function openOaExec(id: string) {
       <div class="form-field"><div class="form-label">Date</div><input class="form-input" type="date" id="oa-exec-date" value="${_dayKey(Date.now())}"></div>
     </div>
     <div id="oa-exec-calc"></div>
+    <div id="oa-exec-mv"></div>
     <div style="display:flex;gap:10px;margin-top:14px">
       <button class="confirm-cancel" id="oa-exec-cancel" style="flex:1;height:46px;border-radius:12px;font-weight:700;cursor:pointer">Retour</button>
       <button class="form-submit" id="oa-exec-ok" style="flex:2;height:46px;margin:0">Confirmer et ajouter</button>
     </div>`;
   _oaExecUpdate();
+  if (typeof mvMount === 'function') mvMount(_oaEl('oa-exec-mv')!, () => ({ acc, h, type: o.type, qty: o.qty, price: parseFloat((_oaEl('oa-exec-price') as HTMLInputElement | null)?.value || '') || 0 }));   // frais, devise de règlement
   _oaEl('oa-exec-bg').classList.add('show');
   _oaEl('oa-exec-sheet').classList.add('show');
 }
@@ -292,6 +294,7 @@ function _oaExecUpdate() {
   box.innerHTML = _oaRow('Montant', maskedNative(o.qty * price, r.h.currency))
     + _oaRow('Quantité détenue', `${oaFmtQty(held)} → <b>${oaFmtQty(after)}</b>`)
     + (after < -OA_EPS ? '<div style="color:var(--loss);font-size:12px;font-weight:600;margin-top:6px">La quantité détenue est insuffisante pour cette vente.</div>' : '');
+  if (typeof mvRefresh === 'function') mvRefresh(_oaEl('oa-exec-mv'));
 }
 function oaExecute() {
   const o = oaRead().orders.find(x => x.id === _oaExecId), r = o && _oaTarget(o);
@@ -299,7 +302,10 @@ function oaExecute() {
   const { acc, h } = r;
   const price = parseFloat((_oaEl('oa-exec-price') as HTMLInputElement).value);
   const date = (_oaEl('oa-exec-date') as HTMLInputElement).value || _dayKey(Date.now());
-  const tx = { date, type: o.type, qty: o.qty, price };
+  const mv = typeof mvRead === 'function' ? mvRead(_oaEl('oa-exec-mv')) : {};
+  if (mv.error) { toast(mv.error); return; }
+  const tx: AppTransaction = { date, type: o.type, qty: o.qty, price };
+  if (typeof mvApply === 'function') mvApply(tx, mv);
   const err = oaExecutionError(o, oaHeldQty(h), price) || txCheckAdd(h.transactions, tx);   // quantité totale, puis chronologie à la date choisie
   if (err) { toast(err); return; }
   // Le mouvement n'est conservé que si l'ordre a pu être retiré de la liste : jamais de mouvement sans suppression de l'ordre

@@ -20,7 +20,7 @@ interface CsvAccountMovement {
 }
 type CsvItem = { line: number } & (
   | ({ nature: 'account' } & CsvAccountDeclaration)
-  | ({ nature: 'buy' | 'sell' | 'div'; ticker: string; name: string; assetType: string; country: string; sector: string; qty: number; price: number } & CsvAccountMovement)
+  | ({ nature: 'buy' | 'sell' | 'div'; ticker: string; name: string; assetType: string; country: string; sector: string; qty: number; price: number; fee?: number; settle?: { ccy: string; amount: number }; swap?: string } & CsvAccountMovement)
   | ({ nature: 'dep' | 'wit' | 'int'; amount: number; note: string } & CsvAccountMovement)
   | ({ nature: 'adj'; amount: number } & CsvAccountMovement)
   | ({ nature: 'property'; name: string; kind: RealEstateProperty['kind']; buyDate: string; price: number; notary: number; works: number; otherFees: number; growth: number; share: number | null })
@@ -67,6 +67,26 @@ const CSVF_ASSET_TYPES = ['Action', 'ETF', 'Obligation', 'Cash', 'Crypto'];
 // Autres en-têtes acceptés (normalisés) → clé interne
 const CSVF_ALIASES: Record<string, string> = { ticker: 'code', isin: 'code', symbole: 'code', libelle: 'nom', name: 'nom', account: 'compte', banque: 'etab',
   courtier: 'etab', qte: 'quantite', quantity: 'quantite', price: 'prix', cours: 'prix', amount: 'montant', currency: 'devise', type: 'categorie' };
+// Frais, devise et montant de règlement, échange entre cryptos (js/features/fees.ts) : sur les lignes Achat, Vente, Dividende, colonnes ajoutées à la fin
+CSVF_COLS.push(['frais', 'Frais'], ['reglement', 'Devise de règlement'], ['montantregle', 'Montant réglé'], ['echange', 'Échange']);
+function csvfTxCols(t: AppTransaction): Record<string, string> {
+  const n = (v: number) => _cfRound(v, 8).toFixed(8).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',');
+  return { frais: +t.fee! > 0 ? n(+t.fee!) : '', reglement: t.settle ? t.settle.ccy : '', montantregle: t.settle ? n(t.settle.amount) : '', echange: t.swap || '' };
+}
+function csvfTxRead(r: Record<string, string>): { fee?: number; settle?: { ccy: string; amount: number }; swap?: string } {
+  const out: { fee?: number; settle?: { ccy: string; amount: number }; swap?: string } = {};
+  const fee = csvfNum(r.frais);
+  if (fee !== null && (Number.isNaN(fee) || fee < 0)) throw new Error(`Frais illisibles : « ${r.frais} »`);
+  if (fee !== null && fee > 0) out.fee = fee;
+  const sc = String(r.reglement || '').trim().toUpperCase(), sa = csvfNum(r.montantregle);
+  if (sc) {
+    if (typeof FX_RATES !== 'undefined' && !(sc in FX_RATES)) throw new Error(`Devise de règlement non gérée : ${sc}`);
+    if (sa === null || Number.isNaN(sa) || !(sa > 0)) throw new Error(`Montant réglé en ${sc} obligatoire`);
+    out.settle = { ccy: sc, amount: sa };
+  }
+  if (r.echange) out.swap = String(r.echange).trim();
+  return out;
+}
 
 const _cfKey = (s: unknown) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]/g, '');
 const _cfKeyKeepParen = (s: unknown) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
@@ -190,7 +210,7 @@ function csvfParse(table: readonly (readonly string[])[]) {
         if (r.categorie && !type) throw new Error(`Catégorie de titre inconnue : « ${r.categorie} » (${CSVF_ASSET_TYPES.join(', ')})`);
         items.push({ line, nature, account: need('compte', 'Compte'), accType: r.typecompte || '', date: date('date', 'Date', true), ticker: code,
           name: r.nom || (isin && isin.name) || '', assetType: type || '', country: r.pays || '', sector: r.secteur || '', ccy: ccy(),
-          qty: num('quantite', 'Quantité', { req: true, pos: true }), price: num('prix', nature === 'div' ? 'Dividende par titre (Prix)' : 'Prix', { req: true, pos: true }) });
+          qty: num('quantite', 'Quantité', { req: true, pos: true }), price: num('prix', nature === 'div' ? 'Dividende par titre (Prix)' : 'Prix', { req: true, pos: true }), ...csvfTxRead(r) });
       } else if (nature === 'dep' || nature === 'wit' || nature === 'int') {
         items.push({ line, nature, account: need('compte', 'Compte'), accType: r.typecompte || '', date: date('date', 'Date', true),
           amount: num('montant', 'Montant', { req: true, pos: true }), ccy: ccy(), note: r.note || '' });
@@ -336,7 +356,8 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
         transactions: [], value: 0, pnl: 0, pnlPct: 0, _csvNew: true };
       (a.holdings = a.holdings || []).push(h);
     }
-    const tx = { date: it.date, type, qty: it.qty, price: it.price };
+    const tx: AppTransaction = { date: it.date, type, qty: it.qty, price: it.price };
+    if (it.fee) tx.fee = it.fee; if (it.settle) tx.settle = it.settle; if (it.swap) tx.swap = it.swap;
     const chk = typeof txCheckAdd === 'function' ? txCheckAdd(h.transactions, tx) : '';
     if (chk) {
       if (h._csvNew && !h.transactions.length) a.holdings = a.holdings.filter(x => x !== h);
@@ -421,7 +442,7 @@ function csvfExport(st: CsvPortfolio) {
       devise: c.ccy || a.currency || '', note: c.note || '' }));
     (a.cashAdjust || []).forEach(x => Object.entries(x.balances || {}).forEach(([ccy, v]) =>
       add({ nature: 'Régularisation', compte: a.name, date: x.date, montant: n(v), devise: ccy })));
-    (a.holdings || []).forEach(h => (h.transactions || []).forEach(t => add({
+    (a.holdings || []).forEach(h => (h.transactions || []).forEach(t => add({ ...csvfTxCols(t),
       nature: { BUY: 'Achat', SELL: 'Vente', DIV: 'Dividende' }[t.type] || 'Achat', compte: a.name, date: t.date, code: h.ticker, nom: h.name,
       categorie: h.type || '', pays: h.country || '', secteur: h.sector || '', devise: h.currency || '', quantite: n(t.qty), prix: n(t.price) })));
   });
