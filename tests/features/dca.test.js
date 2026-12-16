@@ -43,8 +43,8 @@ function makeBody() {
   };
   const setDone = list => {
     doneRows.length = 0;
-    list.forEach(([q, p], i) => {
-      const r = { '.dd-q': { value: String(q) }, '.dd-p': { value: String(p) }, '.dd-amt': { innerHTML: '' } };
+    list.forEach(([q, p, fee], i) => {
+      const r = { '.dd-q': { value: String(q) }, '.dd-p': { value: String(p) }, '.dd-amt': { innerHTML: '' }, ...(fee !== undefined ? { '.dd-f': { value: String(fee) } } : {}) };
       r.el = { dataset: { r: String(i) }, querySelector: s => r[s] };
       doneRows.push(r);
     });
@@ -291,6 +291,69 @@ describe('DCA : « C\'est fait »', () => {
     expect(acc.cashflows).toHaveLength(1);
     expect(acc.cashflows[0].amount).toBe(1000);
     expect(reload(t).S.accounts[0].cashflows).toEqual(acc.cashflows);
+  });
+  it('date d\'exécution modifiable : achats et apport à cette date, échéance marquée faite à sa date', () => {
+    const t = setup(), acc = t.S.accounts[0];
+    const p = due(); t.S.dca.programs = [p];
+    t.api.openDcaDone('p1');
+    expect(t.modal.body.innerHTML).toContain(`id="dd-exec" type="date" value="${TODAY}"`);
+    t.modal.setDone([[2, 500]]);
+    t.modal.f('#dd-dep').checked = true;
+    const exec = addDays(TODAY, -3);
+    t.modal.f('#dd-exec').value = exec;
+    later(); t.api.saveDcaDone();
+    const h = acc.holdings[0];
+    expect(h.transactions.at(-1)).toEqual({ date: exec, type: 'BUY', qty: 2, price: 500 });
+    expect(acc.cashflows.at(-1).date).toBe(exec);
+    expect(t.S.dca.programs[0].done[TODAY]).toMatchObject({ status: 'done', amount: 1000, date: exec });
+  });
+  it('date d\'exécution dans le futur : refusée, rien n\'est enregistré', () => {
+    const t = setup(), acc = t.S.accounts[0];
+    t.S.dca.programs = [due()];
+    t.api.openDcaDone('p1');
+    t.modal.setDone([[2, 500]]);
+    t.modal.f('#dd-exec').value = addDays(TODAY, 2);
+    later(); t.api.saveDcaDone();
+    expect(t.toasts.at(-1)).toBe("La date d'exécution ne peut pas être dans le futur");
+    expect(acc.holdings[0].transactions).toHaveLength(1);
+  });
+  it('sans la branche des frais : pas de champ Frais, mouvement sans frais', () => {
+    const t = setup();
+    t.S.dca.programs = [due()];
+    t.api.openDcaDone('p1');
+    expect(t.modal.body.innerHTML).not.toContain('dd-f');
+    t.api.openDcaForm('p1');
+    expect(t.modal.body.innerHTML).not.toContain('data-dfee');
+  });
+  describe('frais (avec la branche des frais : accFeeEstimate)', () => {
+    beforeEach(() => { globalThis.accFeeEstimate = (acc, amount) => (acc.id === 'pea' ? Math.max(1, Math.round(amount * 0.005 * 100) / 100) : null); });
+    afterEach(() => { delete globalThis.accFeeEstimate; });
+    it('proposés d\'après la tarification du compte, modifiables ; compris dans le PRU de l\'échéance, le montant et l\'apport', () => {
+      const t = setup(), acc = t.S.accounts[0];
+      t.S.dca.programs = [due()];
+      t.api.openDcaDone('p1');
+      expect(t.modal.body.innerHTML).toContain('class="form-input dd-f"');
+      t.modal.setDone([[2, 500, '4,5']]);   // 5 € proposés (0,5 %), corrigés à 4,50 €
+      t.modal.f('#dd-dep').checked = true;
+      later(); t.api.saveDcaDone();
+      expect(acc.holdings[0].transactions.at(-1)).toEqual({ date: TODAY, type: 'BUY', qty: 2, price: 500, fee: 4.5 });
+      expect(acc.cashflows.at(-1).amount).toBe(1004.5);
+      expect(t.S.dca.programs[0].done[TODAY]).toMatchObject({ amount: 1004.5, buys: [{ ticker: 'CW8', qty: 2, price: 500, fee: 4.5 }] });
+    });
+    it('frais du programme en % : enregistrés avec le programme, proposés à l\'échéance', () => {
+      const t = setup();
+      t.S.dca.programs = [due()];
+      t.api.openDcaForm('p1');
+      expect(t.modal.body.innerHTML).toContain('data-dfee="pct"');
+      const click = mode => t.handlers['dca-modal-body'].click({ target: { closest: sel => (sel === '[data-dfee]' ? { dataset: { dfee: mode } } : null) } });
+      t.modal.f('#dca-name').value = 'ETF Monde'; t.modal.f('#dca-day').value = '5'; t.modal.f('#dca-from').value = t.S.dca.programs[0].from;
+      t.modal.setLines([['pea', '1000']]);
+      click('pct');
+      t.modal.f('#dca-fee').value = '0,2';
+      t.modal.setLines([['pea', '1000']]);
+      t.api.saveDcaForm();
+      expect(t.S.dca.programs[0].fees).toEqual({ mode: 'pct', value: 0.2 });
+    });
   });
   it('refus de la première écriture : réessai depuis la même saisie, références du compte et du titre conservées', () => {
     const t = setup();

@@ -9,14 +9,18 @@
 
 // Un slot par mode (comme les comptes) : le DCA démo ne se mélange pas au DCA réel.
 type DcaDraftLine = DcaSecurity & { accId: string; v: number; q?: string };
+// Frais d'un mouvement, dans la devise de règlement (même déclaration dans js/features/fees.ts)
+interface AppTransaction { fee?: number }
 interface DcaDraft {
   id?: string; name: string; freq: DcaFrequency; day: number; from: string;
   mode: 'amt' | 'pct'; budget: number; lines: DcaDraftLine[];
+  fees?: DcaFees;
 }
 interface DcaDue { p: DcaProgram; d: string[] }
 interface DcaDoneDraft {
   id: string; date: string; left: number; openedAt: number; used?: boolean; deposit?: boolean;
-  rows: (DcaBuy & { name?: string; crypto: boolean; planned: number })[];
+  rows: (DcaBuy & { name?: string; crypto: boolean; planned: number; feeTouched?: boolean })[];
+  exec?: string;   // date d'exécution saisie (par défaut : date de l'échéance)
 }
 interface DcaSuggestion extends DcaSecurity { src: string; place?: string }
 interface DcaSearchRow extends HTMLElement { _dcaList?: DcaSuggestion[] }
@@ -330,7 +334,7 @@ const _dcaHead = (t: string) => `<div class="oa-head" style="margin-bottom:16px"
 function openDcaForm(id?: string) {
   const p = id && _dcaProg(id);
   _dcaDraft = p
-    ? { id: p.id, name: p.name, freq: p.freq, day: p.day, from: p.from, mode: p.mode || 'amt', budget: p.budget || dcaProgramAmount(p),
+    ? { id: p.id, name: p.name, freq: p.freq, day: p.day, from: p.from, mode: p.mode || 'amt', budget: p.budget || dcaProgramAmount(p), ...(p.fees ? { fees: { ...p.fees } } : {}),
         lines: p.lines.map(l => ({ ...l, v: p.mode === 'pct' ? (l.pct ?? Math.round(l.amount / dcaProgramAmount(p) * 1e4) / 100) : l.amount })) }
     : { name: '', freq: 'month', day: 5, from: _dcaToday(), mode: 'amt', budget: 0, lines: [{ ticker: '', name: '', accId: '', v: NaN }] };
   if (p) _dcaDraft.lines.forEach(l => { if (!l.accId) l.accId = dcaDefaultAccount(l); });   // reprise de l'ancien plan : compte proposé
@@ -371,9 +375,46 @@ function _dcaFormHTML() {
     <div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0 14px">
       <div class="dr-row" id="dca-ladd" style="padding:6px 0;color:var(--accent)">+ Ajouter un titre</div>
       <div id="dca-total" class="t-sm" style="font-weight:700"></div></div>
+    ${_dcaFeesFormHTML(d)}
     <button class="form-submit" id="dca-save">Enregistrer</button>`;
 }
 function _dcaRenderForm() { openDcaModal(_dcaFormHTML()); dcaUpdateTotal(); }
+// ── Frais par achat (demande de Julien, 15/12/2026) ──
+// Proposés à chaque échéance (« C'est fait »), modifiables ligne par ligne. Ils ne comptent que si la branche des frais
+// (accFeeEstimate, txFeeOf : js/features/fees.ts) est chargée : sans elle, ni le choix ni le champ ne s'affichent.
+// Lu sur globalThis : la fonction vient d'une autre branche (frais des mouvements), absente tant qu'elle n'est pas fusionnée.
+type DcaFeeEstimator = (acc: AppAccount, amount: number, opt: { ccy: string }) => number | null;
+const _dcaFeeEstimator = (): DcaFeeEstimator | null => {
+  const f = (globalThis as { accFeeEstimate?: unknown }).accFeeEstimate;
+  return typeof f === 'function' ? f as DcaFeeEstimator : null;
+};
+const _dcaFeesOn = () => !!_dcaFeeEstimator();
+const _DCA_FEE_MODES: [DcaFees['mode'], string][] = [['account', 'Tarification du compte'], ['fixed', 'Montant fixe'], ['pct', 'Pourcentage']];
+function _dcaFeesFormHTML(d: DcaDraft) {
+  if (!_dcaFeesOn()) return '';
+  const f = d.fees || { mode: 'account' as const };
+  const val = f.mode !== 'account' ? `<div class="form-row"><div class="form-field"><div class="form-label">${f.mode === 'pct' ? 'Frais (% du montant acheté)' : 'Frais par achat (devise du titre)'}</div>
+    <input class="form-input" id="dca-fee" type="text" inputmode="decimal" value="${Number.isFinite(f.value) ? String(f.value).replace('.', ',') : ''}" placeholder="${f.mode === 'pct' ? '0,5' : '1,00'}"></div></div>` : '';
+  return `<div class="form-label" style="margin:2px 0 6px">Frais par achat</div>
+    <div class="type-btns" style="margin-bottom:8px">${_DCA_FEE_MODES.map(([k, l]) => `<div class="type-btn${f.mode === k ? ' on' : ''}" data-dfee="${k}">${l}</div>`).join('')}</div>
+    ${val}<div class="t-sm" style="margin:0 0 14px">Proposés à chaque échéance ; vous les corrigez quand vous confirmez l'achat.</div>`;
+}
+// Frais proposés pour un achat de l'échéance (dans la devise du titre ; 0 si rien n'est connu)
+function _dcaFeeFor(p: DcaProgram, r: DcaBuy) {
+  const amount = (r.qty > 0 && r.price > 0) ? r.qty * r.price : 0;
+  if (!amount || !_dcaFeesOn()) return 0;
+  const f = p.fees;
+  if (f && f.mode === 'fixed') return Number.isFinite(f.value) ? f.value! : 0;
+  if (f && f.mode === 'pct') return Number.isFinite(f.value) ? Math.round(amount * f.value! / 100 * 100) / 100 : 0;
+  const acc = S.accounts.find(a => a.id === r.accId);
+  const est = acc ? _dcaFeeEstimator()!(acc, amount, { ccy: r.currency }) : null;
+  return est != null && est > 0 ? est : 0;
+}
+// Frais encore non retouchés : recalculés d'après la quantité et le cours saisis
+function _dcaFeesPrefill(dd: DcaDoneDraft, p: DcaProgram) {
+  if (!_dcaFeesOn()) return;
+  dd.rows.forEach(r => { if (!r.feeTouched) r.fee = _dcaFeeFor(p, r); });
+}
 // Lit le formulaire dans le brouillon : un champ vide ou illisible donne NaN, refusé ensuite (jamais remplacé en silence)
 function readDcaForm() {
   const b = document.getElementById('dca-modal-body')!, d = _dcaDraft!;
@@ -381,6 +422,7 @@ function readDcaForm() {
   d.day = Number(b.querySelector<HTMLInputElement>('#dca-day')!.value);
   d.from = b.querySelector<HTMLInputElement>('#dca-from')!.value;
   const bud = b.querySelector<HTMLInputElement>('#dca-budget')!; if (bud) d.budget = _numIn(bud.value);
+  const fee = b.querySelector<HTMLInputElement>('#dca-fee'); if (fee && d.fees) d.fees.value = _numIn(fee.value);
   b.querySelectorAll<HTMLElement>('.dca-line').forEach(r => {
     const l = d.lines[+r.dataset.i!]; if (!l) return;
     l.accId = r.querySelector<HTMLInputElement>('.dl-acc')!.value;
@@ -434,7 +476,10 @@ function saveDcaForm() {
     const { v, q, ...rest } = l;
     return { ...rest, amount: amounts[i], pct: total ? Math.round(amounts[i] / total * 1e4) / 100 : 0 };
   });
-  const prog = { name: d.name, freq: d.freq, day: d.day, from: d.from, mode: d.mode, ...(d.mode === 'pct' ? { budget: d.budget } : {}), lines };
+  // Frais par achat : montant fixe ou % saisis et positifs ; « tarification du compte » = rien à enregistrer
+  if (d.fees && d.fees.mode !== 'account' && !(Number.isFinite(d.fees.value) && d.fees.value! >= 0)) return toast('Indiquez les frais par achat (0 si aucun)');
+  const fees: DcaFees | undefined = d.fees && d.fees.mode !== 'account' ? { mode: d.fees.mode, value: d.fees.value } : undefined;
+  const prog = { name: d.name, freq: d.freq, day: d.day, from: d.from, mode: d.mode, ...(d.mode === 'pct' ? { budget: d.budget } : {}), lines, fees };
   const err = dcaProgramError(prog, S.accounts);
   if (err) return toast(err);
   const old = d.id && _dcaProg(d.id);
@@ -541,6 +586,8 @@ function _dcaUncovered(dd: DcaDoneDraft) {
 function _dcaDoneHTML() {
   const dd = _dcaDoneDraft!, p = _dcaProg(dd.id)!, num = (v: number) => Number.isFinite(v) ? String(v).replace('.', ',') : '';
   const uncovered = _dcaUncovered(dd);
+  _dcaFeesPrefill(dd, p);
+  const feeIn = (r: DcaDoneDraft['rows'][number]) => _dcaFeesOn() ? `<label style="flex:.8"><span class="form-label">Frais</span><input class="form-input dd-f" type="text" inputmode="decimal" value="${num(r.fee ?? 0)}"></label>` : '';
   return _dcaHead(`C'est fait : ${esc(p.name)}`) + `
     <div class="t-sm" style="margin:-8px 0 12px">Échéance du ${_fmtDate(dd.date)}${dd.left ? ` · encore ${dd.left} ensuite` : ''} · vérifie ce que tu as réellement acheté</div>
     ${dd.rows.map((r, i) => `<div class="dca-line" data-r="${i}">
@@ -548,6 +595,7 @@ function _dcaDoneHTML() {
       <div style="display:flex;gap:8px;margin-top:8px;align-items:flex-end">
         <label style="flex:1"><span class="form-label">Quantité</span><input class="form-input dd-q" type="text" inputmode="decimal" value="${num(r.qty)}"></label>
         <label style="flex:1"><span class="form-label">Cours (${esc(r.currency)})</span><input class="form-input dd-p" type="text" inputmode="decimal" value="${num(r.price)}" placeholder="à saisir"></label>
+        ${feeIn(r)}
         <div style="flex:.8;text-align:right"><span class="form-label">Montant</span><div class="dd-amt" style="font-weight:800;padding:10px 0">—</div></div>
       </div>
       ${r.qty === 0 ? `<div class="t-sm" style="margin-top:6px">Prévu ${masked(r.planned)} : moins d'une part au cours connu. Saisis la quantité réelle (0 = pas d'achat).</div>` : ''}
@@ -556,6 +604,8 @@ function _dcaDoneHTML() {
     <label class="dca-check"><input type="checkbox" id="dd-dep"${dd.deposit ? ' checked' : ''}> Ajouter aussi l'apport correspondant (virement vers le compte)</label>
     ${uncovered.map(({ a, v }) => `<div class="t-sm" style="margin:-4px 0 10px">« ${esc(a.name)} » n'a encore aucun apport : ses achats déjà saisis (${masked(v)}) apparaîtraient en liquidités négatives dès cet apport (le solde baisserait d'autant) : la case reste décochée. Pour la cocher sans cet effet, ajoute d'abord un apport de départ du même montant (Mouvements) si cet argent venait de l'extérieur.</div>`).join('')}
     <div style="display:flex;align-items:center;margin:6px 0 12px"><span class="flex1 t-sm" style="font-weight:600">Total acheté</span><b id="dd-total" style="font-size:16px">—</b></div>
+    <label style="display:block;margin:0 0 4px"><span class="form-label">Date d'exécution</span><input class="form-input" id="dd-exec" type="date" value="${dd.exec || dd.date}" max="${_dcaToday()}"></label>
+    <div class="t-sm" id="dd-exec-hint" style="margin:0 0 12px">Date de l'échéance proposée. Mettez celle de votre relevé : elle sert pour les achats et l'apport.</div>
     <button class="form-submit" id="dd-save" style="background:var(--gain)">Ajouter les achats aux comptes</button>
     <button class="form-submit" id="dd-skip" style="background:transparent;color:var(--text2);border:1px solid var(--border);margin-top:10px">Sauter cette échéance</button>`;
 }
@@ -565,19 +615,30 @@ function _dcaReadDone() {
     const r = dd.rows[+row.dataset.r!];
     r.qty = _numIn(row.querySelector<HTMLInputElement>('.dd-q')!.value);
     r.price = _numIn(row.querySelector<HTMLInputElement>('.dd-p')!.value);
+    const f = row.querySelector<HTMLInputElement>('.dd-f'); if (f) r.fee = f.value.trim() === '' ? 0 : _numIn(f.value);
   });
+  const ex = b.querySelector<HTMLInputElement>('#dd-exec'); if (ex && ex.value) dd.exec = ex.value;
   const dep = b.querySelector<HTMLInputElement>('#dd-dep')!; dd.deposit = !!(dep && dep.checked);
 }
 function _dcaDoneTotals() {
   const b = document.getElementById('dca-modal-body')!; if (!b || !_dcaDoneDraft) return;
   _dcaReadDone();
-  let tot = 0;
+  let tot = 0, fees = 0;
+  const p = _dcaProg(_dcaDoneDraft.id);
   b.querySelectorAll<HTMLElement>('[data-r]').forEach(row => {
     const r = _dcaDoneDraft!.rows[+row.dataset.r!], ok = r.qty > 0 && r.price > 0;
-    row.querySelector<HTMLElement>('.dd-amt')!.innerHTML = ok ? maskedNative(r.qty * r.price, r.currency) : (r.qty === 0 ? 'aucun' : '—');
-    if (ok) tot += toRefCcy(r.qty * r.price, r.currency);
+    const f = row.querySelector<HTMLInputElement>('.dd-f');
+    if (f && p && !r.feeTouched) { r.fee = _dcaFeeFor(p, r); f.value = String(r.fee).replace('.', ','); }
+    const fee = ok && Number.isFinite(r.fee) ? r.fee! : 0;
+    row.querySelector<HTMLElement>('.dd-amt')!.innerHTML = ok ? maskedNative(r.qty * r.price + fee, r.currency) : (r.qty === 0 ? 'aucun' : '—');
+    if (ok) { tot += toRefCcy(r.qty * r.price + fee, r.currency); fees += toRefCcy(fee, r.currency); }
   });
-  b.querySelector<HTMLElement>('#dd-total')!.innerHTML = masked(tot);
+  b.querySelector<HTMLElement>('#dd-total')!.innerHTML = masked(tot) + (fees > 0.004 ? `<span class="t-sm" style="font-weight:500"> · dont ${masked(fees)} de frais</span>` : '');
+  // Date d'exécution loin de l'échéance : signalée, jamais bloquante
+  const hint = b.querySelector<HTMLElement>('#dd-exec-hint'), ex = _dcaDoneDraft.exec;
+  if (hint) hint.textContent = ex && ex !== _dcaDoneDraft.date && Math.abs(dcaParseYmd(ex).getTime() - dcaParseYmd(_dcaDoneDraft.date).getTime()) > 31 * 864e5
+    ? `Plus d'un mois d'écart avec l'échéance du ${_fmtDate(_dcaDoneDraft.date)} : vérifiez la date.`
+    : "Date de l'échéance proposée. Mettez celle de votre relevé : elle sert pour les achats et l'apport.";
 }
 // Prépare l'échéance dans le DCA sans la marquer faite. L'écriture du portefeuille
 // engage tous les achats et apports à la fois. Une reprise relit le même reçu.
@@ -630,6 +691,10 @@ function saveDcaDone() {
   const buys = dd.rows.filter(r => r.qty !== 0);
   if (buys.some(r => !(r.qty > 0) || !(r.price > 0))) return toast('Quantité et cours requis pour chaque achat (0 = pas d\'achat)');
   if (!buys.length) return toast('Aucun achat saisi : « Sauter cette échéance » si rien n\'a été acheté');
+  if (buys.some(r => r.fee !== undefined && !(Number.isFinite(r.fee) && r.fee >= 0))) return toast('Frais illisibles : saisissez un montant (0 si aucun)');
+  const exec = dd.exec || dd.date;
+  if (!dcaValidYmd(exec)) return toast("Date d'exécution illisible");
+  if (exec > _dcaToday()) return toast("La date d'exécution ne peut pas être dans le futur");
   const lineOf = (r: DcaBuy): Partial<DcaLine> => p.lines.find(l => l.ticker === r.ticker && l.accId === r.accId) || {};
   for (const r of buys) {
     const acc = S.accounts.find(a => a.id === r.accId);
@@ -640,9 +705,11 @@ function saveDcaDone() {
       if (err) return toast(`${r.ticker} sur ${acc.name} : ${err}`);
     }
   }
-  const amount = Math.round(buys.reduce((s, r) => s + toRefCcy(r.qty * r.price, r.currency), 0) * 100) / 100;
+  const feeOf = (r: DcaBuy) => (r.fee && r.fee > 0 ? r.fee : 0);
+  const amount = Math.round(buys.reduce((s, r) => s + toRefCcy(r.qty * r.price + feeOf(r), r.currency), 0) * 100) / 100;
   const at = Date.now();
-  const result: DcaResult = { status: 'done', amount, at, buys: buys.map(({ accId, ticker, qty, price, currency }) => ({ accId, ticker, qty, price, currency })) };
+  const result: DcaResult = { status: 'done', amount, at, ...(exec !== dd.date ? { date: exec } : {}),
+    buys: buys.map(({ accId, ticker, qty, price, currency, fee }) => ({ accId, ticker, qty, price, currency, ...(fee && fee > 0 ? { fee } : {}) })) };
   const affected = new Map<string, AppAccount>();
   const accounts = S.accounts.map(a => {
     if (!buys.some(r => r.accId === a.id)) return a;
@@ -654,7 +721,7 @@ function saveDcaDone() {
   for (const r of buys) {
     const acc = affected.get(r.accId)!, l = lineOf(r), db = SECURITIES_DB[r.ticker] || {};
     let h = acc.holdings.find(x => x.ticker === r.ticker);
-    const tx: AppTransaction = { date: dd.date, type: 'BUY', qty: r.qty, price: r.price };
+    const tx: AppTransaction = { date: exec, type: 'BUY', qty: r.qty, price: r.price, ...(feeOf(r) ? { fee: feeOf(r) } : {}) };
     if (h) h.transactions = [...(h.transactions || []), tx];
     else {
       h = { id: r.ticker + '_' + at.toString(36), ticker: r.ticker, name: l.name || db.name || r.ticker, quantity: 0, avgBuyPrice: r.price, currentPrice: r.price,
@@ -663,12 +730,12 @@ function saveDcaDone() {
       acc.holdings.push(h);
     }
     recalcHolding(h);
-    if (dd.deposit) { const k = acc.id + '|' + r.currency; deposits[k] = (deposits[k] || 0) + r.qty * r.price; }
+    if (dd.deposit) { const k = acc.id + '|' + r.currency; deposits[k] = (deposits[k] || 0) + r.qty * r.price + feeOf(r); }
   }
   Object.entries(deposits).forEach(([k, v], n) => {
     const [accId, ccy] = k.split('|'), acc = affected.get(accId)!;
     if (!acc.cashflows) acc.cashflows = [];
-    acc.cashflows.push({ id: 'cf_' + at.toString(36) + n, date: dd.date, type: 'DEP', amount: Math.round(v * 100) / 100, ccy, note: 'Investissement programmé ' + p.name });
+    acc.cashflows.push({ id: 'cf_' + at.toString(36) + n, date: exec, type: 'DEP', amount: Math.round(v * 100) / 100, ccy, note: 'Investissement programmé ' + p.name });
     acc.cashflows.sort((a, b) => a.date.localeCompare(b.date));
   });
   for (const a of affected.values()) a.value = accTotal(a);
@@ -753,6 +820,13 @@ document.getElementById('dca-modal-body')!.addEventListener('click', async e => 
     _dcaDraft.freq = freq.dataset.dfreq as DcaFrequency;
     return _dcaRenderForm();
   }
+  const feeMode = t.closest<HTMLElement>('[data-dfee]');
+  if (feeMode && _DCA_FEE_MODES.some(([k]) => k === feeMode.dataset.dfee)) {
+    readDcaForm();
+    const m = feeMode.dataset.dfee as DcaFees['mode'];
+    _dcaDraft.fees = m === 'account' ? { mode: m } : { mode: m, value: _dcaDraft.fees && _dcaDraft.fees.mode === m ? _dcaDraft.fees.value : NaN };
+    return _dcaRenderForm();
+  }
   const mode = t.closest<HTMLElement>('[data-dmode]');
   if (mode && ['pct', 'amt'].includes(mode.dataset.dmode as 'amt' | 'pct')) { if (mode.dataset.dmode as 'amt' | 'pct' !== _dcaDraft.mode) switchDcaMode(mode.dataset.dmode as 'amt' | 'pct'); return; }
   if (t.closest('#dca-ladd')) {
@@ -778,7 +852,8 @@ document.getElementById('dca-modal-body')!.addEventListener('click', async e => 
 });
 document.getElementById('dca-modal-body')!.addEventListener('input', e => {
   const t = e.target as HTMLInputElement;
-  if (_dcaDoneDraft && (t.classList.contains('dd-q') || t.classList.contains('dd-p'))) return _dcaDoneTotals();
+  if (_dcaDoneDraft && t.classList.contains('dd-f')) { const row = t.closest<HTMLElement>('[data-r]'); if (row) _dcaDoneDraft.rows[+row.dataset.r!].feeTouched = true; return _dcaDoneTotals(); }
+  if (_dcaDoneDraft && (t.classList.contains('dd-q') || t.classList.contains('dd-p') || t.id === 'dd-exec')) return _dcaDoneTotals();
   if (!_dcaDraft) return;
   if (t.classList.contains('dl-v') || t.id === 'dca-budget') return dcaUpdateTotal();
   if (t.classList.contains('dl-q')) {

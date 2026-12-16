@@ -31,13 +31,17 @@ interface DcaBuy {
   qty: number;
   price: number;
   currency: string;
+  fee?: number;   // frais de l'achat, dans la devise du titre (15/12/2026)
 }
 interface DcaResult {
   status: 'done' | 'skipped';
-  amount?: number;
+  amount?: number;   // frais compris
   at: number;
+  date?: string;   // date d'exécution quand elle diffère de l'échéance (15/12/2026)
   buys?: DcaBuy[];
 }
+// Frais par achat d'un programme : tarification du compte (par défaut, rien d'enregistré), montant fixe ou % du montant acheté
+interface DcaFees { mode: 'account' | 'fixed' | 'pct'; value?: number }
 interface DcaProgram {
   id: string;
   name: string;
@@ -52,6 +56,7 @@ interface DcaProgram {
   done?: Record<string, DcaResult>;
   trackFrom?: string;
   legacy?: { count: number; amount: number };
+  fees?: DcaFees;
 }
 interface DcaGoal {
   id: string;
