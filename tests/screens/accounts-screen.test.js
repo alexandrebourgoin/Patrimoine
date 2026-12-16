@@ -152,7 +152,7 @@ describe('Comptes : interactions', () => {
     t.el.querySelector('.acc-row[data-acc="cto"] .flex1').click();
     expect([t.S.search, t.S.sort, t.S.sortDir]).toEqual(['x', 'name', 1]);
   });
-  it('bouton ⋮ : ouvrez le menu du compte sans ouvrir le compte', () => {
+  it('bouton ⋮ : ouvre le menu du compte sans ouvrir le compte', () => {
     const t = make().mount();
     t.el.querySelector('[data-menu="pea"]').click();
     expect(t.calls.filter(c => c[0] !== 'bindAccDrag')).toEqual([['openAccMenu', 'pea']]);
@@ -197,7 +197,7 @@ describe('Comptes : interactions', () => {
     t.el.querySelector('[data-agroup="courant"]').click();
     expect(t.S.accGroupsClosed).toEqual(['courant']);
   });
-  it('+ : ouvrez la création d\'un compte ; bouton de vue : bascule liste ↔ grille, sauvegarde et redessine', () => {
+  it('+ : ouvre la création d\'un compte ; bouton de vue : bascule liste ↔ grille, sauvegarde et redessine', () => {
     const t = make().mount(); t.calls.length = 0;
     t.el.querySelector('#js-acc-add').click();
     expect(t.names()).toEqual(['openAccModal']);

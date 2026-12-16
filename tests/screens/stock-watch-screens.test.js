@@ -159,7 +159,7 @@ describe('fiche d\'un titre : actions', () => {
     expect(t.el.querySelector('[data-speriod="1M"]').classList.contains('on')).toBe(true);
     expect(t.el.querySelector('[data-speriod="MAX"]').classList.contains('on')).toBe(false);
   });
-  it('étoile : ajoutez le titre aux favoris (cours, devise, variation du compte), retentit, redessine', () => {
+  it('étoile : ajoute le titre aux favoris (cours, devise, variation du compte), retentit, redessine', () => {
     const t = makeStock({ accExtra: { change1d: 1.5 }, h: { currency: undefined } }).mount(); t.calls.length = 0;
     t.el.querySelector('#js-watch-toggle').click();
     expect(t.S.watchlist).toEqual([{ ticker: 'MC', name: 'LVMH', price: 120, change1d: 1.5, currency: 'EUR' }]);
@@ -168,19 +168,19 @@ describe('fiche d\'un titre : actions', () => {
     expect(t.calls[1][1]).toBe('MC ajouté aux favoris ⭐');
     expect(t.calls.at(-1)[1]).toBe('stock');
   });
-  it('étoile : retirez un titre déjà suivi (vibration plus courte), sans toucher aux autres', () => {
+  it('étoile : retire un titre déjà suivi (vibration plus courte), sans toucher aux autres', () => {
     const t = makeStock({ S: { watchlist: [{ ticker: 'AI' }, { ticker: 'MC' }] } }).mount(); t.calls.length = 0;
     t.el.querySelector('#js-watch-toggle').click();
     expect(t.S.watchlist).toEqual([{ ticker: 'AI' }]);
     expect(t.calls[0]).toEqual(['haptic', 6]);
     expect(t.calls[1][1]).toBe('MC retiré des favoris');
   });
-  it('✏️ d\'un mouvement : ouvrez sa modification avec son numéro d\'origine', () => {
+  it('✏️ d\'un mouvement : ouvre sa modification avec son numéro d\'origine', () => {
     const t = makeStock({ h: { quantity: 5, transactions: [buy(10, 100), sell(5, 130)] } }).mount(); t.calls.length = 0;
     t.el.querySelector('.tx-edit-btn[data-txidx="0"]').click();
     expect(t.calls).toEqual([['openEditTx', 'a1', 'h1', 0]]);
   });
-  it('🗑 : demandez confirmation avec le type et la date ; confirmé → mouvement retiré, position et compte recalculés, écrans redessinés', () => {
+  it('🗑 : demande confirmation avec le type et la date ; confirmé → mouvement retiré, position et compte recalculés, écrans redessinés', () => {
     const t = makeStock({ h: { quantity: 15, transactions: [buy(10, 100), buy(5, 110, '2024-03-01')] } }).mount(); t.calls.length = 0;
     t.el.querySelector('.tx-del-btn[data-txidx="1"]').click();
     expect(t.confirms).toHaveLength(1);
