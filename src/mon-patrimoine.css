@@ -672,6 +672,13 @@ body.storage-error > #startup-error{display:block;max-width:32rem;margin:10vh au
 .ac-wrap{position:relative}
 .ac-list{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--surface);border:1.5px solid var(--accent);border-radius:10px;z-index:220;overflow-x:hidden;overflow-y:auto;max-height:min(50vh,340px);overscroll-behavior:contain;box-shadow:0 8px 24px rgba(0,0,0,.15)}   /* longue liste : elle défile */
 .ac-list.hidden{display:none}
+.pnl-toggle{display:inline-flex;gap:2px;padding:3px;border-radius:20px;background:var(--card2);border:1px solid var(--border)}
+.pnl-seg{padding:4px 10px;border-radius:16px;font-size:11px;font-weight:700;color:var(--text2);cursor:pointer;white-space:nowrap}
+.pnl-seg.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.pnl-toggle-row{display:flex;justify-content:flex-end;padding:0 20px 8px}
+.pnl-stock{padding:10px 12px;border-radius:12px;background:var(--card2)}
+.pnl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.pnl-grid .metric-val{font-size:14px}
 .ac-item{padding:9px 12px;display:flex;gap:10px;align-items:center;cursor:pointer;transition:background .1s;border-bottom:1px solid var(--border)}
 .ac-item:last-child{border-bottom:none}
 .ac-item:active{background:var(--card2)}
