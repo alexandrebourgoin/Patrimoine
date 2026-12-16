@@ -10,7 +10,7 @@ const _rvbUi = { real: false };   // hors sauvegarde : montants en euros d'aujou
 
 // Ce que l'utilisateur saisit
 const RVB_SIMPLE_DEFAULTS = {
-  apport: 60000, rent: 1200, horizon: 20,
+  apport: 60000, rent: 1200, rentGrowth: 1.8, horizon: 20,
   rpPrice: 320000, rpRate: 3.9, rpYears: 25, rpCharges: 3300, rpGrowth: 1.5,
   riskyRet: 6, safeRet: 2.5, riskyMode: 'pct' as 'pct' | 'amt', riskyVal: 100,
   withRental: false, lPrice: 160000, lRent: 680, lCharges: 1550, lKind: 'lmnp-micro' as 'nue-micro' | 'lmnp-micro', tmi: 30,
@@ -19,7 +19,7 @@ type RvbSimple = typeof RVB_SIMPLE_DEFAULTS;
 // Ce qui est fixé pour garder un calcul simple (rappelé en bas de l'écran)
 const RVB_FIXED: RvbInput = {
   rpNotary: 7.5, rpWorks: 0, rpIns: 0, rpGuarantee: 0, rpFileFees: 0, rpUpkeep: 0, rpHomeIns: 0, rpCondo: 0, tenantIns: 0,
-  stockFees: 0, investShare: 100, envelope: 'pea', budget: 0, sellAtEnd: true, ira: true, saleFees: 5, inflation: 2, costGrowth: 3, rentGrowth: 1.8,
+  stockFees: 0, investShare: 100, envelope: 'pea', budget: 0, sellAtEnd: true, ira: true, saleFees: 5, inflation: 2, costGrowth: 3,
   lIns: 0, lGuarantee: 0, lFileFees: 0, lUpkeep: 0, lMgmt: 0, lGli: 0, lPno: 0, lCondo: 0, lWorks: 0,
 };
 
@@ -47,7 +47,7 @@ function rvbMix(q: RvbSimple) {
 }
 // Saisie simple → paramètres du moteur
 function rvbEngineInput(q: RvbSimple): RvbInput {
-  return { ...RVB_FIXED, horizon: Math.max(1, Math.min(40, Math.round(q.horizon))), savings: q.apport, rpDown: q.apport, rent: q.rent,
+  return { ...RVB_FIXED, horizon: Math.max(1, Math.min(40, Math.round(q.horizon))), savings: q.apport, rpDown: q.apport, rent: q.rent, rentGrowth: q.rentGrowth,
     rpPrice: q.rpPrice, rpRate: q.rpRate, rpYears: q.rpYears, rpTax: q.rpCharges, rpGrowth: q.rpGrowth, stockReturn: rvbMix(q).ret,
     withRental: q.withRental, lPrice: q.lPrice, lRent: q.lRent, lTax: q.lCharges, lGrowth: q.rpGrowth, regime: q.lKind, tmi: q.tmi,
     lDown: q.apport, lRate: q.rpRate, lYears: q.rpYears };
@@ -155,7 +155,7 @@ function renderRvb() {
     <div style="font-size:20px;font-weight:800;letter-spacing:-.4px">Acheter ou placer ?</div>
     <div class="t-sm" style="margin:4px 0 12px">Acheter votre résidence principale, ou rester locataire et placer votre apport. À budget égal : ce qui n'est pas dépensé pour se loger est placé. Simulation simplifiée, pas un conseil personnalisé.</div>
     <div class="rvb-box"><div class="rvb-h">Votre situation</div><div class="rvb-fields">
-      ${_rvbNum('apport', 'Apport', '€', 1000, q)}${_rvbNum('rent', 'Loyer actuel', '€/mois', 10, q)}${_rvbNum('horizon', 'Horizon', 'ans', 1, q)}</div></div>
+      ${_rvbNum('apport', 'Apport', '€', 1000, q)}${_rvbNum('rent', 'Loyer actuel', '€/mois', 10, q)}${_rvbNum('rentGrowth', 'Hausse du loyer', '%/an', 0.1, q)}${_rvbNum('horizon', 'Horizon', 'ans', 1, q)}</div></div>
     <div class="rvb-box"><div class="rvb-h">Acheter votre résidence principale</div><div class="rvb-fields">
       ${_rvbNum('rpPrice', 'Prix du logement', '€', 5000, q)}${_rvbNum('rpRate', 'Taux du crédit', '%', 0.05, q)}${_rvbNum('rpYears', 'Durée du crédit', 'ans', 1, q)}
       ${_rvbNum('rpCharges', 'Taxe foncière et charges', '€/an', 100, q)}${_rvbNum('rpGrowth', "Hausse du prix de l'immobilier", '%/an', 0.1, q)}</div>
@@ -173,7 +173,7 @@ function renderRvb() {
       <div class="t-sm rvb-ro" id="rvb-ro-rental">${info.rental}</div>` : ''}</div>
     <div id="rvb-res" style="margin-top:18px">${rvbResultsHTML(input)}</div>
     <button class="confirm-cancel" id="rvb-reset" type="button" style="width:100%;height:44px;border-radius:12px;margin-top:16px;font-weight:700"${Object.keys(input).length ? '' : ' disabled'}>Revenir aux valeurs par défaut</button>
-    <div class="t-sm" style="margin-top:12px;color:var(--text3)">Calcul simplifié : frais de notaire 7,5 %, frais de revente 5 %, loyers +1,8 % et charges +3 % par an, inflation 2 %. Sans assurance emprunteur, caution ni entretien. Gains des placements imposés à la sortie comme un PEA (prélèvements sociaux), puis un compte-titres au-delà de 150 000 €. Résidence principale : plus-value exonérée.</div>
+    <div class="t-sm" style="margin-top:12px;color:var(--text3)">Calcul simplifié : frais de notaire 7,5 %, frais de revente 5 %, charges +3 % par an, inflation 2 %. Sans assurance emprunteur, caution ni entretien. Gains des placements imposés à la sortie comme un PEA (prélèvements sociaux), puis un compte-titres au-delà de 150 000 €. Résidence principale : plus-value exonérée.</div>
   </div>`;
 }
 

@@ -17,7 +17,7 @@ describe('simulateur acheter ou placer', () => {
   });
   it('saisie courte : ni assurance emprunteur, ni caution, ni entretien, ni enveloppe, ni frais de placement', () => {
     const html = api.renderRvb();
-    for (const k of ['apport', 'rent', 'horizon', 'rpPrice', 'rpRate', 'rpYears', 'rpCharges', 'rpGrowth', 'riskyRet', 'safeRet', 'riskyVal', 'withRental'])
+    for (const k of ['apport', 'rent', 'rentGrowth', 'horizon', 'rpPrice', 'rpRate', 'rpYears', 'rpCharges', 'rpGrowth', 'riskyRet', 'safeRet', 'riskyVal', 'withRental'])
       expect(html).toContain(`data-rvb="${k}"`);
     expect(html).not.toMatch(/Assurance emprunteur|Caution|Entretien|Enveloppe|Frais \(enveloppe/);
     expect(html).not.toContain('data-rvb="lPrice"');   // locatif replié tant qu'il n'est pas coché
@@ -72,6 +72,11 @@ describe('simulateur acheter ou placer', () => {
     storage.setItem('patrimoine-rvb-real', '{oops');
     expect(api.rvbRead()).toEqual({});
     expect(api.renderRvb()).toContain('Acheter ou placer ?');
+  });
+  it('hausse du loyer saisie et transmise au moteur (loyers versés de la conclusion)', () => {
+    expect(api.rvbEngineInput(api.rvbSimple({ rentGrowth: 3 })).rentGrowth).toBe(3);
+    const lo = E.rvbSimulate(api.rvbEngineInput(api.rvbSimple({ rentGrowth: 0 }))), hi = E.rvbSimulate(api.rvbEngineInput(api.rvbSimple({ rentGrowth: 4 })));
+    expect(hi.last.netA - hi.last.netB).toBeGreaterThan(lo.last.netA - lo.last.netB);   // des loyers qui montent favorisent l'achat
   });
   it('entrée depuis Immo & crédits', () => {
     expect(api.rvbEntryHTML()).toContain('data-rvb-open');
