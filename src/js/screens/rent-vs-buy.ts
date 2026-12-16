@@ -168,7 +168,7 @@ function renderRvb() {
     <div class="rvb-box"><label class="rvb-chk" style="margin:0"><input type="checkbox" data-rvb="withRental"${q.withRental ? ' checked' : ''}> <b>Comparer aussi avec un investissement locatif</b></label>
       ${q.withRental ? `<div class="t-sm" style="margin:6px 0 0">Vous restez locataire et achetez un bien à louer ; le reste de l'apport est placé.</div><div class="rvb-fields">
       ${_rvbNum('lPrice', 'Prix du bien', '€', 5000, q)}${_rvbNum('lRent', 'Loyer perçu', '€/mois', 10, q)}${_rvbNum('lCharges', 'Taxe foncière et charges', '€/an', 50, q)}
-      <div class="form-field"><div class="form-label">Location</div><select class="form-input" data-rvb="lKind"><option value="lmnp-micro"${q.lKind === 'lmnp-micro' ? ' selected' : ''}>Meublée (LMNP)</option><option value="nue-micro"${q.lKind === 'nue-micro' ? ' selected' : ''}>Vide</option></select></div>
+      <div class="form-field"><div class="form-label">Location</div><select class="form-input" data-rvb="lKind"><option value="lmnp-micro"${q.lKind === 'lmnp-micro' ? ' selected' : ''}>Meublée</option><option value="nue-micro"${q.lKind === 'nue-micro' ? ' selected' : ''}>Vide</option></select></div>
       <div class="form-field"><div class="form-label">Tranche d'imposition</div><select class="form-input" data-rvb="tmi">${[0, 11, 30, 41, 45].map(t => `<option value="${t}"${q.tmi === t ? ' selected' : ''}>${t} %</option>`).join('')}</select></div></div>
       <div class="t-sm rvb-ro" id="rvb-ro-rental">${info.rental}</div>` : ''}</div>
     <div id="rvb-res" style="margin-top:18px">${rvbResultsHTML(input)}</div>
