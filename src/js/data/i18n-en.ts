@@ -2588,7 +2588,6 @@ const I18N_EN: Readonly<Record<string, string>> = {
   "Supprimer la régularisation ? Les liquidités du compte seront recalculées sans elle, à partir des apports et des mouvements.": "Delete the adjustment? The account's cash will be recalculated without it, from contributions and movements.",
   "Supprimer la régularisation du {} ? Les liquidités du compte seront recalculées sans elle, à partir des apports et des mouvements.": "Delete the adjustment of {}? The account's cash will be recalculated without it, from contributions and movements.",
   "Supprimer les {} ordres dont le compte ou le titre n'existe plus ?": "Delete the {} orders whose account or security no longer exists?",
-  "Sur un PEA, les frais d'un ordre passé en ligne sont plafonnés à 0,5 % ({} ici)": "On a PEA, fees for an order placed online are capped at 0.5% ({} here)",
   "Tarification du compte": "Account pricing",
   "Tarification du compte : {}": "Account fee schedule: {}",
   "Tarification du courtier": "Broker fee schedule",
