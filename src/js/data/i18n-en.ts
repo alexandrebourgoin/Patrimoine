@@ -2688,6 +2688,8 @@ const I18N_EN: Readonly<Record<string, string>> = {
   "sans risque ({}). Rendement moyen :": "risk-free ({}). Average return:",
   "sur": "over",
   "Meublée": "Furnished",
+  "Hausse du loyer": "Rent increase",
+  "Calcul simplifié : frais de notaire 7,5 %, frais de revente 5 %, charges +3 % par an, inflation 2 %. Sans assurance emprunteur, caution ni entretien. Gains des placements imposés à la sortie comme un PEA (prélèvements sociaux), puis un compte-titres au-delà de 150 000 €. Résidence principale : plus-value exonérée.": "Simplified calculation: notary fees 7.5%, resale fees 5%, charges +3% a year, inflation 2%. No borrower insurance, guarantee or upkeep. Investment gains taxed on exit like a PEA (social charges), then a securities account above €150,000. Main home: gain exempt.",
   // Journal des nouveautés (js/data/changelog.ts) : chaque texte a sa traduction (demande de Julien, 15/12)
   "Synthèse : un bouton en haut, à côté du menu, change la forme de la carte « Où est ton argent » : blocs, camembert ou barres. Ton choix est mémorisé.": "Summary: a button at the top, next to the menu, changes the shape of the “Where is your money” map: blocks, pie or bars. Your choice is remembered.",
   "Accueil : les confettis fêtent chaque tranche de 50 000 € de patrimoine net, à partir de 50 000 €.": "Home: confetti celebrates every €50,000 step of net worth, from €50,000.",
