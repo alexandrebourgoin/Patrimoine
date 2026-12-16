@@ -55,7 +55,7 @@ describe('branchements', () => {
   it('racheter un titre soldé reprend sa position au lieu de refuser le ticker', () => {
     const pos = readFileSync('src/js/modals/position.ts', 'utf8');
     expect(pos).toContain("if(same && !holdingClosed(same)){toast('Ce ticker existe déjà dans ce compte');return;}");
-    expect(pos).toContain('reopenHolding(acc,same,{date:dateVal,qty,price:pru})');
+    expect(pos).toContain('reopenHolding(acc,same,buy)');   // buy : date, quantité, prix, frais et règlement saisis
   });
   it('rachat : la cotation choisie en ligne (si la recherche de cotation existe) est reprise, sans en dépendre', () => {
     const pos = readFileSync('src/js/modals/position.ts', 'utf8');

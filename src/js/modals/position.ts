@@ -30,10 +30,25 @@ function openPosModal(accId: string){
   document.getElementById('pos-ac-list').classList.add('hidden');
   document.getElementById('pos-ac-list').classList.remove('ac-wide');
   const acl=document.getElementById('pos-ac-list'); if(acl.style) acl.style.maxHeight='';
+  if(typeof mvMount==='function') mvMount(_posMvBox(),_posMvCtx);   // frais et devise de règlement du premier achat (js/features/fees.ts)
   document.getElementById('pos-modal-bg').classList.add('show');
   document.getElementById('pos-modal-sheet').classList.add('show');
   setTimeout(()=>document.getElementById('pos-ticker').focus(),330);
 }
+// Bloc frais et règlement, juste avant le bouton « Ajouter la position » ; le titre n'existe pas encore : décrit par les champs
+function _posMvBox(){
+  let box=document.getElementById('pos-mv');
+  if(!box){ const btn=document.getElementById('pos-submit')!; box=document.createElement('div'); box.id='pos-mv'; btn.parentElement!.insertBefore(box,btn); }
+  return box;
+}
+function _posMvCtx(): MvContext | null {
+  const acc=S.accounts.find(a=>a.id===_posAccId); if(!acc) return null;
+  const v=(id: string)=>(document.getElementById(id) as HTMLInputElement|null)?.value||'';
+  const h={id:'',ticker:v('pos-ticker').trim().toUpperCase(),name:'',type:v('pos-type')||'Action',currency:v('pos-currency')||'EUR',quantity:0,transactions:[]} as unknown as AppHolding;
+  return {acc,h,type:'BUY',qty:parseFloat(v('pos-qty'))||0,price:parseFloat(v('pos-pru'))||0};
+}
+{ const sh=document.getElementById('pos-modal-sheet'), upd=(e: Event)=>{ if(typeof mvRefresh==='function'&&!(e.target as HTMLElement|null)?.closest?.('#pos-mv')) mvRefresh(document.getElementById('pos-mv')); };
+  sh?.addEventListener('input',upd); sh?.addEventListener('change',upd); }
 function closePosModal(){
   document.getElementById('pos-modal-bg').classList.remove('show');
   document.getElementById('pos-modal-sheet').classList.remove('show');
@@ -217,18 +232,23 @@ document.getElementById('pos-submit').addEventListener('click',()=>{
   if(!ticker||!(qty>0)||!(pru>0)){toast('Ticker, quantité et PRU requis');return;}
   const acc=S.accounts.find(a=>a.id===_posAccId);
   if(!acc) return;
+  if(typeof mvRefresh==='function') mvRefresh(document.getElementById('pos-mv'));   // devise du titre à jour (choisie par la recherche)
+  const mv=typeof mvRead==='function'?mvRead(document.getElementById('pos-mv')):{};
+  if(mv.error){toast(mv.error);return;}
+  const buy: AppTransaction={date:dateVal,type:'BUY',qty,price:pru};
+  if(typeof mvApply==='function') mvApply(buy,mv);
   // Un titre résolu en ligne peut imposer son type : la règle du compte est revérifiée à l'enregistrement
   const typeErr=assetTypeError(acc,type,country);
   if(typeErr){toast(typeErr);return;}
   const same=acc.holdings.find(h=>h.ticker===ticker);
   if(same && !holdingClosed(same)){toast('Ce ticker existe déjà dans ce compte');return;}
-  if(same){ reopenHolding(acc,same,{date:dateVal,qty,price:pru}); return; }   // titre soldé : on reprend sa position et ses mouvements
+  if(same){ reopenHolding(acc,same,buy); return; }   // titre soldé : on reprend sa position et ses mouvements
   const hid=ticker+'_'+Date.now().toString(36);
   const newH: AppHolding={id:hid,ticker,name,quantity:qty,avgBuyPrice:pru,currentPrice:pru,
     type,country,sector,currency,
     ...(_posYahooSymbol && _posYahooSymbol!==ticker ? {yahooSymbol:_posYahooSymbol} : {}),
     ...(_posPick && _posPick.ticker===ticker && _posPick.cand.price != null && _posPick.cand.price>0 ? {currentPrice:_posPick.cand.price, priceAt:Date.now(), ...(_posPick.cand.quoteAt?{quoteAt:_posPick.cand.quoteAt}:{})} : {}),
-    transactions:[{date:dateVal,type:'BUY',qty,price:pru}],
+    transactions:[buy],
     value:qty*pru,pnl:0,pnlPct:0,pnlRef:0,valueRef:+toRefCcy(qty*pru,currency).toFixed(2)};
   // Cotation choisie en ligne : mémorisée pour toute l'app (toutes les positions de ce ticker, suivi, historiques)
   if(_posPick && _posPick.ticker===ticker) symbolSet(ticker, symbolEntry(_posPick.cand));
@@ -242,8 +262,8 @@ document.getElementById('pos-submit').addEventListener('click',()=>{
 });
 
 // Rachat d'un titre soldé du compte : nouvel achat ajouté à ses mouvements (PRU, plus-value réalisée et historique conservés)
-function reopenHolding(acc: AppAccount,h: AppHolding,tx: Pick<AppTransaction, 'date' | 'qty' | 'price'>){
-  h.transactions=[...(h.transactions||[]),{date:tx.date,type:'BUY',qty:tx.qty,price:tx.price}];
+function reopenHolding(acc: AppAccount,h: AppHolding,tx: Pick<AppTransaction, 'date' | 'qty' | 'price' | 'fee' | 'settle'>){
+  h.transactions=[...(h.transactions||[]),{date:tx.date,type:'BUY',qty:tx.qty,price:tx.price,...(tx.fee?{fee:tx.fee}:{}),...(tx.settle?{settle:tx.settle}:{})}];
   // Cotation choisie en ligne dans la fenêtre (recherche de cotation, si présente) : mémorisée et cours posé, comme pour un nouvel ajout
   const pick=typeof _posPick!=='undefined'?_posPick:null;
   if(pick&&pick.ticker===h.ticker&&pick.cand){

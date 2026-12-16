@@ -119,7 +119,7 @@ describe('bloc frais et règlement d\'un mouvement', () => {
     expect(box.querySelector('.mv-hint').innerHTML).toContain('Tarification du compte');
   });
   it('PEA : signale des frais au-delà du plafond de 0,5 %', () => {
-    const acc = { currency: 'EUR', type: 'PEA', holdings: [hold({ currency: 'EUR' })] };
+    const acc = { currency: 'EUR', type: "Plan d'Épargne en Actions (PEA)", holdings: [hold({ currency: 'EUR' })] };
     const { box } = setup(acc);
     box.querySelector('.mv-fee').value = '8'; box.querySelector('.mv-fee').dataset.touched = '1';
     F.mvRefresh(box);

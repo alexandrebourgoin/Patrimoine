@@ -114,6 +114,7 @@ function mvMount(box: HTMLElement, ctx: () => MvContext | null, init: MvInitial 
   _mvCtx.set(box.id, ctx);
   const c = ctx(); if (!c) { box.innerHTML = ''; return; }
   const hc = c.h.currency || 'EUR', ccys = mvSettleCcys(c.acc, c.h);
+  box.dataset.hc = hc;   // devise du titre au montage : le bloc est redessiné si elle change (nouvelle position)
   const sc = init.settle && init.settle.ccy && ccys.includes(init.settle.ccy) ? init.settle.ccy : (init.settle ? (ccys.push(init.settle.ccy), init.settle.ccy) : hc);
   box.innerHTML = `
     <div class="form-row mv-fee-row">
@@ -137,8 +138,9 @@ function mvMount(box: HTMLElement, ctx: () => MvContext | null, init: MvInitial 
 // Recalcule l'estimation, le montant réglé et l'aide (à appeler quand la quantité, le prix ou le sens changent)
 function mvRefresh(box: HTMLElement | null) {
   if (!box) return;
-  const c = _mvCtx.get(box.id)?.(); if (!c || !box.querySelector('.mv-fee')) return;
+  const fn = _mvCtx.get(box.id), c = fn?.(); if (!fn || !c || !box.querySelector('.mv-fee')) return;
   const hc = c.h.currency || 'EUR', swap = c.type === 'SWAP', div = c.type === 'DIV';
+  if (box.dataset.hc && box.dataset.hc !== hc) { mvMount(box, fn); return; }
   const fee = box.querySelector<HTMLInputElement>('.mv-fee')!, sel = box.querySelector<HTMLSelectElement>('.mv-settle')!, amt = box.querySelector<HTMLInputElement>('.mv-amt')!;
   const sc = sel.value || hc, cross = sc !== hc, gross = (c.qty > 0 && c.price > 0) ? c.qty * c.price : 0;
   box.querySelector('.mv-fee-row')!.classList.toggle('hidden', swap);
@@ -150,7 +152,7 @@ function mvRefresh(box: HTMLElement | null) {
   if (!div && !fee.dataset.touched) fee.value = est != null && est > 0 ? String(est) : '';
   const f = div ? 0 : Math.max(0, Number(fee.value) || 0);
   if (est != null && !div) hints.push(fee.dataset.touched && Math.abs(f - est) > 0.005 ? `Tarification du compte : ${fmtNative(est, hc)}` : 'Frais estimés d\'après la tarification du compte');
-  if (!div && f > 0 && gross > 0 && /^PEA/.test(c.acc.type || '') && f > gross * FEE_PEA_CAP_PCT / 100 + 0.005)
+  if (!div && f > 0 && gross > 0 && /\bPEA\b/.test(c.acc.type || '') && f > gross * FEE_PEA_CAP_PCT / 100 + 0.005)
     hints.push(`Sur un PEA, les frais d'un ordre passé en ligne sont plafonnés à ${String(FEE_PEA_CAP_PCT).replace('.', ',')} % (${fmtNative(gross * FEE_PEA_CAP_PCT / 100, hc)} ici)`);
   const net = c.type === 'BUY' ? gross + f : gross - f;   // montant dans la devise du titre, frais compris
   box.querySelector('.mv-amt-row')!.classList.toggle('hidden', !cross);
