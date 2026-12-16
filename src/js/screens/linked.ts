@@ -288,12 +288,16 @@ document.getElementById('ls-bg').addEventListener('click', () => closeLinkedShee
 document.getElementById('ls-close').addEventListener('click', () => closeLinkedSheet());
 // Synchroniser : même chemin que le bouton rafraîchir (cours + comptes liés : fetchLivePrices)
 document.getElementById('ls-sync').addEventListener('click', async () => { closeLinkedSheet(); await fetchLivePrices(); renderScreen('account'); });
+// Supprimer la clé : confirmation d'abord (aucune donnée saisie ne disparaît sans question, 16/12/2026)
 document.getElementById('ls-del').addEventListener('click', () => {
   const acc = _lsAcc(); if (!acc) return;
-  linkedKeysDelete(acc.id);
-  acc.sync!.error = 'Clé supprimée de cet appareil : le compte n\'est plus mis à jour'; saveData();
-  closeLinkedSheet(); renderScreen('account');
-  toast('Clé supprimée de cet appareil');
+  closeLinkedSheet();
+  openConfirm(`Supprimer la clé de « ${acc.name} » de cet appareil ? Le compte ne sera plus mis à jour tant que vous ne l'aurez pas saisie à nouveau.`, () => {
+    linkedKeysDelete(acc.id);
+    acc.sync!.error = 'Clé supprimée de cet appareil : le compte n\'est plus mis à jour'; saveData();
+    renderScreen('account');
+    toast('Clé supprimée de cet appareil');
+  }, 'Supprimer la clé');
 });
 document.getElementById('ls-unlink').addEventListener('click', () => { const acc = _lsAcc(); closeLinkedSheet(); linkedDetachConfirm(acc); });
 registerModal('ls-sheet', closeLinkedSheet);

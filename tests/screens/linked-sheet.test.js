@@ -302,9 +302,14 @@ describe('compte relié : réglages d un compte existant', () => {
     t.byId('ls-sync').click(); await Promise.resolve(); await Promise.resolve();
     expect(t.names()).toEqual(expect.arrayContaining(['fetchLivePrices', 'renderScreen']));
   });
-  it('Supprimer la clé : effacée, compte signalé, enregistré, message', () => {
+  it('Supprimer la clé : confirmation, puis effacée, compte signalé, enregistré, message', () => {
     const t = make({ keys: { e1: { userKey: 'k' } } }); t.openLinkedSheet({ accId: 'e1' });
     t.byId('ls-del').click();
+    expect(t.keyStore.e1).toEqual({ userKey: 'k' });   // rien avant la confirmation
+    const c = t.calls.find(x => x[0] === 'openConfirm');
+    expect(c[1]).toContain('de cet appareil ? Le compte ne sera plus mis à jour');
+    expect(c[3]).toBe('Supprimer la clé');
+    c[2]();
     expect(t.keyStore.e1).toBeUndefined();
     expect(t.S.accounts[0].sync.error).toContain('Clé supprimée');
     expect(t.names()).toEqual(expect.arrayContaining(['saveData', 'toast']));
