@@ -316,18 +316,21 @@ SCREEN_BIND.analysis = function (el, id) {
     el.querySelectorAll<HTMLElement>('[data-syn-expo]').forEach(b => b.addEventListener('click', () => { _syn.expo = b.dataset.synExpo!; rer(); }));
     el.querySelectorAll<HTMLDivElement>('[data-syn-acc]').forEach(b => b.addEventListener('click', () => { S.accountId = b.dataset.synAcc!; go('account'); }));
     el.querySelector<HTMLDetailsElement>('#syn-proj')?.addEventListener('toggle', e => { _syn.proj = (e.target as HTMLDetailsElement).open; });
-    // Allocation cible en cours de modification : « Annuler » ou replier demande confirmation si une valeur a changé (16/12/2026)
+    el.querySelector<HTMLDetailsElement>('#syn-tgt-fold')?.addEventListener('toggle', e => { _syn.tgt = (e.target as HTMLDetailsElement).open; if (!(e.target as HTMLDetailsElement).open && _syn.edit) { _syn.edit = false; rer(); } });
+    el.querySelector<HTMLButtonElement>('#syn-tgt-edit')?.addEventListener('click', () => { _syn.edit = true; _syn.tgt = true; rer(); });
+    // Allocation cible en cours de modification : « Annuler » ou replier demande confirmation si une valeur a changé (16/12/2026).
+    // Repli : intercepté avant le gestionnaire ci-dessus (phase de capture), qui n'est appelé qu'une fois l'abandon confirmé.
     let tgtDirty = false;
     const leaveTgt = (keepOpen: () => void, go2: () => void) => {
       if (!tgtDirty) return go2();
       openConfirm('Vous avez commencé une saisie. Abandonner sans enregistrer ?', go2, 'Abandonner', keepOpen);
     };
-    el.querySelector<HTMLDetailsElement>('#syn-tgt-fold')?.addEventListener('toggle', e => {
+    el.addEventListener('toggle', e => {
       const d = e.target as HTMLDetailsElement;
-      _syn.tgt = d.open;
-      if (!d.open && _syn.edit) leaveTgt(() => { d.open = true; _syn.tgt = true; }, () => { _syn.edit = false; rer(); });
-    });
-    el.querySelector<HTMLButtonElement>('#syn-tgt-edit')?.addEventListener('click', () => { _syn.edit = true; _syn.tgt = true; rer(); });
+      if (!d || d.id !== 'syn-tgt-fold' || d.open || !_syn.edit || !tgtDirty) return;
+      e.stopPropagation();
+      leaveTgt(() => { d.open = true; }, () => { _syn.edit = false; _syn.tgt = false; rer(); });
+    }, true);
     el.querySelector<HTMLButtonElement>('#syn-tgt-cancel')?.addEventListener('click', () => leaveTgt(() => {}, () => { _syn.edit = false; _syn.prefill = null; rer(); }));
     el.querySelectorAll<HTMLButtonElement>('#syn-profile, #syn-tgt-profile').forEach(b => b.addEventListener('click', () => go('profile')));
     el.querySelector<HTMLButtonElement>('#syn-basics')?.addEventListener('click', () => go('basics'));
