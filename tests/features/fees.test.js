@@ -15,7 +15,7 @@ const load = (globals = {}) => loadClassic('js/features/fees.ts', {
     recalcHolding: h => PU.recalcHolding(h, FX_RATES, 'EUR'), accTotal: a => PU.accTotal(a, FX_RATES, 'EUR'), ...globals,
   },
   exports: ['accFeeEstimate', 'accHasFees', 'accFeesPaid', 'feeSchedMount', 'feeSchedApply', 'mvMount', 'mvRefresh', 'mvRead', 'mvApply', 'mvSettleCcys',
-    'swapPartner', 'swapSources', 'swapExecute', 'FEE_PEA_CAP_PCT'],
+    'swapPartner', 'swapSources', 'swapExecute'],
 });
 const F = load();
 const hold = (over = {}) => ({ id: 'h1', ticker: 'AAPL', name: 'Apple', type: 'Action', currency: 'USD', currentPrice: 200, quantity: 0, transactions: [], ...over });
@@ -117,13 +117,6 @@ describe('bloc frais et règlement d\'un mouvement', () => {
     F.mvRefresh(box);
     expect(box.querySelector('.mv-fee').value).toBe('3');
     expect(box.querySelector('.mv-hint').innerHTML).toContain('Tarification du compte');
-  });
-  it('PEA : signale des frais au-delà du plafond de 0,5 %', () => {
-    const acc = { currency: 'EUR', type: "Plan d'Épargne en Actions (PEA)", holdings: [hold({ currency: 'EUR' })] };
-    const { box } = setup(acc);
-    box.querySelector('.mv-fee').value = '8'; box.querySelector('.mv-fee').dataset.touched = '1';
-    F.mvRefresh(box);
-    expect(box.querySelector('.mv-hint').innerHTML).toContain('plafonnés');
   });
   it('modification d\'un mouvement : ses frais ne sont pas remplacés par l\'estimation', () => {
     const acc = { currency: 'EUR', type: 'CTO', fees: { pct: 0.5 }, holdings: [hold({ currency: 'EUR' })] };

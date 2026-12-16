@@ -22,7 +22,6 @@ interface AppTransaction {
 }
 
 const FEE_TTF_PCT = 0.4;
-const FEE_PEA_CAP_PCT = 0.5;   // plafond légal des frais d'un ordre passé en ligne sur un PEA
 
 function _feeConv(v: number, from: string, to: string) { return from === to ? v : PU.toRefCcy(v, from, FX_RATES, to); }
 function _feeR2(v: number) { return Math.round(v * 100) / 100; }
@@ -152,8 +151,6 @@ function mvRefresh(box: HTMLElement | null) {
   if (!div && !fee.dataset.touched) fee.value = est != null && est > 0 ? String(est) : '';
   const f = div ? 0 : Math.max(0, Number(fee.value) || 0);
   if (est != null && !div) hints.push(fee.dataset.touched && Math.abs(f - est) > 0.005 ? `Tarification du compte : ${fmtNative(est, hc)}` : 'Frais estimés d\'après la tarification du compte');
-  if (!div && f > 0 && gross > 0 && /\bPEA\b/.test(c.acc.type || '') && f > gross * FEE_PEA_CAP_PCT / 100 + 0.005)
-    hints.push(`Sur un PEA, les frais d'un ordre passé en ligne sont plafonnés à ${String(FEE_PEA_CAP_PCT).replace('.', ',')} % (${fmtNative(gross * FEE_PEA_CAP_PCT / 100, hc)} ici)`);
   const net = c.type === 'BUY' ? gross + f : gross - f;   // montant dans la devise du titre, frais compris
   box.querySelector('.mv-amt-row')!.classList.toggle('hidden', !cross);
   box.querySelector('.mv-amt-lbl')!.textContent = `${c.type === 'BUY' ? 'Montant débité' : 'Montant crédité'} (${sc})`;
