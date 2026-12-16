@@ -316,9 +316,19 @@ SCREEN_BIND.analysis = function (el, id) {
     el.querySelectorAll<HTMLElement>('[data-syn-expo]').forEach(b => b.addEventListener('click', () => { _syn.expo = b.dataset.synExpo!; rer(); }));
     el.querySelectorAll<HTMLDivElement>('[data-syn-acc]').forEach(b => b.addEventListener('click', () => { S.accountId = b.dataset.synAcc!; go('account'); }));
     el.querySelector<HTMLDetailsElement>('#syn-proj')?.addEventListener('toggle', e => { _syn.proj = (e.target as HTMLDetailsElement).open; });
-    el.querySelector<HTMLDetailsElement>('#syn-tgt-fold')?.addEventListener('toggle', e => { _syn.tgt = (e.target as HTMLDetailsElement).open; if (!(e.target as HTMLDetailsElement).open && _syn.edit) { _syn.edit = false; rer(); } });
+    // Allocation cible en cours de modification : « Annuler » ou replier demande confirmation si une valeur a changé (16/12/2026)
+    let tgtDirty = false;
+    const leaveTgt = (keepOpen: () => void, go2: () => void) => {
+      if (!tgtDirty) return go2();
+      openConfirm('Vous avez commencé une saisie. Abandonner sans enregistrer ?', go2, 'Abandonner', keepOpen);
+    };
+    el.querySelector<HTMLDetailsElement>('#syn-tgt-fold')?.addEventListener('toggle', e => {
+      const d = e.target as HTMLDetailsElement;
+      _syn.tgt = d.open;
+      if (!d.open && _syn.edit) leaveTgt(() => { d.open = true; _syn.tgt = true; }, () => { _syn.edit = false; rer(); });
+    });
     el.querySelector<HTMLButtonElement>('#syn-tgt-edit')?.addEventListener('click', () => { _syn.edit = true; _syn.tgt = true; rer(); });
-    el.querySelector<HTMLButtonElement>('#syn-tgt-cancel')?.addEventListener('click', () => { _syn.edit = false; _syn.prefill = null; rer(); });
+    el.querySelector<HTMLButtonElement>('#syn-tgt-cancel')?.addEventListener('click', () => leaveTgt(() => {}, () => { _syn.edit = false; _syn.prefill = null; rer(); }));
     el.querySelectorAll<HTMLButtonElement>('#syn-profile, #syn-tgt-profile').forEach(b => b.addEventListener('click', () => go('profile')));
     el.querySelector<HTMLButtonElement>('#syn-basics')?.addEventListener('click', () => go('basics'));
     el.querySelector<HTMLDetailsElement>('#syn-prof-fold')?.addEventListener('toggle', e => { _synProf.open = (e.target as HTMLDetailsElement).open; });
@@ -330,7 +340,7 @@ SCREEN_BIND.analysis = function (el, id) {
         if (out) { out.textContent = tot + ' %'; out.style.color = Math.abs(tot - 100) < 0.5 ? 'var(--gain)' : 'var(--loss)'; }
         const w = box.querySelector<HTMLElement>('#syn-tgt-warn'); if (w) w.textContent = _synRiskWarn(t);
       };
-      box.addEventListener('input', upd); box.addEventListener('change', upd);
+      box.addEventListener('input', () => { tgtDirty = true; upd(); }); box.addEventListener('change', () => { tgtDirty = true; upd(); });
       box.querySelector<HTMLButtonElement>('#syn-tgt-save')?.addEventListener('click', () => {
         const t = _synReadTargets(box), tot = synTargetsTotal(t);
         if (Math.abs(tot - 100) >= 0.5) return toast(`Le total fait ${tot} % : il doit faire 100 %`);

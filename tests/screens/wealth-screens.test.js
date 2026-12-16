@@ -194,6 +194,25 @@ describe('Analyse', () => {
     expect(html).toContain("l'allocation conseillée pour votre profil");
     expect(html).toMatch(/75 % d'actifs risqués, plus que votre profil Équilibré \(50 %\)/);
   });
+  it('allocation cible en saisie : « Annuler » sort sans question si rien n\'a changé, sinon demande confirmation (16/12/2026)', () => {
+    const confirms = [], renders = [];
+    const g = { ...netG(), SCREEN_BIND: {}, bindDcaProjection: () => {}, saveSettings() {}, saveData() {}, renderScreen: () => renders.push(1),
+      openConfirm: (msg, fn, ok, cancel) => confirms.push({ msg, fn, ok, cancel }) };
+    const m = loadClassic('js/screens/analysis.ts', { globals: g, exports: ['renderAnalysis', '_syn'] });
+    const open = () => { m._syn.edit = true; m._syn.tgt = true; const el = parseHTML(m.renderAnalysis()); g.SCREEN_BIND.analysis(el, 'analysis'); return el; };
+    let el = open();
+    el.querySelector('#syn-tgt-cancel').click();
+    expect(confirms).toHaveLength(0);
+    expect(m._syn.edit).toBe(false);
+    el = open();
+    const row = el.querySelector('[data-tgt-row="Immobilier"]'); if (row) row.toggleAttribute = () => {};   // absent du mini-DOM
+    el.querySelector('#syn-tgt').fire('input');
+    el.querySelector('#syn-tgt-cancel').click();
+    expect(m._syn.edit).toBe(true);
+    expect(confirms[0].msg).toBe('Vous avez commencé une saisie. Abandonner sans enregistrer ?');
+    confirms[0].fn();
+    expect(m._syn.edit).toBe(false);
+  });
   it('première saisie : proposée depuis la répartition actuelle, total 100', () => {
     const t = load().synTargetsSuggest({ Actions: 333, 'ETF / Fonds': 333, Cash: 334 }, false);
     expect(t.Action + t.ETF + t.Cash).toBe(100);
