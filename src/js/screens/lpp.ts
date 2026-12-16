@@ -62,9 +62,19 @@ function bindLppCard(el: HTMLElement, acc: AppAccount) {
   if (!el || !isLppAccount(acc)) return;
   const rer = () => renderScreen('account');
   el.querySelector<HTMLElement>('#js-lpp-edit')?.addEventListener('click', () => { _lppEditId = acc.id; rer(); });
-  el.querySelector<HTMLButtonElement>('#js-lpp-cancel')?.addEventListener('click', () => { _lppEditId = null; rer(); });
+  // Saisie commencée : « Annuler » demande confirmation ; effacer le certificat aussi (aucune donnée saisie ne disparaît sans question, 16/12/2026)
+  let dirty = false;
+  el.querySelectorAll<HTMLInputElement>('input[id^="js-lpp-"]').forEach(i => i.addEventListener('input', () => { dirty = true; }));
+  el.querySelector<HTMLButtonElement>('#js-lpp-cancel')?.addEventListener('click', () => {
+    const leave = () => { _lppEditId = null; rer(); };
+    if (!dirty) return leave();
+    openConfirm('Vous avez commencé une saisie. Abandonner sans enregistrer ?', leave, 'Abandonner');
+  });
   el.querySelector<HTMLButtonElement>('#js-lpp-del')?.addEventListener('click', () => {
-    delete acc.lpp; _lppEditId = null; saveAccounts(); rer(); toast('Certificat effacé');
+    const day = acc.lpp?.date ? ' du ' + fmtDate(acc.lpp.date) : '';
+    openConfirm(`Effacer le certificat${day} ? L'avoir, le capital, la rente et le rachat saisis seront supprimés.`, () => {
+      delete acc.lpp; _lppEditId = null; saveAccounts(); rer(); toast('Certificat effacé');
+    }, 'Effacer');
   });
   el.querySelector<HTMLButtonElement>('#js-lpp-save')?.addEventListener('click', () => {
     const val = (id: string) => el.querySelector<HTMLInputElement>('#' + id)?.value ?? '';

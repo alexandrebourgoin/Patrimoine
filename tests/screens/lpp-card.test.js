@@ -36,3 +36,42 @@ describe('carte « Certificat de prévoyance »', () => {
     expect(C.lppCardHTML(acc({ lpp: { date: '2025-06-30', capital: 1 } }))).toContain('plus de 15 mois');
   });
 });
+
+describe('carte « Certificat de prévoyance » : confirmations (16/12/2026)', () => {
+  // Faux écran : chaque bouton et champ garde ses écouteurs pour être déclenché
+  const setup = () => {
+    const calls = { confirm: null, render: 0, saved: 0, toasts: [] };
+    const node = () => ({ l: {}, addEventListener(t, fn) { (this.l[t] ??= []).push(fn); }, fire(t) { (this.l[t] || []).forEach(f => f()); } });
+    const nodes = { '#js-lpp-cancel': node(), '#js-lpp-del': node(), '#js-lpp-edit': node(), '#js-lpp-save': node() };
+    const inputs = [node(), node()];
+    const el = { querySelector: s => nodes[s] || null, querySelectorAll: s => (s === 'input[id^="js-lpp-"]' ? inputs : []) };
+    const B = loadClassic('js/screens/lpp.ts', {
+      globals: { ...g, renderScreen: () => { calls.render++; }, saveAccounts: () => { calls.saved++; return true; }, toast: m => calls.toasts.push(m),
+        openConfirm: (msg, fn, ok) => { calls.confirm = { msg, fn, ok }; } },
+      exports: ['bindLppCard'],
+    });
+    return { B, el, nodes, inputs, calls };
+  };
+  it('« Effacer » demande confirmation avant de supprimer le certificat', () => {
+    const t = setup(), a = acc({ lpp: { date: '2026-01-01', avoir: 82000 } });
+    t.B.bindLppCard(t.el, a);
+    t.nodes['#js-lpp-del'].fire('click');
+    expect(a.lpp).toBeDefined();
+    expect(t.calls.confirm.msg).toBe(`Effacer le certificat du ${globalThis.PU.fmtDate('2026-01-01')} ? L'avoir, le capital, la rente et le rachat saisis seront supprimés.`);
+    t.calls.confirm.fn();
+    expect(a.lpp).toBeUndefined();
+    expect(t.calls.toasts).toEqual(['Certificat effacé']);
+  });
+  it('« Annuler » sans saisie : sort sans question ; après une saisie : demande confirmation', () => {
+    let t = setup(); t.B.bindLppCard(t.el, acc());
+    t.nodes['#js-lpp-cancel'].fire('click');
+    expect(t.calls.confirm).toBe(null); expect(t.calls.render).toBe(1);
+    t = setup(); t.B.bindLppCard(t.el, acc());
+    t.inputs[0].fire('input');
+    t.nodes['#js-lpp-cancel'].fire('click');
+    expect(t.calls.render).toBe(0);
+    expect(t.calls.confirm.msg).toBe('Vous avez commencé une saisie. Abandonner sans enregistrer ?');
+    t.calls.confirm.fn();
+    expect(t.calls.render).toBe(1);
+  });
+});
