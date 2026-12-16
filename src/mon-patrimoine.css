@@ -764,6 +764,23 @@ html.bgshield #bg-shield{opacity:1;pointer-events:auto}
 #er-cmp-box.hidden{display:none}
 /* lignes d'aide masquées quand elles sont vides (.hidden n'avait d'effet que sur .form-row) */
 .t-sm.hidden{display:none}
+.rvb-entry{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin-top:16px;padding:12px 14px;border-radius:14px;border:1px solid var(--border);background:var(--card);color:var(--text);text-align:left;cursor:pointer;font:inherit}
+.rvb-entry>span:first-child{display:flex;flex-direction:column;gap:2px}
+.rvb-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.rvb-card{position:relative;padding:10px 8px;border-radius:12px;background:var(--card2);border-top:3px solid var(--c)}
+.rvb-card.best{box-shadow:0 0 0 1.5px var(--c) inset}
+.rvb-big{font-size:15px;font-weight:800;margin-top:4px}
+.rvb-tag{font-size:10px;font-weight:700;color:var(--c);margin-top:2px}
+.rvb-chart{margin-top:8px;padding:8px;border-radius:12px;background:var(--card2)}
+.rvb-chk{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--text2);line-height:1.35;margin:4px 0 10px}
+.rvb-table{display:flex;flex-direction:column;gap:4px;margin-top:6px;font-size:12px}
+.rvb-table>div{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:6px;align-items:baseline}
+.rvb-table>div>span:not(:first-child),.rvb-table>div>b{text-align:right;font-variant-numeric:tabular-nums}
+.rvb-sens>div{grid-template-columns:2fr 1fr 1fr}
+.rvb-group{margin-top:8px;border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:var(--card)}
+.rvb-group>summary{font-size:14px;font-weight:700;cursor:pointer}
+.rvb-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.rvb-fields .rvb-chk{grid-column:1/-1;margin:0}
 
 /* CHOIX DU TYPE DE COMPTE (js/modals/type-picker.js) : le <select> reste caché, le bouton ouvre la fenêtre à sections colorées */
 .tp-native{display:none}
