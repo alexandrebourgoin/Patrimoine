@@ -121,7 +121,7 @@ function mvMount(box: HTMLElement, ctx: () => MvContext | null, init: MvInitial 
       <div class="form-field"><div class="form-label">Frais (${esc(hc)}) <span style="font-weight:400;color:var(--text3)">(optionnel)</span></div>
         <input class="form-input mv-fee" type="number" min="0" step="any" inputmode="decimal" placeholder="0" value="${init.fee != null && init.fee > 0 ? init.fee : ''}"${init.fee != null ? ' data-touched="1"' : ''}></div>
       <div class="form-field mv-settle-f${ccys.length > 1 ? '' : ' hidden'}"><div class="form-label mv-settle-lbl">Payé avec</div>
-        <select class="form-input mv-settle">${ccys.map(x => `<option value="${esc(x)}"${x === sc ? ' selected' : ''}>${esc(x)}${x === hc ? ' (devise du titre)' : ''}</option>`).join('')}</select></div>
+        <select class="form-input mv-settle">${ccys.map(x => `<option value="${esc(x)}"${x === sc ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
     </div>
     <div class="form-row mv-amt-row hidden">
       <div class="form-field"><div class="form-label mv-amt-lbl">Montant débité</div>

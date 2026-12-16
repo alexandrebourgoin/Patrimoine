@@ -32,8 +32,8 @@ function renderStock() {
     const dot=tx.swap?'ÉCH':isDiv?'DIV':isBuy?'ACH':'VTE';
     const cls=isDiv?'div':isBuy?'buy':'sell';
     const subLabel=`${tx.qty} × ${fmtNative(tx.price,hCur)}${fee?` · frais ${fmtNative(fee,hCur)}`:''}`;
-    const valCls=isDiv?'t-gain':isBuy?'t-loss':'t-gain';
-    const sign=isDiv?'+':isBuy?'-':'+';
+    const valCls=tx.swap?'':isDiv?'t-gain':isBuy?'t-loss':'t-gain';   // échange : valeur indicative, sans effet sur les liquidités
+    const sign=tx.swap?'':isDiv?'+':isBuy?'-':'+';
     const typeLabel=tx.swap?(isBuy?'Échange · reçu':'Échange · cédé'):isDiv?'Dividende':isBuy?'Achat':'Vente';
     return `<div class="tx-item" data-txidx="${idx}">
       <div class="tx-dot ${cls}">${dot}</div>
