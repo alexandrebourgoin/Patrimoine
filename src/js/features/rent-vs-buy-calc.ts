@@ -110,7 +110,7 @@ function rvbPfTax(pf: RvbPf, years: number, couple: boolean) {
 }
 
 const RVB_DEFAULTS = {
-  horizon: 20, savings: 60000, income: 5500, tmi: 30, couple: true,
+  horizon: 20, savings: 60000, income: 5500, tmi: 30, couple: true, withRental: true /* false : le budget n'est égalisé qu'entre acheter et louer */,
   stockReturn: 6, stockFees: 0.3, investShare: 100, envelope: 'pea', inflation: 2, budget: 0 /* 0 = automatique */, sellAtEnd: true, ira: true, saleFees: 5,
   // Résidence principale
   rpPrice: 320000, rpNotary: 7.5, rpWorks: 0, rpGuarantee: 1, rpFileFees: 1000, rpDown: 60000,
@@ -202,7 +202,7 @@ function rvbSimulate(input: RvbInput) {
     }
     var outC = rentY + cy.payment + cy.insurance + opex + acct + tax - G;
 
-    var budget = p.budget > 0 ? p.budget * 12 : Math.max(outA, outB, outC);
+    var budget = p.budget > 0 ? p.budget * 12 : p.withRental ? Math.max(outA, outB, outC) : Math.max(outA, outB);
     var gY = 1 + r;
     rvbPfGrow(pfA, gY); rvbPfGrow(pfB, gY); rvbPfGrow(pfC, gY);
     // Part de l'écart réellement placée (discipline d'épargne) : le reste est dépensé ; un manque est toujours pris sur le portefeuille
