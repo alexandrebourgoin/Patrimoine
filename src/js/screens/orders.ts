@@ -25,7 +25,8 @@ function oaSave(...[kind, list]: ['orders', StoredLimitOrder[]] | ['alerts', Sto
     return true;
   } catch (e) { toast('Enregistrement impossible : ' + ((e as { message?: string } | null)?.message || 'erreur')); return false; }
 }
-const _oaTarget = (o: OrderTarget) => oaFindTarget(S.accounts, o);
+const _oaIsNew = (h: unknown) => !!h && (h as { _new?: boolean })._new === true;   // position « à créer » (oaFindTarget, titre pas encore détenu)
+const _oaTarget = (o: OrderTarget) => oaFindTarget(S.accounts, o, S.watchlist);   // titre pas encore détenu : position « à créer » au cours suivi
 const _oaQuoteOf = (ticker: string) => oaQuote(S.accounts, S.watchlist, ticker);
 // Pastille : ordres en cours + alertes déclenchées + DCA ayant une échéance à valider (dcaDueCount : js/features/dca.ts)
 function orderAlertBadgeCount() { return oaBadgeCount(S.accounts, S.watchlist, oaRead()) + (typeof dcaDueCount === 'function' ? dcaDueCount() : 0); }
@@ -78,7 +79,7 @@ function _oaOrderCard(o: StoredLimitOrder, { acc, h }: NonNullable<ReturnType<ty
       <div class="oa-total t-num">${maskedNative(o.qty * o.limit, h.currency)}</div>
     </div>
     <div class="oa-line"><span class="oa-side ${buy ? 'buy' : 'sell'}">${buy ? 'Achat' : 'Vente'}</span> ${oaFmtQty(o.qty)} × ${maskedNative(o.limit, h.currency)} · ${esc(acc.name)}${date ? ' · ' + date : ''}</div>
-    <div class="oa-line t-sm">Cours ${maskedNative(h.currentPrice, h.currency)}${hint.hit ? '' : ` · limite à <b>${_oaGapText(h.currentPrice, o.limit)}</b>`}</div>
+    <div class="oa-line t-sm">${h.currentPrice > 0 ? `Cours ${maskedNative(h.currentPrice, h.currency)}${hint.hit ? '' : ` · limite à <b>${_oaGapText(h.currentPrice, o.limit)}</b>`}` : 'Cours inconnu'}${_oaIsNew(h) ? ' · titre pas encore détenu : la position sera créée à l\'exécution' : ''}</div>
     ${hint.hit ? `<div class="oa-warn">⚠ ${_oaHintText(hint, h)}</div>` : ''}
     <div class="oa-actions">
       <button class="oa-act primary" data-oexec="${esc(o.id)}">Exécuté ✓</button>
@@ -99,6 +100,7 @@ function _oaAlertCard({ a, q, hit }: { a: StoredPriceAlert; q: ReturnType<typeof
     <div class="oa-line">Alerte si cours ${above ? '≥' : '≤'} <b>${maskedNative(a.price, ccy)}</b></div>
     <div class="oa-foot">
       <span class="t-sm">${q ? `Cours ${maskedNative(q.p, ccy)}${hit ? '' : ` · seuil à <b>${_oaGapText(q.p, a.price)}</b>`}` : 'Cours actuel inconnu (titre absent des comptes et du suivi)'}</span>
+      <button class="oa-act" data-aorder="${esc(a.id)}" style="margin-left:auto;margin-right:6px">Passer un ordre</button>
       <button class="oa-icon" data-adel="${esc(a.id)}" title="Supprimer l'alerte" aria-label="Supprimer l'alerte"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
     </div>
   </div>`;
@@ -160,6 +162,7 @@ SCREEN_BIND.orders = function (el) {
     if (on('[data-odca]')) return go('dca');
     if (on('[data-onew]')) return openOaOrder();
     if (on('[data-anew]')) return openOaAlert();
+    { const ao = on('[data-aorder]'); if (ao) return openOaOrder(undefined, ao.dataset.aorder); }   // ordre préparé depuis une alerte
     let t: HTMLElement | null;
     if ((t = on('[data-done]'))) return openDcaDone(t.dataset.done!);
     if ((t = on('[data-oexec]'))) return openOaExec(t.dataset.oexec!);
@@ -193,29 +196,114 @@ SCREEN_BIND.orders = function (el) {
 // ═══════════════════════════════════════════════
 let _oaType: LimitOrder['type'] = 'BUY', _oaEditId: string | null = null;
 const _oaEl = document.getElementById.bind(document);
-function _oaFillHoldings() {
+// Titre pas encore détenu : valeur « sec:TICKER » dans la liste des titres ; « sec:? » ouvre la recherche.
+// _oaOrderSec : titres connus hors du compte (suivis, cherchés, ordre modifié), par ticker.
+const OA_SEC = 'sec:', OA_SEARCH = 'sec:?';
+let _oaOrderSec = new Map<string, OrderSecurity & { pick?: SymbolCandidate }>();
+function _oaSecOf(ticker: string): OrderSecurity & { pick?: SymbolCandidate } {
+  const known = _oaOrderSec.get(ticker);
+  if (known) return known;
+  const w = S.watchlist.find(x => x.ticker === ticker);
+  return { ticker, name: w ? w.name : ticker, ccy: w ? w.currency || 'EUR' : 'EUR' };
+}
+// Type et pays d'un titre (base de titres, sinon nom et place de cotation) : contrôle du type de compte, création de la position
+function _oaSecDetails(sec: OrderSecurity & { pick?: SymbolCandidate }): OrderSecurity {
+  const db: Record<string, Partial<AppHolding>> = typeof SECURITIES_DB !== 'undefined' ? SECURITIES_DB : {};
+  const known = db[sec.ticker] || {};
+  const guess = typeof csvGuessSecurity === 'function' ? csvGuessSecurity(sec.pick ? sec.pick.id : sec.ticker, sec.name) : { type: 'Action', country: 'Inconnu' };
+  const type = sec.type || (sec.pick && sec.pick.type) || known.type || guess.type;
+  return { ticker: sec.ticker, name: sec.name || known.name || sec.ticker, ccy: sec.ccy || known.currency || 'EUR', type,
+    country: sec.country || known.country || (type === 'Crypto' ? 'Monde' : guess.country), sector: sec.sector || known.sector || (type === 'Crypto' ? 'Crypto' : 'Autre') };
+}
+function _oaFillHoldings(keep?: string) {
   const acc = S.accounts.find(a => String(a.id) === _oaEl('oa-order-acc').value);
   const hs = (acc ? acc.holdings : []).filter(h => h.type !== 'Cash');
-  _oaEl('oa-order-hold').innerHTML = hs.map(h => `<option value="${esc(String(h.id))}">${esc(h.ticker)} — ${esc(h.name)} (détenu : ${oaFmtQty(oaHeldQty(h))})</option>`).join('') || '<option value="">Aucune position</option>';
+  const held = new Set(hs.map(h => h.ticker));
+  const others = new Map<string, string>();
+  S.watchlist.forEach(w => { if (!held.has(w.ticker)) others.set(w.ticker, `${esc(w.ticker)} — ${esc(w.name || '')} (suivi)`); });
+  _oaOrderSec.forEach((x, t) => { if (!held.has(t) && !others.has(t)) others.set(t, `${esc(t)} — ${esc(x.name || '')} · ${esc(x.ccy || '')}`); });
+  _oaEl('oa-order-hold').innerHTML = hs.map(h => `<option value="${esc(String(h.id))}">${esc(h.ticker)} — ${esc(h.name)} (détenu : ${oaFmtQty(oaHeldQty(h))})</option>`).join('')
+    + (others.size ? `<optgroup label="Pas encore détenu">${[...others].map(([t, l]) => `<option value="${esc(OA_SEC + t)}">${l}</option>`).join('')}</optgroup>` : '')
+    + `<option value="${OA_SEARCH}">Chercher un autre titre…</option>`;
+  const sel = _oaEl('oa-order-hold') as HTMLSelectElement;
+  if (keep) { const ops = typeof sel.querySelectorAll === 'function' ? [...sel.querySelectorAll('option')] : null; if (!ops || ops.some(op => op.value === keep)) sel.value = keep; }
+  _oaHoldChanged();
+}
+// Titre pas encore détenu : achat seulement ; recherche affichée pour « Chercher un autre titre… »
+function _oaHoldChanged() {
+  const v = (_oaEl('oa-order-hold') as HTMLSelectElement).value || '';
+  const isSec = v.startsWith(OA_SEC);
+  if (isSec && _oaType === 'SELL') _oaSetType('BUY');
+  document.querySelector<HTMLDivElement>('#oa-order-type-btns [data-otype="SELL"]')?.classList.toggle('hidden', isSec);
+  const box = _oaNewBox();
+  box.classList.toggle('hidden', v !== OA_SEARCH);
+  if (v === OA_SEARCH) setTimeout(() => (box.querySelector('#oa-order-q') as HTMLInputElement | null)?.focus(), 50);
+}
+// Bloc de recherche, dessiné ici sous la liste des titres
+function _oaNewBox() {
+  let box = _oaEl('oa-order-new');
+  if (!box) {
+    const row = _oaEl('oa-order-hold').closest('.form-row')!;
+    box = document.createElement('div'); box.id = 'oa-order-new'; box.className = 'form-row hidden';
+    box.innerHTML = `<div class="form-field"><div class="form-label">Titre à acheter</div>
+      <div style="display:flex;gap:8px"><input class="form-input" id="oa-order-q" placeholder="Nom, ticker ou ISIN" autocomplete="off" style="flex:1"><button class="oa-add" id="oa-order-go" type="button">Chercher</button></div>
+      <div id="oa-order-res"></div></div>`;
+    row.parentElement!.insertBefore(box, row.nextSibling);
+    const go = () => { void _oaOrderSearch(); };
+    box.querySelector('#oa-order-go')!.addEventListener('click', go);
+    box.querySelector('#oa-order-q')!.addEventListener('keydown', e => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); go(); } });
+    box.querySelector('#oa-order-res')!.addEventListener('click', e => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-ores]'); if (!b) return;
+      const c = (box as HTMLDivElement & { _res?: SymbolCandidate[] })._res?.[Number(b.dataset.ores)]; if (!c) return;
+      _oaOrderSec.set(c.ticker, { ticker: c.ticker, name: c.name.replace(/ \([A-Z0-9.]+\)$/, ''), ccy: c.currency || 'EUR', type: c.type, pick: c });
+      _oaFillHoldings(OA_SEC + c.ticker);
+      if (c.price != null && c.price > 0 && !(_oaEl('oa-order-limit') as HTMLInputElement).value) (_oaEl('oa-order-limit') as NumericFormField).value = c.price;
+    });
+  }
+  return box;
+}
+async function _oaOrderSearch() {
+  const box = _oaNewBox(), q = (box.querySelector('#oa-order-q') as HTMLInputElement).value.trim(), res = box.querySelector('#oa-order-res')!;
+  if (!q) { res.innerHTML = ''; return; }
+  res.innerHTML = '<div class="t-sm" style="padding:8px 0">Recherche…</div>';
+  try {
+    const list = (await symbolSearchAll(q)).slice(0, 8);
+    (box as HTMLDivElement & { _res?: SymbolCandidate[] })._res = list;
+    res.innerHTML = list.length ? list.map((c, i) => `<button type="button" class="oa-res tap" data-ores="${i}"><b>${esc(c.name)}</b><span class="t-sm">${esc(c.place || '')} · ${esc(c.currency || '')}${c.price != null && c.price > 0 ? ' · ' + maskedNative(c.price, c.currency || 'EUR') : ''}</span></button>`).join('')
+      : '<div class="t-sm" style="padding:8px 0">Aucun résultat</div>';
+  } catch (e) { res.innerHTML = `<div class="t-sm" style="padding:8px 0;color:var(--loss)">${esc((e as { message?: string }).message || 'Recherche impossible')}</div>`; }
 }
 function _oaSetType(t: LimitOrder['type']) {
   _oaType = t;
   document.querySelectorAll<HTMLDivElement>('#oa-order-type-btns .type-btn').forEach(b => b.classList.toggle('on', b.dataset.otype === t));
 }
-// editId : ordre à modifier (champs préremplis), sinon nouvel ordre
-function openOaOrder(editId?: string) {
-  const accs = oaOrderableAccounts(S.accounts);
-  if (!accs.length) { toast('Aucune position sur laquelle passer un ordre'); return; }
+// Comptes proposés : ceux qui ont des positions, et pour acheter un nouveau titre tout compte qu'on saisit soi-même (ni livret, ni compte lié)
+function _oaOrderAccounts() {
+  return oaOrderableAccounts(S.accounts, true).filter(a => a.holdings.some(h => h.type !== 'Cash')
+    || (!(typeof isSavingsType === 'function' && isSavingsType(a.type)) && !a.sync && !(a.wallets || []).length));
+}
+// editId : ordre à modifier (champs préremplis), sinon nouvel ordre ; alertId : ordre préparé depuis une alerte de prix
+function openOaOrder(editId?: string, alertId?: string) {
+  const accs = _oaOrderAccounts();
+  if (!accs.length) { toast('Aucun compte sur lequel passer un ordre'); return; }
   const o = editId ? oaRead().orders.find(x => x.id === editId) : null;
   if (editId && !o) { toast('Ordre introuvable'); return; }
+  const al = alertId ? oaRead().alerts.find(x => x.id === alertId) : null;
   _oaEditId = o ? o.id : null;
-  _oaSetType(o ? o.type : 'BUY');
+  _oaOrderSec = new Map();
+  if (o && o.sec) _oaOrderSec.set(o.sec.ticker, { ...o.sec });
+  if (al && !S.watchlist.some(w => w.ticker === al.ticker)) _oaOrderSec.set(al.ticker, { ticker: al.ticker, name: al.name || al.ticker, ccy: al.ccy || 'EUR' });
+  // Depuis une alerte : le compte qui détient déjà le titre, sinon le premier ; seuil « en dessous » = achat, « au-dessus » = vente si détenu
+  const holder = al ? accs.find(a => a.holdings.some(h => h.ticker === al.ticker)) : null;
+  const heldH = holder && al ? holder.holdings.find(h => h.ticker === al.ticker) : null;
+  _oaSetType(o ? o.type : (al && al.dir === 'above' && heldH ? 'SELL' : 'BUY'));
   _oaEl('oa-order-acc').innerHTML = accs.map(a => `<option value="${esc(String(a.id))}">${esc(a.name)}</option>`).join('');
-  if (o) _oaEl('oa-order-acc').value = String(o.accId);
-  _oaFillHoldings();
-  if (o) _oaEl('oa-order-hold').value = String(o.holdId);
+  if (o) _oaEl('oa-order-acc').value = String(o.accId); else if (holder) _oaEl('oa-order-acc').value = String(holder.id);
+  _oaFillHoldings(o ? (o.sec ? OA_SEC + o.sec.ticker : String(o.holdId)) : al ? (heldH ? String(heldH.id) : OA_SEC + al.ticker) : undefined);
   (_oaEl('oa-order-qty') as NumericFormField).value = o ? o.qty : '';
-  (_oaEl('oa-order-limit') as NumericFormField).value = o ? o.limit : '';
+  (_oaEl('oa-order-limit') as NumericFormField).value = o ? o.limit : (al ? al.price : '');
+  const nb = _oaNewBox(), nq = typeof nb.querySelector === 'function' ? nb.querySelector<HTMLInputElement>('#oa-order-q') : null;
+  if (nq) { nq.value = ''; nb.querySelector('#oa-order-res')!.innerHTML = ''; }   // recherche vidée
   _oaEl('oa-order-title').textContent = o ? "Modifier l'ordre" : 'Nouvel ordre limite';
   _oaEl('oa-order-submit').textContent = o ? 'Enregistrer les modifications' : "Enregistrer l'ordre";
   _oaEl('oa-order-bg').classList.add('show');
@@ -227,22 +315,48 @@ function closeOaOrder() {
 }
 function oaSubmitOrder() {
   const acc = S.accounts.find(a => String(a.id) === _oaEl('oa-order-acc').value);
-  const h = acc ? acc.holdings.find(x => String(x.id) === _oaEl('oa-order-hold').value) : null;
+  const v = (_oaEl('oa-order-hold') as HTMLSelectElement).value || '';
+  if (v === OA_SEARCH) { toast('Cherchez puis choisissez le titre à acheter'); return; }
+  const secIn = acc && v.startsWith(OA_SEC) ? _oaSecOf(v.slice(OA_SEC.length)) : null;
+  const h = acc && !secIn ? acc.holdings.find(x => String(x.id) === v) : null;
   const qty = parseFloat(_oaEl('oa-order-qty').value), limit = parseFloat(_oaEl('oa-order-limit').value);
-  const err = oaOrderError({ hasTarget: !!(acc && h), type: _oaType, qty, limit, held: h ? oaHeldQty(h) : 0 });
-  if (err || !acc || !h) { toast(err || 'Compte et titre requis'); return; }
+  if (secIn && _oaType === 'SELL') { toast('Vente impossible : ce titre n\'est pas détenu sur ce compte'); return; }
+  const err = oaOrderError({ hasTarget: !!(acc && (h || secIn)), type: _oaType, qty, limit, held: h ? oaHeldQty(h) : 0 });
+  if (err || !acc || !(h || secIn)) { toast(err || 'Compte et titre requis'); return; }
+  const sec = secIn ? _oaSecDetails(secIn) : null;
+  if (sec) {   // le type du compte doit accepter ce titre (PEA : actions européennes…)
+    const rule = typeof assetTypeError === 'function' ? assetTypeError(acc, sec.type || 'Action', sec.country) : '';
+    if (rule) { toast(rule); return; }
+  }
   const all = oaRead().orders;
   const i = _oaEditId ? all.findIndex(o => o.id === _oaEditId) : -1;
-  if (i >= 0) all[i] = { ...all[i], accId: acc.id, holdId: h.id, type: _oaType, qty, limit, updatedAt: Date.now() };
-  else all.push({ id: oaNewId('o'), accId: acc.id, holdId: h.id, type: _oaType, qty, limit, createdAt: Date.now() });
+  const target: Pick<StoredLimitOrder, 'accId' | 'holdId' | 'sec'> = sec ? { accId: acc.id, sec } : { accId: acc.id, holdId: h!.id };
+  if (i >= 0) { const { holdId: _h, sec: _s, ...rest } = all[i]; all[i] = { ...rest, ...target, type: _oaType, qty, limit, updatedAt: Date.now() }; }
+  else all.push({ id: oaNewId('o'), ...target, type: _oaType, qty, limit, createdAt: Date.now() });
   if (!oaSave('orders', all)) return;
+  // Titre hors portefeuille et hors suivi : ajouté aux titres suivis pour que son cours s'actualise (comme une alerte)
+  const pick = secIn && secIn.pick;
+  if (sec && !_oaQuoteOf(sec.ticker) && !S.watchlist.some(w => w.ticker === sec.ticker)) {
+    if (pick && typeof symbolSet === 'function' && typeof symbolEntry === 'function') symbolSet(sec.ticker, symbolEntry(pick));
+    S.watchlist.push({ ticker: sec.ticker, name: sec.name || sec.ticker, price: pick && pick.price != null && pick.price > 0 ? pick.price : 0, change1d: 0, currency: sec.ccy || 'EUR' });
+    saveData();
+  }
   closeOaOrder();
   _oaRefresh();
   toast(i >= 0 ? 'Ordre modifié ✓' : 'Ordre limite enregistré ✓');
 }
+// Exécution d'un ordre sur un titre pas encore détenu : la position est créée au prix d'exécution
+function _oaAdoptHolding(acc: AppAccount, h: AppHolding, price: number): AppHolding {
+  if (!_oaIsNew(h)) return h;
+  const nh: AppHolding = { id: h.ticker + '_' + Date.now(), ticker: h.ticker, name: h.name, type: h.type, country: h.country, sector: h.sector,
+    currency: h.currency || 'EUR', currentPrice: h.currentPrice > 0 ? h.currentPrice : price, avgBuyPrice: price, quantity: 0, transactions: [], value: 0, pnl: 0, pnlPct: 0 };
+  acc.holdings.push(nh);
+  return nh;
+}
 _oaEl('oa-order-bg').addEventListener('click', closeOaOrder);
 _oaEl('oa-order-close').addEventListener('click', closeOaOrder);
-_oaEl('oa-order-acc').addEventListener('change', _oaFillHoldings);
+_oaEl('oa-order-acc').addEventListener('change', () => _oaFillHoldings((_oaEl('oa-order-hold') as HTMLSelectElement).value));
+_oaEl('oa-order-hold').addEventListener('change', _oaHoldChanged);
 _oaEl('oa-order-type-btns').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLDivElement>('[data-otype]'); if (b) _oaSetType(b.dataset.otype as LimitOrder['type']); });
 _oaEl('oa-order-submit').addEventListener('click', oaSubmitOrder);
 
@@ -296,15 +410,16 @@ function _oaExecUpdate() {
 function oaExecute() {
   const o = oaRead().orders.find(x => x.id === _oaExecId), r = o && _oaTarget(o);
   if (!r) { toast('Ordre introuvable'); return; }
-  const { acc, h } = r;
+  const { acc } = r; let h = r.h;
   const price = parseFloat((_oaEl('oa-exec-price') as HTMLInputElement).value);
   const date = (_oaEl('oa-exec-date') as HTMLInputElement).value || _dayKey(Date.now());
   const tx = { date, type: o.type, qty: o.qty, price };
   const err = oaExecutionError(o, oaHeldQty(h), price) || txCheckAdd(h.transactions, tx);   // quantité totale, puis chronologie à la date choisie
   if (err) { toast(err); return; }
+  const created = _oaIsNew(h); h = _oaAdoptHolding(acc, h, price);   // titre pas encore détenu : position créée
   // Le mouvement n'est conservé que si l'ordre a pu être retiré de la liste : jamais de mouvement sans suppression de l'ordre
   h.transactions.push(tx);
-  if (!oaSave('orders', oaRead().orders.filter(x => x.id !== o.id))) { h.transactions.pop(); return; }
+  if (!oaSave('orders', oaRead().orders.filter(x => x.id !== o.id))) { h.transactions.pop(); if (created) acc.holdings = acc.holdings.filter(x => x !== h); return; }
   recalcHolding(h);
   acc.value = accTotal(acc);
   closeOaExec();
