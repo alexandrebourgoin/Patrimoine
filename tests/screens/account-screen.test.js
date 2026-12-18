@@ -267,6 +267,15 @@ describe('Compte : positions', () => {
     const other = make({ orders: [{ accId: 'autre', holdId: 'h1', type: 'BUY', qty: 1, limit: 1 }] }); other.renderHoldsHTML(other.acc);
     expect(other.els['js-holds'].innerHTML).not.toContain('⏱');
   });
+  it('compte sans aucun titre : ni recherche ni tri, message pour en ajouter (12/12)', () => {
+    const t = make({ acc: { holdings: [] } });
+    const dom = parseHTML(t.renderAccount());
+    expect(dom.querySelector('#js-search')).toBeFalsy();
+    expect(dom.querySelectorAll('.sort-pill').length).toBe(0);
+    expect(dom.querySelector('#js-add-hold')).toBeTruthy();
+    t.renderHoldsHTML(t.acc);
+    expect(t.els['js-holds'].innerHTML).toContain('Aucun titre sur ce compte');
+  });
   it('aucune valeur ne correspond : « Aucun résultat » ; le relevé est tout de même redessiné', () => {
     const t = make({ S: { search: 'zzz' } }); t.renderHoldsHTML(t.acc);
     expect(t.els['js-holds'].innerHTML).toContain('Aucun résultat');

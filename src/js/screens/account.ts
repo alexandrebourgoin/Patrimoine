@@ -117,6 +117,8 @@ HOME_WATCH.taxEnvelope = () => taxMilestonesSoon(S.accounts, { today: _dayKey(Da
 // Comparaison à l'indice : tableau Période / Compte / Indice / Écart, depuis la même date de début que le compte
 function accBenchHTML(acc: AppAccount, perf: ReturnType<typeof accPerfInfo>, sum: ReturnType<typeof accPerfSummary>) {
   const key = accBenchmarkKey(acc), b = BENCHMARKS[key];
+  // Compte sans aucun titre (3a en liquidités, 2e pilier…) : rien à comparer tant qu'aucun indice n'est choisi
+  if (!b && !(acc.holdings || []).length) return '';
   const chip = `<span id="js-bm-btn" class="tap" style="padding:3px 10px;border-radius:20px;border:1px solid var(--border);font-size:11px;font-weight:700;color:var(--text2);cursor:pointer">${b ? 'Indice : ' + esc(b!.label) : 'Comparer à un indice'}</span>`;
   if (!b) return `<div class="t-sm" style="margin-top:8px">${chip}</div>`;
   if (!perf || !sum) return `<div class="t-sm" style="margin-top:8px">${chip} · Ajoute un apport pour comparer</div>`;
@@ -174,6 +176,7 @@ function renderAccount() {
   const tracked=cfs.length>0||!!adj;           // liquidités suivies (apports saisis ou régularisation)
   const {perf,sum}=accPerfNow(acc);
   const netCf=accFlows(acc,(v,c)=>toRefCcy(v,c)).reduce((s,f)=>s+f.amt,0);   // apports − retraits, devise appli
+  const noHold=!(acc.holdings||[]).length;     // aucun titre : ni recherche ni tri (12/12)
   return `${backBarHTML()}
   <div class="acc-hero">
     <div class="row gap10" style="margin-bottom:6px;align-items:center">
@@ -206,14 +209,14 @@ function renderAccount() {
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><div id="js-ca-btn" class="tap" style="${_CHIP}">Régulariser les liquidités</div>${adj?`<span class="t-sm">régularisé le ${fmtDate(adj.date)}</span>`:''}</div>
     ${cash<0?`<div class="t-sm" style="margin-top:6px;color:var(--loss)">Liquidités négatives : vos achats dépassent les apports saisis — il manque probablement un apport, ou régularise les liquidités.</div>`:''}`:'<div id="js-cf-btn" class="tap" style="display:inline-block;margin-top:10px;padding:6px 14px;border-radius:20px;border:1px solid var(--border);font-size:11px;font-weight:700;color:var(--text2);cursor:pointer">+ Apport / Retrait</div>'}
   </div>
-  <div class="search-wrap">
+  ${noHold?'':`<div class="search-wrap">
     <div class="search-box">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
       <input type="text" id="js-search" placeholder="Rechercher une valeur…" value="${esc(S.search)}" autocomplete="off" spellcheck="false">
       ${S.search?`<div class="search-clear" id="js-clr">✕</div>`:''}
     </div>
   </div>
-  <div class="sort-row">${pills}</div>
+  <div class="sort-row">${pills}</div>`}
   <div class="ptr-bar" id="js-ptr">↓ Tirez pour actualiser</div>
   <div class="row" style="padding:12px 20px 6px;justify-content:space-between;align-items:center">
     <div class="t-section">Portefeuille</div>
@@ -285,7 +288,7 @@ function renderHoldsHTML(acc: AppAccount) {
   const hs=getFilteredHoldings(acc);
   const orders=pendingOrdersByHolding(acc);   // indicateur d'ordre en cours sur la ligne
   if(cnt) cnt.textContent=`${hs.length} valeur${hs.length!==1?'s':''}`;
-  if(!hs.length){el.innerHTML=`<div style="text-align:center;padding:30px 20px;color:var(--text2);font-size:14px">Aucun résultat</div>`;renderMovesHTML(acc);return;}
+  if(!hs.length){el.innerHTML=`<div style="text-align:center;padding:30px 20px;color:var(--text2);font-size:14px">${(acc.holdings||[]).length?'Aucun résultat':'Aucun titre sur ce compte. Le bouton + en ajoute un.'}</div>`;renderMovesHTML(acc);return;}
   el.innerHTML=`<div style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);margin:0 20px;overflow:hidden">`+
     hs.map(h=>{
       const weight  = acc.value > 0 ? ((h.valueRef ?? h.value) / acc.value * 100).toFixed(1) : '0';

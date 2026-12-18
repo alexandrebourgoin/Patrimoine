@@ -104,7 +104,8 @@ describe('écran du compte : performance, poches, indice', () => {
   describe('comparaison à l\'indice', () => {
     const pea = () => acc({ type: "Plan d'Épargne en Actions (PEA)" });
     const render = a => { const { perf, sum } = api.accPerfNow(a); return api.accBenchHTML(a, perf, sum); };
-    it('sans indice : simple puce « Comparer à un indice »', () => expect(render(acc())).toContain('Comparer à un indice'));
+    it('sans indice : simple puce « Comparer à un indice »', () => expect(render(acc({ holdings: [{ id: 'h' }] }))).toContain('Comparer à un indice'));
+    it('compte sans aucun titre et sans indice : pas de puce (12/12)', () => expect(render(acc())).toBe(''));
     it('indice par défaut selon le type de compte (PEA → CAC 40), chargement annoncé tant que la série manque', () => {
       const html = render(pea());
       expect(html).toContain('Indice : CAC 40');
