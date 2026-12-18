@@ -314,6 +314,11 @@ describe('projection du patrimoine', () => {
     const base = D.dcaProjectionBase(accs, a => (a === accs[0] ? 300 : 0));
     expect(base).toEqual({ total: 1400, liquid: 400, risk: 1000 });
   });
+  it('base : un compte joint compte pour ma part, liquidités comprises (12/12)', () => {
+    const J = loadClassic('js/features/dca-calc.ts', { globals: { accShare: a => (a.share ? a.share / 100 : 1) }, exports: ['dcaProjectionBase'] });
+    const base = J.dcaProjectionBase([{ value: 1000, share: 50, holdings: [{ type: 'Cash', value: 200 }] }, { value: 400, holdings: [] }], () => 100);
+    expect(base).toEqual({ total: 900, liquid: 250, risk: 650 });   // (100 + 200) × 50 % + 100
+  });
   it('base : valeur non finie refusée', () => {
     expect(() => D.dcaProjectionBase([{ value: Infinity, holdings: [] }], () => 0)).toThrow('Valorisation financière invalide');
   });

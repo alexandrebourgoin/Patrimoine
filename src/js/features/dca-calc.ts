@@ -384,9 +384,12 @@ function dcaProjectionSettings(settings?: Partial<DcaProjection> | null) {
 function dcaProjectionBase<T extends WealthAccount>(accounts: readonly T[], cashOf: (account: T) => number) {
   let total = 0, liquid = 0;
   for (const a of accounts.filter(x => !x.observer)) {
-    total += a.value || 0;
-    liquid += cashOf(a);
-    for (const h of a.holdings || []) if (h.type === 'Cash') liquid += (h.valueRef ?? h.value)!;
+    // Ma part d'un compte joint, comme le reste de la Synthèse (accShare, js/features/wealth.ts)
+    const k = typeof accShare === 'function' ? accShare(a) : 1;
+    total += (a.value || 0) * k;
+    let cash = cashOf(a);
+    for (const h of a.holdings || []) if (h.type === 'Cash') cash += (h.valueRef ?? h.value)!;
+    liquid += cash * k;
   }
   const risk = total - liquid;
   if (![total, liquid, risk].every(Number.isFinite)) throw new TypeError('Valorisation financière invalide');
