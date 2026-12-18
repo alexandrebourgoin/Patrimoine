@@ -41,10 +41,10 @@ describe('Écran Ordres et alertes', () => {
         ...rules, ...txCheck,
         document: dom.document, S, localStorage: storage, createOrderAlertStore, NAV_BADGES,
         SCREEN_BIND: {}, registerModal() {}, toast: m => toasts.push(m), esc: s => String(s),
-        maskedNative: (v, c) => `${v} ${c}`, fmtDate: d => d, _dayKey: () => '2026-11-21', getHistorySeries: () => null,
+        maskedNative: (v, c) => `${v} ${c}`, fmtNative: (v, c) => `${v} ${c}`, fmtDate: d => d, _dayKey: () => '2026-11-21', getHistorySeries: () => null,
         recalcHolding(h) { h.quantity = h.transactions.reduce((q, t) => t.type === 'BUY' ? q + t.qty : q - t.qty, 10); },
         accTotal: () => 0, refreshMain() { calls.refresh++; }, renderScreen: id => calls.render.push(id), renderNav() { calls.nav++; },
-        renderHoldsHTML() {}, openConfirm: (m, cb) => { calls.confirm = { m, cb }; }, back() {},
+        renderHoldsHTML() {}, openConfirm: (m, cb, ok) => { calls.confirm = { m, cb, ok }; }, back() {},
         // Échéances DCA (js/features/dca.ts)
         dcaDueList: () => due, dcaDueCount: () => due.length, dcaDueCardHTML: x => `<DUE ${x.p.id}>`, _dcaToday: () => '2026-11-21',
         openDcaDone: id => { calls.done = id; }, go: k => { calls.go = k; },
@@ -147,29 +147,46 @@ describe('Écran Ordres et alertes', () => {
   });
 
   describe('actions sur la liste', () => {
-    it('annuler un ordre ne retire que celui-là et rafraîchit l\'écran et la pastille', () => {
+    it('annuler un ordre demande confirmation, puis ne retire que celui-là et rafraîchit l\'écran et la pastille', () => {
       store().saveOrders([order(), order({ id: 'o2' })]);
       bind().onclick(clickOn('data-ocancel', 'o1'));
+      expect(store().read().orders.map(o => o.id)).toEqual(['o1', 'o2']);   // rien avant la confirmation
+      expect(calls.confirm.m).toBe("Supprimer cet ordre ? Achat de 2 LVMH à 95 EUR sur PEA. Il sera retiré de la liste ; rien n'est envoyé à votre courtier.");
+      expect(calls.confirm.ok).toBe("Supprimer l'ordre");
+      calls.confirm.cb();
       expect(store().read().orders.map(o => o.id)).toEqual(['o2']);
       expect(calls.render).toEqual(['orders']);
       expect(calls.nav).toBe(1);
+      expect(toasts.at(-1)).toBe('Ordre supprimé');
     });
-    it('supprimer une alerte ne retire que celle-là', () => {
+    it('supprimer une alerte demande confirmation, puis ne retire que celle-là', () => {
       store().saveAlerts([alert(), alert({ id: 'x2', price: 91 })]);
       bind().onclick(clickOn('data-adel', 'x1'));
+      expect(store().read().alerts).toHaveLength(2);
+      expect(calls.confirm.m).toBe('Supprimer cette alerte ? MC : alerte si le cours passe au-dessus de 90.');
+      calls.confirm.cb();
       expect(store().read().alerts.map(a => a.id)).toEqual(['x2']);
       expect(toasts.at(-1)).toBe('Alerte supprimée');
     });
-    it('nettoyer retire seulement les ordres orphelins', () => {
+    it('nettoyer demande confirmation, puis retire seulement les ordres orphelins', () => {
       store().saveOrders([order(), order({ id: 'o2', accId: 'inconnu' })]);
       bind().onclick(clickOn('data-opurge', '1'));
+      expect(store().read().orders).toHaveLength(2);
+      expect(calls.confirm.m).toBe("Supprimer l'ordre dont le compte ou le titre n'existe plus ?");
+      calls.confirm.cb();
       expect(store().read().orders.map(o => o.id)).toEqual(['o1']);
     });
-    it('n\'annule rien si l\'enregistrement échoue (données corrompues)', () => {
+    it('refuser la confirmation ne supprime rien', () => {
+      store().saveOrders([order()]);
+      bind().onclick(clickOn('data-ocancel', 'o1'));
+      expect(store().read().orders).toHaveLength(1);
+      expect(calls.render).toEqual([]);
+    });
+    it('données illisibles : aucune confirmation, rien n\'est écrit', () => {
       storage.setItem('patrimoine-orders-alerts-real', '{broken');
       bind().onclick(clickOn('data-ocancel', 'o1'));
+      expect(calls.confirm).toBe(null);
       expect(storage.getItem('patrimoine-orders-alerts-real')).toBe('{broken');
-      expect(toasts.at(-1).startsWith('Enregistrement impossible')).toBe(true);
       expect(calls.render).toEqual([]);
     });
   });

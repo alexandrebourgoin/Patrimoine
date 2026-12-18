@@ -23,7 +23,7 @@ function setup({ confirmOpen = false } = {}) {
     globals: { document, window: undefined, MutationObserver: undefined,
       openConfirm: (msg, ok, label, cancel) => { calls.confirm = { msg, ok, label, cancel, cancelText: byId['confirm-cancel'].textContent }; },
       closeConfirm: () => { calls.closeConfirm++; } },
-    exports: ['dirtyGuard', 'dgMark', 'dgDirtySheet', 'dgClean'],
+    exports: ['dirtyGuard', 'dgMark', 'dgDirtySheet', 'dgClean', 'DG_CLOSE'],
   });
   return { api, sheet, bg, other, cancel, calls };
 }
@@ -55,6 +55,10 @@ describe('saisie en cours', () => {
     expect(proceed).toHaveBeenCalledTimes(1);
     expect(t.api.dgDirtySheet()).toBeNull();
     expect(t.cancel.textContent).toBe('Annuler');
+  });
+  it('les boutons « Retour » / « Annuler » qui ferment une fenêtre passent aussi par la confirmation (16/12/2026)', () => {
+    const t = setup();
+    expect(t.api.DG_CLOSE.split(',')).toEqual(expect.arrayContaining(['[id$="-close"]', '.oa-x', '#oa-exec-cancel', '#csv-cancel-btn']));
   });
   it('fenêtres en lecture seule (nouveautés…) jamais marquées', () => {
     const t = setup();

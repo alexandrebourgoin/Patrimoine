@@ -153,6 +153,34 @@ function _oaRefresh() {
   renderNav();
 }
 
+// Textes des confirmations de suppression (texte brut : openConfirm l'affiche tel quel)
+function oaCancelOrderText(o: StoredLimitOrder, r: ReturnType<typeof _oaTarget>) {
+  const what = r ? `${o.type === 'BUY' ? 'Achat' : 'Vente'} de ${oaFmtQty(o.qty)} ${r.h.name || r.h.ticker} à ${fmtNative(o.limit, r.h.currency)} sur ${r.acc.name}`
+    : `${o.type === 'BUY' ? 'Achat' : 'Vente'} de ${oaFmtQty(o.qty)} titre(s) à ${o.limit.toLocaleString('fr-FR')}`;
+  return `Supprimer cet ordre ? ${what}. Il sera retiré de la liste ; rien n'est envoyé à votre courtier.`;
+}
+function oaDeleteAlertText(a: StoredPriceAlert) {
+  return `Supprimer cette alerte ? ${a.name || a.ticker} : alerte si le cours passe ${a.dir === 'above' ? 'au-dessus de' : 'sous'} ${a.price.toLocaleString('fr-FR')}.`;
+}
+function oaConfirmCancelOrder(id: string) {
+  const o = oaRead().orders.find(x => x.id === id); if (!o) return;
+  openConfirm(oaCancelOrderText(o, _oaTarget(o)), () => {
+    if (oaSave('orders', oaRead().orders.filter(x => x.id !== id))) { _oaRefresh(); toast('Ordre supprimé'); }
+  }, "Supprimer l'ordre");
+}
+function oaConfirmDeleteAlert(id: string) {
+  const a = oaRead().alerts.find(x => x.id === id); if (!a) return;
+  openConfirm(oaDeleteAlertText(a), () => {
+    if (oaSave('alerts', oaRead().alerts.filter(x => x.id !== id))) { _oaRefresh(); toast('Alerte supprimée'); }
+  }, "Supprimer l'alerte");
+}
+function oaConfirmPurge() {
+  const n = oaRead().orders.filter(o => !_oaTarget(o)).length; if (!n) return;
+  openConfirm(`Supprimer ${n > 1 ? `les ${n} ordres` : "l'ordre"} dont le compte ou le titre n'existe plus ?`, () => {
+    if (oaSave('orders', oaRead().orders.filter(o => _oaTarget(o)))) { _oaRefresh(); toast(n > 1 ? `${n} ordres supprimés` : 'Ordre supprimé'); }
+  });
+}
+
 SCREEN_BIND.orders = function (el) {
   el.querySelector<HTMLElement>('#js-back')?.addEventListener('click', back);
   el.onclick = e => {
@@ -164,18 +192,10 @@ SCREEN_BIND.orders = function (el) {
     if ((t = on('[data-done]'))) return openDcaDone(t.dataset.done!);
     if ((t = on('[data-oexec]'))) return openOaExec(t.dataset.oexec!);
     if ((t = on('[data-oedit]'))) return openOaOrder(t.dataset.oedit);
-    if ((t = on('[data-ocancel]'))) {
-      if (oaSave('orders', oaRead().orders.filter(o => o.id !== t!.dataset.ocancel))) { _oaRefresh(); toast('Ordre annulé'); }
-      return;
-    }
-    if ((t = on('[data-adel]'))) {
-      if (oaSave('alerts', oaRead().alerts.filter(a => a.id !== t!.dataset.adel))) { _oaRefresh(); toast('Alerte supprimée'); }
-      return;
-    }
-    if (on('[data-opurge]')) {
-      if (oaSave('orders', oaRead().orders.filter(o => _oaTarget(o)))) _oaRefresh();
-      return;
-    }
+    // Toute suppression d'une donnée saisie demande confirmation (demande de Julien, 15/12/2026)
+    if ((t = on('[data-ocancel]'))) { oaConfirmCancelOrder(t.dataset.ocancel!); return; }
+    if ((t = on('[data-adel]'))) { oaConfirmDeleteAlert(t.dataset.adel!); return; }
+    if (on('[data-opurge]')) { oaConfirmPurge(); return; }
     if (on('[data-olegacy]')) {
       const mode = S.isDemo ? 'démo' : 'réel';
       openConfirm(`Copier les anciens ordres et alertes dans le mode ${mode} ? Les anciennes données sont conservées.`, () => {

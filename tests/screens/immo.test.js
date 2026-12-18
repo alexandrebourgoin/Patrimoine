@@ -41,7 +41,7 @@ describe('Écrans Immobilier', () => {
         ...calc, ...amort, createImmoStore, document: dom.document, S, localStorage: storage, SCREEN_BIND: {}, registerModal() {},
         toast: m => toasts.push(m), esc: s => String(s), masked: v => v.toFixed(2), fmtDate: d => d, _dayKey: () => '2026-11-22',
         renderScreen: id => calls.render.push(id), go: id => calls.go.push(id), back() { calls.back++; },
-        openConfirm: (m, cb) => { calls.confirm = { m, cb }; },
+        openConfirm: (m, cb, ok) => { calls.confirm = { m, cb, ok }; },
         // Autres crédits (js/screens/credits.ts, js/features/credits.ts)
         crRead: () => [], creditTotals: () => ({ myRemaining: 0, myMonthly: 0, remaining: 0 }), crSectionHTML: () => '<AUTRES-CREDITS/>',
         openCreditForm: () => { calls.crnew = true; },
@@ -63,6 +63,33 @@ describe('Écrans Immobilier', () => {
       querySelectorAll: sel => (sel === '[data-step]' ? (L.steps || []).map(st => ({ querySelector: q => ({ value: st[/data-sf="(\w+)"/.exec(q)[1]] ?? '' }) })) : []) }));
   };
   const save = () => dom.handlers['im-save'].click();
+
+  describe('retirer un crédit du formulaire', () => {
+    // Bloc de crédit simulé : data-lid rempli = crédit déjà enregistré
+    const block = (lid, label = 'Prêt principal') => {
+      const b = { dataset: { lid, loan: '0' }, removed: false, remove() { this.removed = true; },
+        querySelector: sel => (sel === '[data-lf="label"]' ? { value: label } : sel === 'b' ? { textContent: '' } : null) };
+      return b;
+    };
+    const clickDel = b => dom.handlers['im-loans'].click({ target: { closest: sel => (sel === '[data-loan-del]' ? { closest: () => b } : null) } });
+    it('crédit déjà enregistré : confirmation avant de le retirer', () => {
+      api.openImmoForm();
+      const b = block('L1');
+      clickDel(b);
+      expect(b.removed).toBe(false);
+      expect(calls.confirm.m).toBe("Retirer « Prêt principal » du bien ? Il sera supprimé à l'enregistrement du bien.");
+      expect(calls.confirm.ok).toBe('Retirer');
+      calls.confirm.cb();
+      expect(b.removed).toBe(true);
+    });
+    it('crédit ajouté dans ce formulaire : retiré sans question', () => {
+      api.openImmoForm();
+      const b = block('');
+      clickDel(b);
+      expect(b.removed).toBe(true);
+      expect(calls.confirm).toBe(null);
+    });
+  });
 
   describe('liste', () => {
     it('module « Immo & crédits » : immobilier net, valeur, crédits, mensualités ; chaque bien avec ses crédits ; puis les autres crédits', () => {

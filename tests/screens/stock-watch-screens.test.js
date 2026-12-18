@@ -168,9 +168,13 @@ describe('fiche d\'un titre : actions', () => {
     expect(t.calls[1][1]).toBe('MC ajouté aux favoris ⭐');
     expect(t.calls.at(-1)[1]).toBe('stock');
   });
-  it('étoile : retire un titre déjà suivi (vibration plus courte), sans toucher aux autres', () => {
+  it('étoile : retirer un titre suivi demande confirmation, puis le retire (vibration plus courte), sans toucher aux autres', () => {
     const t = makeStock({ S: { watchlist: [{ ticker: 'AI' }, { ticker: 'MC' }] } }).mount(); t.calls.length = 0;
     t.el.querySelector('#js-watch-toggle').click();
+    expect(t.S.watchlist).toHaveLength(2);   // rien avant la confirmation
+    expect(t.confirms).toHaveLength(1);
+    expect(t.confirms[0].msg).toContain('des favoris ? Son cours ne sera plus suivi');
+    t.confirms[0].fn();
     expect(t.S.watchlist).toEqual([{ ticker: 'AI' }]);
     expect(t.calls[0]).toEqual(['haptic', 6]);
     expect(t.calls[1][1]).toBe('MC retiré des favoris');

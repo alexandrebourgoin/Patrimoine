@@ -74,20 +74,26 @@ _caEl('ca-body').addEventListener('click', e => {
   if ((e.target as HTMLElement).closest<HTMLButtonElement>('#ca-save')) return saveCashAdjust();
   if ((e.target as HTMLElement).closest<HTMLDivElement>('#ca-edit-cancel')) { caEdit(null); return; }
   const d = (e.target as HTMLElement).closest<HTMLDivElement>('[data-cadel]');
-  if (d) {
-    const acc = S.accounts.find(a => a.id === _ca?.accId); if (!acc) return;
-    if (d.dataset.cadel === _ca.editId) { _ca.editId = null; _ca.date = _dayKey(Date.now()); _ca.rows = cashAdjustRows(acc, _ca.date, S.currency); }
-    acc.cashAdjust = cashAdjustRemove(acc.cashAdjust, d.dataset.cadel!);
+  if (d) { caConfirmDelete(d.dataset.cadel!); return; }
+  const ed = (e.target as HTMLElement).closest<HTMLDivElement>('[data-caedit]');
+  if (ed) caEdit(ed.dataset.caedit!);
+});
+// Supprimer une régularisation enregistrée : confirmation d'abord (toute suppression d'une donnée saisie, 15/12/2026)
+function caConfirmDelete(id: string) {
+  const acc = S.accounts.find(a => a.id === _ca?.accId); if (!acc) return;
+  const r = (acc.cashAdjust || []).find(x => x.id === id); if (!r) return;
+  const day = r.date ? new Date(r.date + 'T12:00:00').toLocaleDateString('fr-FR') : '';
+  openConfirm(`Supprimer la régularisation${day ? ' du ' + day : ''} ? Les liquidités du compte seront recalculées sans elle, à partir des apports et des mouvements.`, () => {
+    if (!_ca || _ca.accId !== acc.id) return;
+    if (id === _ca.editId) { _ca.editId = null; _ca.date = _dayKey(Date.now()); _ca.rows = cashAdjustRows(acc, _ca.date, S.currency); }
+    acc.cashAdjust = cashAdjustRemove(acc.cashAdjust, id);
     if (!acc.cashAdjust.length) delete acc.cashAdjust;
     acc.value = accTotal(acc);
     renderCashAdjust();
     if (S.screen === 'account') renderScreen('account');
     refreshMain();
-    return;
-  }
-  const ed = (e.target as HTMLElement).closest<HTMLDivElement>('[data-caedit]');
-  if (ed) caEdit(ed.dataset.caedit!);
-});
+  });
+}
 // Modifier une régularisation enregistrée : sa date et ses soldes remplissent le formulaire (null : retour à une nouvelle saisie)
 function caEdit(id: string | null) {
   if (!_ca) return;

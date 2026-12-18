@@ -22,7 +22,7 @@ describe('Feuille « Régulariser les liquidités »', () => {
         ...pockets, S, document: dom.document, PU: globalThis.PU, FX_RATES: { EUR: 1, USD: 1.08, GBP: 1.16 },
         _dayKey: () => '2026-11-24', toRefCcy: (v, c) => v / ({ EUR: 1, USD: 1.08, GBP: 1.16 }[c] || 1), esc: s => String(s), masked: v => v.toFixed(2),
         fmtDate: d => d, fmtNative: (v, c) => `${v} ${c}`, toast: m => toasts.push(m), accTotal: a => 1234 + Object.keys(a.cashAdjust || {}).length,
-        renderScreen: id => calls.render.push(id), refreshMain() { calls.main++; },
+        renderScreen: id => calls.render.push(id), refreshMain() { calls.main++; }, openConfirm: (msg, fn, ok) => { calls.confirm = { msg, fn, ok }; },
       },
       exports: ['openCashAdjust', 'saveCashAdjust'],
     });
@@ -80,8 +80,18 @@ describe('Feuille « Régulariser les liquidités »', () => {
     acc.cashAdjust = [{ id: 'r1', date: '2025-01-01', balances: { EUR: 5 } }];
     api.openCashAdjust('a1');
     fire('ca-body', 'click', hit({ '[data-cadel]': { dataset: { cadel: 'r1' } } }));
+    expect(acc.cashAdjust).toHaveLength(1);   // confirmation d'abord (toute suppression d'une donnée saisie)
+    expect(calls.confirm.msg).toBe('Supprimer la régularisation du 01/01/2025 ? Les liquidités du compte seront recalculées sans elle, à partir des apports et des mouvements.');
+    calls.confirm.fn();
     expect(acc.cashAdjust).toBeUndefined();
     expect(calls.main).toBe(1);
+  });
+  it('supprimer une régularisation puis renoncer : rien ne change', () => {
+    acc.cashAdjust = [{ id: 'r1', date: '2025-01-01', balances: { EUR: 5 } }];
+    api.openCashAdjust('a1');
+    fire('ca-body', 'click', hit({ '[data-cadel]': { dataset: { cadel: 'r1' } } }));
+    expect(acc.cashAdjust).toHaveLength(1);
+    expect(calls.main).toBe(0);
   });
   it('compte introuvable : rien ne s\'ouvre', () => {
     api.openCashAdjust('inconnu');
