@@ -77,7 +77,7 @@ function back() {
 // ═══════════════════════════════════════════════
 function renderScreen(id: string) {
   const el=document.getElementById('s-'+id);
-  const map: Record<string, () => string> = {dashboard:renderDash,comptes:renderComptes,recherche:renderRecherche,account:renderAccount,stock:renderStock,analysis:renderAnalysis,settings:renderSettings,watchstock:renderWatchStock,assistant:renderAssistant,dca:renderDca,orders:renderOrders,stale:renderStale,immo:renderImmo,immodetail:renderImmoDetail,creditdetail:renderCreditDetail};
+  const map: Record<string, () => string> = {dashboard:renderDash,comptes:renderComptes,recherche:renderRecherche,account:renderAccount,stock:renderStock,analysis:renderAnalysis,settings:renderSettings,watchstock:renderWatchStock,assistant:renderAssistant,dca:renderDca,orders:renderOrders,stale:renderStale,immo:renderImmo,immodetail:renderImmoDetail,creditdetail:renderCreditDetail,profile:renderProfile,basics:renderBasics};
   if(el && map[id]) { el.innerHTML=map[id](); bindEvents(id,el); }
 }
 
@@ -97,7 +97,7 @@ const DETAIL_SCREENS=['account','stock','watchstock','immo','immodetail','credit
 function refreshMain() {
   renderScreen('dashboard');
   renderScreen('comptes');
-  if(!(typeof _syn!=='undefined'&&_syn.edit)) renderScreen('analysis');   // pas pendant la saisie des objectifs (Synthèse) : elle serait remise à zéro
+  if(!(typeof _syn!=='undefined'&&_syn.edit)) renderScreen('analysis');   // pas pendant la saisie de l'allocation cible (Synthèse) : elle serait remise à zéro
   if(S.screen==='recherche') renderScreen('recherche');
   if(S.screen==='orders') renderScreen('orders');   // alertes recalculées après chaque actualisation des cours
   if(S.screen==='stale')  renderScreen('stale');    // liste « Non synchro » recalculée après chaque actualisation

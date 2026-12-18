@@ -243,6 +243,48 @@ body.storage-error > #startup-error{display:block;max-width:32rem;margin:10vh au
 .syn-edit-row .form-input{width:72px;text-align:right}
 .syn-fold{margin:0 20px 14px;border-radius:14px;background:var(--card);border:1px solid var(--border)}
 .syn-fold-body{padding:2px 16px 16px}
+/* Bouton en forme de section repliée (ouvre un écran) : profil investisseur, règles de base */
+.syn-fold-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:calc(100% - 40px);min-height:56px;padding:8px 16px;color:var(--text);font-family:inherit;font-size:14px;line-height:1.35;text-align:left;cursor:pointer}
+.syn-fold-btn::after{content:'›';font-size:22px;color:var(--text2)}
+/* Synthèse : carte « Mon profil » (jauge part risquée toi / cible) — js/screens/analysis.ts */
+.syn-prof{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.syn-prof-main{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:0;background:transparent;color:var(--text);font-family:inherit;text-align:left;padding:0;min-height:44px;cursor:pointer}
+.syn-prof-main b{font-size:18px}
+.syn-risk{position:relative;height:10px;margin-top:14px;border-radius:5px;background:linear-gradient(90deg,var(--gain),#F5A524,var(--loss))}
+.syn-risk-mark{position:absolute;top:-5px;width:4px;height:20px;margin-left:-2px;border-radius:2px;background:var(--text)}
+.syn-risk-mark.tgt{opacity:.45}
+.syn-risk-lbl{display:flex;justify-content:space-between;font-size:11px;color:var(--text2);margin-top:6px}
+.syn-risk-txt{margin:8px 0 0;font-size:13px;line-height:1.45}
+/* Profil investisseur et règles de base — js/screens/profile.ts */
+.rp-wrap{padding-top:8px;padding-bottom:24px}
+.pf-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--border);font-size:14px}
+.pf-row:first-of-type{border-top:0}
+.pf-row .form-input{max-width:55%;margin:0}
+.rp-progress{display:flex;gap:6px}.rp-progress span{flex:1;height:4px;border-radius:2px;background:var(--border)}.rp-progress span.on{background:var(--accent)}
+.rp-q{margin:4px 0 8px;font-size:21px;line-height:1.25}
+.rp-why{margin:0 0 12px}
+.rp-input{width:100%;box-sizing:border-box;font-size:17px}
+.rp-opts{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.rp-opt{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:14px;border:1.5px solid var(--border);background:var(--card);cursor:pointer}
+.rp-opt.on{border-color:var(--accent);background:var(--accent-dim)}
+.rp-opt input{margin-top:3px;width:18px;height:18px;accent-color:var(--accent);flex-shrink:0}
+.rp-opt span{display:flex;flex-direction:column;gap:2px}.rp-opt b{font-size:15px}
+.rp-nav{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:20px}
+.rp-btn{height:50px;border-radius:14px;border:0;background:var(--accent);color:#fff;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.rp-btn.ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
+.rp-err{margin-top:10px;font-size:13px;color:var(--loss)}
+.rp-profile{font-size:28px;font-weight:800;margin:2px 0 10px}
+.rp-scale{display:flex;gap:6px}.rp-scale span{flex:1;text-align:center;padding:8px 0;border-radius:10px;font-size:12px;background:var(--card2,var(--border));color:var(--text2)}
+.rp-scale span.on{background:var(--accent);color:#fff;font-weight:800}
+.rp-text{margin:12px 0 0;font-size:13.5px;line-height:1.5}
+.rp-alloc-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--border);font-size:14px}
+.rp-alloc-row i{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.rp-rule{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--border);font-size:13.5px;line-height:1.4}
+.rp-rule-ic{width:24px;height:24px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}
+.rp-rule-ic.ok{background:rgba(0,214,143,.15);color:var(--gain)}.rp-rule-ic.warn{background:rgba(245,165,36,.15);color:#F5A524}.rp-rule-ic.info{background:var(--accent-dim);color:var(--accent)}
+.rp-pyr-lvl{margin:0 auto 4px;padding:8px 10px;border-radius:8px;box-sizing:border-box;text-align:center;color:#0B0B0D;display:flex;flex-direction:column;font-size:11px;line-height:1.3}
+.rp-pyr-lvl b{font-size:13px}
+.rp-list{margin:0;padding-left:20px;font-size:13.5px;line-height:1.5}.rp-list li{margin-bottom:6px}
 .syn-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:0 16px;font-size:14px}
 .syn-fold>summary::-webkit-details-marker{display:none}
 .syn-fold>summary::after{content:'›';font-size:22px;color:var(--text2);transition:transform .2s}

@@ -98,8 +98,8 @@ describe('analyzePortfolio — autres règles', () => {
   });
   it('écart à l\'objectif d\'allocation ≥ 15 points (sur- et sous-pondéré)', () => {
     const r = analyzePortfolio(pf(base(), { targets: { Action: 60, ETF: 25 } }));
-    expect(r.find(x => x.title === 'Allocation Action hors objectif').detail).toContain('surpondéré');
-    expect(r.find(x => x.title === 'Allocation ETF hors objectif').detail).toContain('sous-pondéré');
+    expect(r.find(x => x.title === 'Allocation Action hors cible').detail).toContain('surpondéré');
+    expect(r.find(x => x.title === 'Allocation ETF hors cible').detail).toContain('sous-pondéré');
   });
   it('objectifs d origine 60/25/10/5 jamais choisis : aucune recommandation d allocation ; enregistrés depuis la Synthèse (set) : oui', () => {
     const t = { Action: 60, ETF: 25, Obligation: 10, Cash: 5 };

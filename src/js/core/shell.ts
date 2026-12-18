@@ -45,6 +45,7 @@ const _NAV_PATH: Record<string, string> = {
   dashboard: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
   comptes:   'M4 10v7h3v-7H4zm6 0v7h3v-7h-3zM2 22h19v-3H2v3zm14-12v7h3v-7h-3zM11.5 1L2 6v2h19V6l-9.5-5z',
   recherche: 'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+  profile:   'M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z',
   analysis:  'M11 2v20C5.93 21.5 2 17.21 2 12s3.93-9.5 9-10zm2.03 0v8.99H22c-.47-4.74-4.24-8.52-8.97-8.99zm0 11.01V22c4.74-.47 8.5-4.25 8.97-8.99h-8.97z',
   assistant: 'M12 2l1.6 4.4L18 8l-4.4 1.6L12 14l-1.6-4.4L6 8l4.4-1.6L12 2zm6 10l.9 2.5L21.5 15.5l-2.6.95L18 19l-.9-2.55L14.5 15.5l2.6-1L18 12zM6 14l.75 2.05L8.8 16.8l-2.05.75L6 19.6l-.75-2.05L3.2 16.8l2.05-.75L6 14z',
   settings:  'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94L14.4 2.81c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41L9.25 5.35c-.59.24-1.13.56-1.62.94L5.24 5.33c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.63-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
@@ -68,6 +69,7 @@ const NAV_CATALOG: Record<string, { label: string; kind: 'screen' | 'action' }> 
   orders:    { label:'Ordres',     kind:'screen' },
   immo:      { label:'Immo & crédits', kind:'screen' },   // biens, leurs crédits et les autres crédits (un seul module)
   stale:     { label:'Non synchro', kind:'screen' },
+  profile:   { label:'Profil', kind:'screen' },   // informations personnelles et profil investisseur (js/screens/profile.ts)
   assistant: { label:'Assistant',  kind:'screen' },
   settings:  { label:'Réglages',   kind:'screen' },
   refresh:   { label:'Actualiser', kind:'action' },
@@ -170,7 +172,7 @@ function renderDrawer() {
       <div class="dr-sec">Actions</div>
       ${['privacy','refresh', ...(S.assistantEnabled?['assistant']:[]), 'settings'].map(k=>drawerRow(k)).join('')}
       <div class="dr-sec">Écrans</div>
-      ${[...NAV_SCREENS, 'dca', 'orders', 'stale', 'immo'].map(k=>drawerRow(k)).join('')}
+      ${[...NAV_SCREENS, 'dca', 'orders', 'stale', 'immo', 'profile'].map(k=>drawerRow(k)).join('')}
       <div class="dr-sep"></div>
       <div class="dr-row" id="js-drawer-edit"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span class="dr-lbl">Personnaliser la barre du bas</span></div>
       ${typeof drawerBackupRow === 'function' ? drawerBackupRow() : ''}`;

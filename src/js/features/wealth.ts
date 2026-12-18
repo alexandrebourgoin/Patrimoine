@@ -97,7 +97,7 @@ const _wAdd = (o: WealthAllocation, k: string, v: number) => { o[k] = (o[k] || 0
 
 // Toutes les répartitions du patrimoine, en devise appli. cashOf(compte) = liquidités non investies du compte.
 //   byPocket / byAsset / byAccType : incluent la valeur nette de l'immobilier saisi (une seule fois) ; tot = patrimoine net
-//   byRaw / totRaw : titres et liquidités SEULEMENT, par type brut (Action, ETF, Obligation, Cash…) : base des objectifs d'allocation
+//   byRaw / totRaw : titres et liquidités SEULEMENT, par type brut (Action, ETF, Obligation, Cash…) : base de l'allocation cible
 //   byGeo / bySec : titres seulement
 //   byCcy : titres (devise du titre) et liquidités (devise du compte), sans l'immobilier : exposition aux devises
 function analysisData<A extends WealthAccount>(
