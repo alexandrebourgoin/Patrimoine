@@ -14,6 +14,7 @@ const loan = loadClassic('js/features/loan-calc.ts', { exports: ['loanAddMonths'
 const tax = loadClassic('js/features/tax-envelope.ts', { globals: { ...perf, ...loan }, exports: ['taxEnvelopeInfo', 'taxMilestonesSoon'] });
 const bench = loadClassic('js/features/benchmark.ts', { globals: { S: {} }, exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchFx', 'benchSeries', 'benchRet', 'benchCovers', '_benchTried'] });
 const savings = loadClassic('js/features/savings.ts', { globals: { S: {} }, exports: ['savingsView', 'isSavingsAccount'] });
+const types = loadClassic('js/features/account-type-rules.ts', { globals: { ...perf }, exports: ['accTypeScreenRule', 'accMoveLabel', 'accHoldingsTitle', 'accAvailability', 'accTransmission', 'accYearDeposits', 'accSplitAV', 'accTypeScreenProblems'] });
 const PEA = "Plan d'Épargne en Actions (PEA)", CTO = 'Compte-Titres Ordinaire', LA = 'Livret A';
 
 const NOW = new Date(2026, 5, 15, 12);   // 15 juin 2026
@@ -45,10 +46,15 @@ function make({ acc: a = {}, S: s = {}, orders = [], hist = {}, benchTried = {},
     fetchLivePrices: async () => { fetches.push(1); }, openConfirm: (m, f) => confirms.push({ m, f }), registerModal: (id, fn) => registered.push([id, fn]),
     _drag: null, holdingClosedLocal,
   };
+  const late = {};   // accNative vient de account.ts, chargé ensuite
+  const D = loadClassic('js/screens/account-details.ts', { globals: { ...g, ...types, isFondsEuros: h => h.type === 'Fonds euros', accNative: (...a2) => late.accNative(...a2) },
+    exports: ['accDetailsOpen', 'accOptionalCardHTML', 'accDetailsSetOpen', 'accTopCardsHTML', 'accActionsHTML', 'accDetailsHTML', 'bindAccDetails', 'accTypeBlocksHTML', 'bindAccTypeBlocks', 'accFlowsCardHTML', '_accBirthYear'] });
+  Object.assign(g, types, D);
   const m = loadClassic('js/screens/account.ts', { globals: g, exports: ['renderAccount', 'renderHoldsHTML', 'renderMovesHTML', 'getFilteredHoldings', 'getAccountMoves', 'deleteHolding', 'initPTR',
     'accNative', 'accHeroValHTML', 'accCashDetailHTML', 'accEnvelopeHTML', 'accRetiredTypeHTML', 'accPerfCardHTML', 'accBenchHTML', 'accPerfPctNow', 'holdingClosed', 'openHoldings',
     'accountHoldingsShown', 'pendingOrderChipHTML', 'openBenchSheet', 'closeBenchSheet', 'MOVES_PAGE', 'setDrag: v => { _drag = v; }'] });
-  const t = { S, acc, els, calls, confirms, registered, fetches, store, g, ...m, names: () => calls.map(c => c[0]) };
+  late.accNative = m.accNative;
+  const t = { S, acc, els, calls, D, confirms, registered, fetches, store, g, ...m, names: () => calls.map(c => c[0]) };
   t.mount = () => { t.html = m.renderAccount(); t.el = parseHTML(t.html); ['js-holds', 'js-hcnt', 'js-moves', 'js-mcnt'].forEach(id => { const real = t.el.querySelector('#' + id); if (real) els[id] = real; });
     g.SCREEN_BIND.account(t.el, 'account'); return t; };
   return t;
@@ -85,21 +91,46 @@ describe('Compte : en-tête', () => {
     expect(t.accHeroValHTML(t.acc)).toContain('Ma part (50 %) : ' + cur(1000));
     expect(make().accHeroValHTML(make().acc)).not.toContain('Ma part');
   });
-  it('sans apport saisi : un seul bouton « + Apport / Retrait », pas de ligne de liquidités ni de régularisation', () => {
+  it('sans apport saisi : deux boutons (mouvements, régularisation), ni cartes Titres / Liquidités ni carte des flux', () => {
     const dom = parseHTML(make().renderAccount());
-    expect(dom.querySelector('#js-cf-btn').textContent).toBe('+ Apport / Retrait');
-    expect(dom.querySelector('#js-ca-btn')).toBeNull();
-    expect(dom.textContent).not.toContain('de liquidités');
+    expect(dom.querySelector('#js-cf-btn').textContent).toBe('+Apport / Retrait');
+    expect(dom.querySelector('#js-ca-btn').textContent).toBe('⟲Régulariser les liquidités');
+    expect(dom.querySelector('.acc-actions')).toBeTruthy();
+    expect(dom.querySelectorAll('.acc-card-mini').length).toBe(0);
+    expect(dom.textContent).not.toContain('Apport net');
   });
-  it('avec apports : titres / liquidités, apport net, liquidités, boutons d\'apports et de régularisation', () => {
+  it('avec apports : cartes Titres / Liquidités ; apport net et cumuls dans « Détails du compte »', () => {
     const t = make({ acc: { cashflows: [{ id: 'c1', date: '2025-01-01', type: 'DEP', amount: 3000 }, { id: 'c2', date: '2025-03-01', type: 'WIT', amount: 500 }], holdings: [hold({ valueRef: 1500 })] } });
     const dom = parseHTML(t.renderAccount());
-    expect(dom.querySelector('.acc-hero').textContent).toContain(cur(1500) + ' de titres');
-    expect(dom.querySelector('.acc-hero').textContent).toContain('de liquidités');
-    expect(dom.querySelector('.acc-hero').textContent).toContain('Apport net');
-    expect(dom.querySelector('.acc-hero').textContent).toContain('+' + cur(2500));
-    expect(dom.querySelector('#js-cf-btn').textContent).toBe('Apports / Retraits');
-    expect(dom.querySelector('#js-ca-btn').textContent).toBe('Régulariser les liquidités');
+    const cards = dom.querySelectorAll('.acc-card-mini').map(c => c.textContent);
+    expect(cards[0]).toContain('Titres'); expect(cards[0]).toContain(cur(1500));
+    expect(cards[1]).toContain('Liquidités');
+    const det = dom.querySelector('#js-acc-details-body');
+    expect(det.textContent).toContain('Apport net');
+    expect(det.textContent).toContain('+' + cur(2500));
+    expect(det.textContent).toContain('Apports cumulés');
+    expect(det.textContent).toContain('Retraits cumulés');
+  });
+  it('« Détails du compte » : replié par défaut, le dernier choix est mémorisé pour tous les comptes', () => {
+    const t = make({ acc: { cashflows: [{ id: 'c1', date: '2025-01-01', type: 'DEP', amount: 3000 }] } }).mount();
+    expect(t.el.querySelector('#js-acc-details-body').getAttribute('hidden')).not.toBeNull();
+    t.el.querySelector('#js-acc-details').click();
+    expect(t.store['patrimoine-acc-details']).toBe('1');
+    expect(t.el.querySelector('#js-acc-details-body').hidden).toBe(false);
+    const again = make({ ls: { 'patrimoine-acc-details': '1' }, acc: { cashflows: [{ id: 'c1', date: '2025-01-01', type: 'DEP', amount: 3000 }] } });
+    expect(parseHTML(again.renderAccount()).querySelector('#js-acc-details-body').getAttribute('hidden')).toBeNull();
+  });
+  it('plusieurs poches de liquidités : total « ≈ » puis chaque poche dans sa devise', () => {
+    const t = make({ acc: { cashflows: [{ id: 'c1', date: '2025-01-01', type: 'DEP', amount: 1000, ccy: 'USD' }, { id: 'c2', date: '2025-02-01', type: 'DEP', amount: 3000 }] } });
+    const card = parseHTML(t.renderAccount()).querySelectorAll('.acc-card-mini')[1].textContent;
+    expect(card).toContain('Liquidités · 2 poches');
+    expect(card).toContain('≈ ');
+    expect(card).toContain('Euro'); expect(card).toContain('Dollar');
+  });
+  it('liquidités négatives : l\'avertissement reste visible hors du bloc replié', () => {
+    const dom = parseHTML(make({ acc: { cashflows: [{ id: 'c1', date: '2025-01-01', type: 'DEP', amount: 100 }] } }).renderAccount());
+    expect(dom.textContent).toContain('Liquidités négatives');
+    expect(dom.querySelector('#js-acc-details-body').textContent).not.toContain('Liquidités négatives');
   });
   it('liquidités négatives : avertissement ; date de régularisation affichée', () => {
     const neg = make({ acc: { cashflows: [{ id: 'c1', date: '2025-01-01', type: 'DEP', amount: 100 }] } });
@@ -569,3 +600,58 @@ describe('Compte : tirer pour actualiser', () => {
     expect(cb).toHaveBeenCalledTimes(1);
   });
 });
+
+// ═══════════════════════════════════════════════
+describe('Compte : règles par type (maquettes du 13/12)', () => {
+  const flows = [{ id: 'c1', date: '2021-03-15', type: 'DEP', amount: 1500 }, { id: 'c2', date: '2026-02-01', type: 'DEP', amount: 1000 }];
+  it('assurance-vie : cartes Fonds euros / Unités de compte, « Versement / Rachat », transmission, dernier versement, liste « Supports »', () => {
+    fake();
+    const t = make({ acc: { type: 'Assurance-Vie', cashflows: flows, holdings: [hold({ id: 'e', ticker: 'EURO', type: 'Fonds euros', valueRef: 1500, value: 1500 }), hold({ valueRef: 500, value: 500 })] }, S: { user: { birthYear: 1980 } } });
+    const dom = parseHTML(t.renderAccount());
+    const cards = dom.querySelectorAll('.acc-card-mini').map(c => c.textContent);
+    expect(cards[0]).toContain('Fonds euros'); expect(cards[0]).toContain('75 % · capital garanti');
+    expect(cards[1]).toContain('Unités de compte'); expect(cards[1]).toContain('25 % · en bourse');
+    expect(dom.querySelector('#js-cf-btn').textContent).toBe('+Versement / Rachat');
+    const det = dom.querySelector('#js-acc-details-body').textContent;
+    expect(det).toContain('Transmission'); expect(det).toMatch(/152\s500 €/); expect(det).toContain('Versé avant 70 ans');
+    expect(det).toContain('Dernier versement'); expect(det).not.toContain('Liquidités régularisées');
+    expect(dom.textContent).toContain('Supports');
+  });
+  it('assurance-vie sans année de naissance : invitation à la saisir dans Profil', () => {
+    const t = make({ acc: { type: 'Assurance-Vie', cashflows: flows } });
+    expect(t.renderAccount()).toContain('année de naissance dans Profil');
+  });
+  it('pilier 3a : disponibilité à 60 ans, année calculée d\'après le profil', () => {
+    fake();
+    const t = make({ acc: { type: 'Pilier 3a', currency: 'CHF', cashflows: flows }, S: { user: { risk: { birthYear: 1985 } } } });
+    const det = parseHTML(t.renderAccount()).querySelector('#js-acc-details-body').textContent;
+    expect(det).toContain('Bloqué jusqu\'à 60 ans'); expect(det).toContain('Disponible à partir de 2045');
+    expect(det).toContain('Apport net');
+  });
+  it('PER : versements de l\'année et plafond saisi, enregistré sur le compte', () => {
+    fake();
+    const t = make({ acc: { type: "Plan d'Épargne Retraite (PER)", cashflows: flows } }).mount();
+    expect(t.el.textContent).toContain('Bloqué jusqu\'à la retraite');
+    expect(t.html).toContain('Versements 2026');
+    const inp = t.el.querySelector('#js-per-cap');
+    inp.value = '4000'; inp.fire('change', { target: inp });
+    expect(t.acc.perCaps).toEqual({ 2026: 4000 });
+    expect(t.names()).toContain('saveAccounts');
+    const again = make({ acc: { type: "Plan d'Épargne Retraite (PER)", cashflows: flows, perCaps: { 2026: 4000 } } });
+    expect(again.renderAccount()).toContain('Reste');
+  });
+  it('compte-titres : fiscalité au PFU 31,4 %', () => {
+    expect(make({ acc: { type: CTO } }).renderAccount()).toContain('31,4 %');
+  });
+});
+
+describe('cartes des autres branches (3e pilier, 2e pilier)', () => {
+  it('accOptionalCardHTML : chaîne vide sans la fonction, son HTML quand elle est chargée', () => {
+    const D = loadClassic('js/screens/account-details.ts', { globals: { S: { accounts: [] } }, exports: ['accOptionalCardHTML'] });
+    expect(D.accOptionalCardHTML('pillar3aCardHTML', { id: 'a' })).toBe('');
+    globalThis.pillar3aCardHTML = a => `<P3 ${a.id}/>`;
+    try { expect(D.accOptionalCardHTML('pillar3aCardHTML', { id: 'a' })).toBe('<P3 a/>'); }
+    finally { delete globalThis.pillar3aCardHTML; }
+  });
+});
+

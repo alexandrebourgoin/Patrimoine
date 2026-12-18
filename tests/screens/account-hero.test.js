@@ -14,7 +14,7 @@ describe('en-tête de l\'écran Compte', () => {
   });
   it('gardez la valeur, le détail titres / liquidités, la carte Performance et l\'indice', () => {
     expect(hero).toContain('accHeroValHTML(acc)');
-    expect(hero).toContain('de liquidités');
+    expect(hero).toContain('accTopCardsHTML(acc,secVal,cash,tracked)');
     expect(hero).toContain('accPerfCardHTML(acc,perf,sum)');
     expect(hero).toContain('accBenchHTML(acc,perf,sum)');
   });
