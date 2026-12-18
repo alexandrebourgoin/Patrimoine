@@ -2837,5 +2837,14 @@ const I18N_EN: Readonly<Record<string, string>> = {
   "Cours de change consultables depuis les Réglages": "Exchange rates viewable from Settings",
   "Compatibilité PC : survol, touche Échap, fenêtre centrée": "PC compatibility: hover, Esc key, centred window",
   "Taux de change mémorisés entre les sessions": "Exchange rates remembered between sessions",
-  "Modal des cours adapté à la devise principale de l'appli": "Price window adapted to the app's main currency"
+  "Modal des cours adapté à la devise principale de l'appli": "Price window adapted to the app's main currency",
+  "Langue : français ou anglais, au choix dans Réglages › Langue.": "Language: French or English, your choice in Settings › Language.",
+  "Synthèse personnalisable : ordre et sections masquées au choix, carte « Dividendes reçus », indépendance financière reliée à la projection, vue « Ma part / Foyer ».": "Customisable Summary: choose the order and hide sections, “Dividends received” card, financial independence linked to the projection, “My share / Household” view.",
+  "Menu Profil (informations personnelles, préférences, profil investisseur), guide de l'application et bouton « ? » sur chaque écran.": "Profile menu (personal details, preferences, investor profile), app guide and a “?” button on every screen.",
+  "Comptes automatiques : Kraken et adresse publique sur tous les réseaux EVM, avec un aperçu avant la création.": "Automatic accounts: Kraken and public address on all EVM networks, with a preview before creation.",
+  "Frontaliers : devise d'affichage CHF, comptes 2e pilier (LPP) et libre passage, versements 3a et rachats rétroactifs.": "Cross-border workers: CHF display currency, 2nd pillar (LPP) and vested benefits accounts, 3a contributions and retroactive buy-ins.",
+  "Écran du compte repensé, PEA jeune et Livret Jeune selon l'âge du titulaire ; la vue en boîtes des comptes est retirée, la liste reste.": "Redesigned account screen, Youth PEA and Youth Savings Account depending on the holder's age; the box view of accounts is removed, the list stays.",
+  "Simulateur « Acheter ou placer ? », frais et devise de règlement des mouvements, échanges entre cryptos, ordre limite sur un titre non détenu, +/- values en devise du compte.": "“Buy or invest?” simulator, fees and settlement currency on movements, crypto-to-crypto swaps, limit order on a security you do not hold, gains/losses in the account currency.",
+  "L'application vous vouvoie, l'assistant donne des constats chiffrés et « DCA » devient « Investissement programmé ».": "The app now addresses you formally, the assistant gives figures-based findings and “DCA” becomes “Scheduled investing”.",
+  "Confirmation avant toute suppression d'une donnée saisie ; CSV complet (cours saisis à la main, symboles, indice de comparaison) ; projection : les comptes joints comptent pour votre part ; plus aucun nom coupé dans « Où est votre argent ».": "Confirmation before deleting any entered data; complete CSV (manually entered prices, symbols, comparison index); projection: joint accounts count for your share; no more truncated names in “Where is your money”.",
 };
