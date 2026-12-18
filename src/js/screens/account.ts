@@ -304,12 +304,13 @@ function renderHoldsHTML(acc: AppAccount) {
           <div class="hold-item-bot">
             <div class="t-sm" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap${stale?';color:var(--loss);font-weight:700':''}"${stale?` title="Cours non synchronisé (${esc(priceAgeLabel(h.quoteAt))})"`:''}>${h.quantity} × ${fmtNative(h.currentPrice, h.currency||'EUR')} · ${esc(h.type)}${stale?' · ⚠ cours obsolète':''}</div>
             ${pendingOrderChipHTML(orders[String(h.id)], h.currency)}
-            <div style="font-size:12px;font-weight:700;flex-shrink:0" class="${pctClass(h.pnlPct)}">${fmtPct(h.pnlPct)}</div>
+            ${typeof pnlRowPctHTML==='function'?pnlRowPctHTML(acc,h):`<div style="font-size:12px;font-weight:700;flex-shrink:0" class="${pctClass(h.pnlPct)}">${fmtPct(h.pnlPct)}</div>`}
           </div>
         </div>
       </div>`;
     }).join('')+
   `</div>`;
+  if(typeof pnlHoldsToggleMount==='function') pnlHoldsToggleMount(el,acc);   // +/- values en devise du titre ou du compte (js/features/pnl-ccy.ts)
   // Toucher une ligne ouvre la fiche du titre, où se trouvent toutes les actions : favori ⭐, mouvement, modifier, supprimer
   el.querySelectorAll<HTMLDivElement & { dataset: { hid: string } }>('.hold-item').forEach(item=>{
     item.addEventListener('click',()=>{ S.holdingId=item.dataset.hid; go('stock'); });

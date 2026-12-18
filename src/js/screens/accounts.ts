@@ -73,6 +73,7 @@ function _accCardHTML(a: AppAccount, w: number, gridView: boolean, anim: string,
     // Même performance que sur l'écran du compte (flux d'apports et de retraits) quand elle est calculable ; sinon P&L des positions
     const flowPct=accPerfPctNow(a);
     if(flowPct!=null) allTimePct=flowPct;
+    if(flowPct==null&&typeof pnlAccountPct==='function'){ const p=pnlAccountPct(a); if(p!=null) allTimePct=p; }   // vue « devise du compte » : change compris
     // 2e ligne : performance d'un compte de titres ; pour un livret, intérêts estimés par an (même affichage pour tous les livrets)
     const sv=typeof savingsView==='function'&&savingsView(a)&&typeof savingsSummary==='function'?savingsSummary(a,(v,c)=>toRefCcy(v,c)):null;
     const line2=sv?`<span class="t-sm" style="font-weight:600">${sv.yearly!=null&&sv.yearly>0?`≈ ${masked(sv.yearly)}/an`:'—'}</span>`
@@ -128,6 +129,7 @@ function _accSummaryHTML(groups: ReturnType<typeof accGroups>, w: number) {
     <div class="t-num accg-total">${masked(w)}</div>
     ${groups.length > 1 ? `<div class="accg-bar" aria-hidden="true">${groups.filter(g => g.value > 0).map(g => `<span style="flex:${g.value.toFixed(2)};background:${g.color}"></span>`).join('')}</div>
     <div class="accg-leg">${groups.map(g => `<span><i style="background:${g.color}"></i>${esc(g.label)} ${Math.round(g.pct)} %</span>`).join('')}</div>` : ''}
+    ${typeof pnlToggleHTML === 'function' && S.accounts.some(a => pnlAccountHasForeign(a)) ? `<div class="pnl-toggle-row" style="padding:8px 0 0">${pnlToggleHTML()}</div>` : ''}
   </div>`;
 }
 function _accGroupHTML(g: ReturnType<typeof accGroups>[number], w: number, gridView: boolean, anim: string) {
