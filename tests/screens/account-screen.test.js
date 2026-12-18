@@ -207,7 +207,7 @@ describe('Compte : carte performance et enveloppe fiscale', () => {
 
 // ═══════════════════════════════════════════════
 describe('Compte : positions', () => {
-  it('positions soldées masquées (sauf ordre limite en attente) ; filtre par nom ou ticker', () => {
+  it('positions soldées masquées (sauf ordre limite en attente) ; filtrez par nom ou ticker', () => {
     const closed = hold({ id: 'h3', ticker: 'OLD', name: 'Ancien', quantity: 0, transactions: [buy(1, 10, '2024-01-01'), sell(1, 12, '2024-02-01')] });
     const t = make({ acc: { holdings: [hold(), closed] } });
     expect(t.openHoldings(t.acc.holdings).map(h => h.id)).toEqual(['h1']);
@@ -282,7 +282,7 @@ describe('Compte : positions', () => {
     expect(t.els['js-hcnt'].textContent).toBe('0 valeurs');   // l'appli met le pluriel dès 0
     expect(t.els['js-moves'].innerHTML).toContain('Aucun mouvement pour cette recherche');
   });
-  it('toucher une ligne : ouvre la fiche du titre', () => {
+  it('toucher une ligne : ouvrez la fiche du titre', () => {
     const t = make(); t.renderHoldsHTML(t.acc);
     t.els['js-holds'].querySelector('[data-hid="h2"]').click();
     expect(t.S.holdingId).toBe('h2');
@@ -332,7 +332,7 @@ describe('Compte : relevé des mouvements', () => {
     const t = make({ acc: { holdings: [], cashflows: [] } }); t.renderMovesHTML(t.acc);
     expect(t.els['js-moves'].textContent).toContain('ajoutez un apport ou passez un ordre');
     const l = make({ acc: { type: LA, holdings: [], cashflows: [] } }); l.renderMovesHTML(l.acc);
-    expect(l.els['js-moves'].textContent).toContain('ajoute un versement ou les intérêts reçus');
+    expect(l.els['js-moves'].textContent).toContain('ajoutez un versement ou les intérêts reçus');
     const s = make({ acc: { holdings: [], cashflows: [] }, S: { search: 'x' } }); s.renderMovesHTML(s.acc);
     expect(s.els['js-moves'].textContent).toContain('Aucun mouvement pour cette recherche');
   });
@@ -363,7 +363,7 @@ describe('Compte : relevé des mouvements', () => {
 });
 
 describe('Compte : suppression d\'une position', () => {
-  it('demande confirmation ; confirmé : retirée, solde recalculé, liste redessinée, écrans rafraîchis', () => {
+  it('demandez confirmation ; confirmé : retirée, solde recalculé, liste redessinée, écrans rafraîchis', () => {
     const t = make(); t.deleteHolding('a1', 'h2');
     expect(t.confirms[0].m).toBe('Supprimer LVMH ?');
     expect(t.acc.holdings).toHaveLength(2);
@@ -405,7 +405,7 @@ describe('Compte : indice de comparaison (fenêtre)', () => {
     t.openBenchSheet(t.acc); t.els['bm-bg'].fire('click');
     expect(t.els['bm-sheet'].classList.contains('show')).toBe(false);
   });
-  it('OK : enregistre l\'indice choisi (ou retire le choix pour « Par défaut »), ferme, redessine, confirme', () => {
+  it('OK : enregistrez l\'indice choisi (ou retirez le choix pour « Par défaut »), fermez, redessine, confirmez', () => {
     const t = make(); t.openBenchSheet(t.acc);
     t.els['bm-select'].value = 'SPX'; t.els['bm-ok'].fire('click');
     expect(t.acc.benchmark).toBe('SPX');
@@ -446,7 +446,7 @@ describe('Compte : boutons et interactions', () => {
     expect(t.el.querySelectorAll('#js-moves .tx-item')).toHaveLength(1);
     expect(t.el.listeners.touchstart).toBeUndefined();
   });
-  it('Choisir un type : ouvre la fenêtre de renommage/type ; Garder ce type : mémorise, sauvegarde, redessine', () => {
+  it('Choisir un type : ouvrez la fenêtre de renommage/type ; Garder ce type : mémorise, sauvegarde, redessine', () => {
     const t = make({ acc: { type: 'Ancien type' } });
     t.mount(); t.calls.length = 0;
     t.el.querySelector('#js-retype').click();
@@ -455,7 +455,7 @@ describe('Compte : boutons et interactions', () => {
     expect(t.acc.keepType).toBe('Ancien type');
     expect(t.names()).toEqual(['saveAccounts', 'refreshMain', 'renderScreen', 'toast']);
   });
-  it('puce d\'indice : ouvre la fenêtre de choix', () => {
+  it('puce d\'indice : ouvrez la fenêtre de choix', () => {
     fake();
     const t = make({ acc: { type: CTO } }); t.mount();
     const chip = t.el.querySelector('#js-bm-btn');
@@ -470,7 +470,7 @@ describe('Compte : boutons et interactions', () => {
     expect(t.store.accPerfMode).toBe('all');
     expect(t.calls).toEqual([['renderScreen', 'account']]);
   });
-  it('recherche : filtre positions et relevé, crée le ✕, le retire quand le champ est vidé', () => {
+  it('recherche : filtrez positions et relevé, créez le ✕, le retire quand le champ est vidé', () => {
     const t = make().mount();
     t.el.querySelector('#js-search').value = 'lvm'; t.el.querySelector('#js-search').fire('input', { target: t.el.querySelector('#js-search') });
     expect(t.S.search).toBe('lvm');
@@ -514,7 +514,7 @@ describe('Compte : tirer pour actualiser', () => {
   const setup = (o = {}) => { fake(); const t = make(o).mount(); t.el.scrollTop = 0; t.bar = t.el.querySelector('#js-ptr'); return t; };
   const pull = (t, from, to, target) => { t.el.fire('touchstart', { ...touch(from), target: target || t.el }); t.el.fire('touchmove', touch(to)); t.el.fire('touchend', {}); };
 
-  it('tirer de plus de 60 px depuis le haut : « Relâchez » puis actualise les cours et redessine positions et valeur', async () => {
+  it('tirer de plus de 60 px depuis le haut : « Relâchez » puis actualisez les cours et redessine positions et valeur', async () => {
     const t = setup();
     t.el.fire('touchstart', { ...touch(100), target: t.el }); t.el.fire('touchmove', touch(130));
     expect(t.bar.textContent).toBe('↓ Tirez pour actualiser'); expect(t.bar.classList.contains('open')).toBe(true);

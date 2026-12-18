@@ -138,7 +138,7 @@ function dcaLineAccounts(line: DcaSecurity) {
   return S.accounts.filter(a => types.includes(a.type) && !a.observer && !a.sync && !(a.wallets || []).length).filter(a => {
     if (!line || !line.type) return true;
     const err = assetTypeError(a, line.type, line.country);
-    return !err || err.startsWith('PEA : indique le pays');
+    return !err || err.startsWith('PEA : indiquez le pays');
   });
 }
 // Compte proposé : celui où le titre est déjà détenu, sinon le compte consulté, sinon le premier compatible
@@ -234,7 +234,7 @@ function renderDcaDetail(p: DcaProgram) {
       <div class="t-sm" style="margin-top:2px">${esc(dcaFreqLabel(p))} · depuis le ${_fmtDate(p.from)}${st === 'paused' ? ' · en pause' : ''}${st === 'ended' ? ` · terminé le ${_fmtDate(p.until!)}` : ''}</div></div>
     <button class="oa-act" id="js-dca-edit" style="flex:0 0 auto;padding:0 14px">Modifier</button>
   </div>
-  ${noAcc ? `<div class="oa-banner" style="margin:12px 20px 0">Choisis le compte de chaque titre (Modifier) pour pouvoir valider les échéances.</div>` : ''}
+  ${noAcc ? `<div class="oa-banner" style="margin:12px 20px 0">Choisissez le compte de chaque titre (Modifier) pour pouvoir valider les échéances.</div>` : ''}
   ${due ? `<div class="dca-due" style="margin-top:14px">
     <div class="flex1"><div class="t-sm" style="font-weight:700;text-transform:uppercase;letter-spacing:.4px">${pend.length ? (pend.length > 1 ? `${pend.length} échéances à valider · ` : 'À valider · ') : 'Prochaine échéance · '}${_fmtDay(due)}</div>
       <div class="dca-sum-v" style="margin-top:2px">${masked(total)}</div></div>
@@ -243,7 +243,7 @@ function renderDcaDetail(p: DcaProgram) {
   <div class="dca-sum" style="margin-top:12px">
     <div><div class="dca-sum-k">Investi</div><div class="dca-sum-v">${masked(t.invested)}</div></div>
     <div><div class="dca-sum-k">Échéances</div><div class="dca-sum-v" style="font-size:16px">${t.done} faite${t.done > 1 ? 's' : ''}${t.skipped ? ` · ${t.skipped} sautée${t.skipped > 1 ? 's' : ''}` : ''}</div></div></div>
-  ${hist ? _dcaSec('Historique') + `<div class="s-group">${hist}</div><div class="t-sm px" style="padding:8px 20px 0">Touche une échéance sautée pour la remettre à faire.</div>` : ''}
+  ${hist ? _dcaSec('Historique') + `<div class="s-group">${hist}</div><div class="t-sm px" style="padding:8px 20px 0">Touchez une échéance sautée pour la remettre à faire.</div>` : ''}
   <div class="px" style="display:flex;gap:10px;margin-top:16px">
     ${st === 'ended' ? '' : `<button class="oa-act" id="js-dca-pause">${st === 'paused' ? 'Reprendre' : 'Mettre en pause'}</button>
     <button class="oa-act" id="js-dca-stop" style="color:var(--loss)">Arrêter</button>`}
@@ -406,12 +406,12 @@ function switchDcaMode(mode: 'amt' | 'pct') {
   try {
     if (mode === 'pct') {
       const total = vals.reduce((s, v) => s + v, 0);
-      if (!(total > 0)) return toast('Indique les montants avant de passer en %');
+      if (!(total > 0)) return toast('Indiquez les montants avant de passer en %');
       const w = dcaAmountsToWeights(vals, total);
       d.budget = Math.round(total * 100) / 100;
       d.lines.forEach((l, i) => { l.v = Math.round(w[i] * 100) / 100; });
     } else {
-      if (!(d.budget > 0)) return toast('Indique le montant par échéance avant de passer en montants');
+      if (!(d.budget > 0)) return toast('Indiquez le montant par échéance avant de passer en montants');
       const a = dcaWeightsToAmounts(dcaNormalizeWeights(vals), d.budget);
       d.lines.forEach((l, i) => { l.v = a[i]; });
     }
@@ -425,7 +425,7 @@ function saveDcaForm() {
   let amounts: number[];
   try {
     if (d.mode === 'pct') {
-      if (!(d.budget > 0)) return toast('Indique le montant par échéance');
+      if (!(d.budget > 0)) return toast('Indiquez le montant par échéance');
       amounts = dcaWeightsToAmounts(dcaNormalizeWeights(d.lines.map(l => l.v)), d.budget);
     } else amounts = d.lines.map(l => (Number.isFinite(l.v) ? Math.round(l.v * 100) / 100 : NaN));
   } catch (error) { return toast((error as Error).message); }
@@ -509,7 +509,7 @@ function openDcaDone(id: string) {
   if (!p) return;
   const pend = dcaPending(p, today);
   if (!pend.length) return toast('Aucune échéance à valider');
-  if (p.lines.some(l => !S.accounts.some(a => a.id === l.accId))) { _dcaView = p.id; if (S.screen === 'dca') renderScreen('dca'); else go('dca'); return toast('Choisis d\'abord le compte de chaque titre (Modifier)'); }
+  if (p.lines.some(l => !S.accounts.some(a => a.id === l.accId))) { _dcaView = p.id; if (S.screen === 'dca') renderScreen('dca'); else go('dca'); return toast('Choisissez d\'abord le compte de chaque titre (Modifier)'); }
   _dcaDoneDraft = { id, date: pend[0], left: pend.length - 1, openedAt: Date.now(), rows: p.lines.map(l => {
     const q = _dcaLineQuote(l), crypto = l.type === 'Crypto';
     const budget = q.price ? l.amount / toRefCcy(1, q.currency) : 0;   // montant prévu dans la devise de cotation
@@ -542,7 +542,7 @@ function _dcaDoneHTML() {
   const dd = _dcaDoneDraft!, p = _dcaProg(dd.id)!, num = (v: number) => Number.isFinite(v) ? String(v).replace('.', ',') : '';
   const uncovered = _dcaUncovered(dd);
   return _dcaHead(`C'est fait : ${esc(p.name)}`) + `
-    <div class="t-sm" style="margin:-8px 0 12px">Échéance du ${_fmtDate(dd.date)}${dd.left ? ` · encore ${dd.left} ensuite` : ''} · vérifie ce que tu as réellement acheté</div>
+    <div class="t-sm" style="margin:-8px 0 12px">Échéance du ${_fmtDate(dd.date)}${dd.left ? ` · encore ${dd.left} ensuite` : ''} · vérifiez ce que vous avez réellement acheté</div>
     ${dd.rows.map((r, i) => `<div class="dca-line" data-r="${i}">
       <div style="display:flex;align-items:center;gap:8px"><div class="flex1 s-name" style="font-size:14px;min-width:0">${esc(r.name || r.ticker)} <span class="t-sm">· ${esc(r.ticker)}</span></div><span class="t-sm" style="font-weight:700">${esc(_dcaAccName(r.accId))}</span></div>
       <div style="display:flex;gap:8px;margin-top:8px;align-items:flex-end">
@@ -550,11 +550,11 @@ function _dcaDoneHTML() {
         <label style="flex:1"><span class="form-label">Cours (${esc(r.currency)})</span><input class="form-input dd-p" type="text" inputmode="decimal" value="${num(r.price)}" placeholder="à saisir"></label>
         <div style="flex:.8;text-align:right"><span class="form-label">Montant</span><div class="dd-amt" style="font-weight:800;padding:10px 0">—</div></div>
       </div>
-      ${r.qty === 0 ? `<div class="t-sm" style="margin-top:6px">Prévu ${masked(r.planned)} : moins d'une part au cours connu. Saisis la quantité réelle (0 = pas d'achat).</div>` : ''}
+      ${r.qty === 0 ? `<div class="t-sm" style="margin-top:6px">Prévu ${masked(r.planned)} : moins d'une part au cours connu. Saisissez la quantité réelle (0 = pas d'achat).</div>` : ''}
     </div>`).join('')}
-    <div class="t-sm" style="margin:4px 0 10px">Quantité arrondie à l'entier (fractionnée pour les cryptos) d'après le cours connu ; corrige-la si ton courtier a acheté autrement. Chaque achat s'ajoute à la position du compte (PRU et historique mis à jour).</div>
+    <div class="t-sm" style="margin:4px 0 10px">Quantité arrondie à l'entier (fractionnée pour les cryptos) d'après le cours connu ; corrigez-la si votre courtier a acheté autrement. Chaque achat s'ajoute à la position du compte (PRU et historique mis à jour).</div>
     <label class="dca-check"><input type="checkbox" id="dd-dep"${dd.deposit ? ' checked' : ''}> Ajouter aussi l'apport correspondant (virement vers le compte)</label>
-    ${uncovered.map(({ a, v }) => `<div class="t-sm" style="margin:-4px 0 10px">« ${esc(a.name)} » n'a encore aucun apport : ses achats déjà saisis (${masked(v)}) apparaîtraient en liquidités négatives dès cet apport (le solde baisserait d'autant) : la case reste décochée. Pour la cocher sans cet effet, ajoute d'abord un apport de départ du même montant (Mouvements) si cet argent venait de l'extérieur.</div>`).join('')}
+    ${uncovered.map(({ a, v }) => `<div class="t-sm" style="margin:-4px 0 10px">« ${esc(a.name)} » n'a encore aucun apport : ses achats déjà saisis (${masked(v)}) apparaîtraient en liquidités négatives dès cet apport (le solde baisserait d'autant) : la case reste décochée. Pour la cocher sans cet effet, ajoutez d'abord un apport de départ du même montant (Mouvements) si cet argent venait de l'extérieur.</div>`).join('')}
     <div style="display:flex;align-items:center;margin:6px 0 12px"><span class="flex1 t-sm" style="font-weight:600">Total acheté</span><b id="dd-total" style="font-size:16px">—</b></div>
     <button class="form-submit" id="dd-save" style="background:var(--gain)">Ajouter les achats aux comptes</button>
     <button class="form-submit" id="dd-skip" style="background:transparent;color:var(--text2);border:1px solid var(--border);margin-top:10px">Sauter cette échéance</button>`;

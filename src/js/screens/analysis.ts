@@ -177,10 +177,10 @@ function synMapHTML(d: ReturnType<typeof analysisNow>) {
     : kind === 'Barres' ? synBarsHTML(items, tot)
     : `<div class="syn-tm" role="img" aria-label="Répartition ${_syn.map === 'Comptes' ? 'par compte' : 'par classe'}">${blocks}</div><div class="syn-legend">${legend}</div>`;
   return `<div class="syn-card">
-    <div class="syn-label">Où est ton argent</div>
+    <div class="syn-label">Où est votre argent</div>
     ${_synChips('map', ['Classes', 'Comptes'])}
     ${chart}
-    ${_syn.map === 'Classes' ? pocketNotesHTML(d, '') : '<div class="t-sm" style="margin-top:6px">Touche un compte pour l\'ouvrir.</div>'}
+    ${_syn.map === 'Classes' ? pocketNotesHTML(d, '') : '<div class="t-sm" style="margin-top:6px">Touchez un compte pour l\'ouvrir.</div>'}
   </div>`;
 }
 
@@ -247,7 +247,7 @@ function renderAnalysis() {
       <div style="font-size:15px;font-weight:600">Aucune donnée</div>
     </div>`;
   const goals = (S.dca && S.dca.goals) || [];
-  const projSub = goals.length ? `${goals.length} objectif${goals.length > 1 ? 's' : ''} · horizons 1 à 20 ans` : 'Horizons 1 à 20 ans · ajoute un objectif';
+  const projSub = goals.length ? `${goals.length} objectif${goals.length > 1 ? 's' : ''} · horizons 1 à 20 ans` : 'Horizons 1 à 20 ans · ajoutez un objectif';
   // La projection (js/features/dca.ts) a son propre titre : retiré ici, le résumé de la section repliée le remplace
   const proj = renderDcaProjectionNow().replace(/<div class="t-section px"[^>]*>Projection du patrimoine<\/div>/, '');
   return `<div class="analysis-top anim">${renderTopBar(synChartBtnHTML(), navLabel('analysis'))}</div>

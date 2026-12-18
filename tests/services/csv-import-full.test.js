@@ -68,7 +68,7 @@ function make({ accounts = [], properties = [], credits = [], imError = '', crEr
 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
-it('affiche les dates rejetées et réactive l’import au fichier valide suivant', () => {
+it('affichez les dates rejetées et réactive l’import au fichier valide suivant', () => {
   const t = make({ accounts: [{ id: 'a', type: 'Compte-Titres Ordinaire', name: 'Compte', holdings: [] }] });
   t.parseCSV('Date;Produit;ISIN;Quantité;Cours\n31/02/2026;Apple;US0378331005;1;10');
   expect(t.els['csv-import-btn'].disabled).toBe(true);
@@ -147,7 +147,7 @@ describe('aperçu de l\'import (parseCSV → openFullImport)', () => {
   it('biens immobiliers illisibles sur l\'appareil : un fichier avec un bien est refusé (il écraserait la liste existante)', () => {
     const t = make({ imError: 'JSON invalide' });
     t.parseCSV(file(row({ nature: 'Bien', nom: 'Appart', categorie: 'Résidence principale', date: '2021-03-01', prix: '300000' })));
-    expect(t.toast).toHaveBeenCalledWith('Import impossible : biens immobiliers illisibles sur cet appareil. Restaure une sauvegarde d\'abord.');
+    expect(t.toast).toHaveBeenCalledWith('Import impossible : biens immobiliers illisibles sur cet appareil. Restaurez une sauvegarde d\'abord.');
     expect(t.shown()).toBe(false);
   });
   it('crédits illisibles : un fichier avec un crédit est refusé ; les deux erreurs sont citées ensemble', () => {
@@ -168,7 +168,7 @@ describe('aperçu de l\'import (parseCSV → openFullImport)', () => {
 
 // ═══════════════════════════════════════════════
 describe('application de l\'import (bouton « Importer »)', () => {
-  it('remplace les comptes par le plan : positions et soldes recalculés, enregistré, aperçu fermé, toast pluriel', () => {
+  it('remplacez les comptes par le plan : positions et soldes recalculés, enregistré, aperçu fermé, toast pluriel', () => {
     const t = make();
     t.parseCSV(file(...BASE));
     t.confirmImport();
@@ -252,7 +252,7 @@ describe('application de l\'import (bouton « Importer »)', () => {
 describe('lignes refusées : confirmation avant d\'importer le reste', () => {
   const withError = () => file(...BASE, row({ nature: 'Apport', compte: 'Inconnu', date: '2025-01-01', montant: '100' }));
 
-  it('demande confirmation (singulier), masque l\'aperçu pendant la question, n\'écrit rien tant que non confirmé', () => {
+  it('demandez confirmation (singulier), masquez l\'aperçu pendant la question, n\'écrit rien tant que non confirmé', () => {
     const t = make();
     t.parseCSV(withError());
     t.confirmImport();
@@ -296,7 +296,7 @@ describe('sécurité de l\'écriture', () => {
     // pendant l'aperçu, le compte « CTO » est créé autrement (autre fenêtre, synchro…) : ce qui était montré n'est plus vrai
     t.S.accounts = [{ id: 'x', name: 'CTO', type: 'Compte-Titres Ordinaire', currency: 'EUR', value: 0, holdings: [], cashflows: [] }];
     t.confirmImport();
-    expect(t.toast).toHaveBeenCalledWith('Les données ont changé pendant l\'aperçu : vérifie à nouveau');
+    expect(t.toast).toHaveBeenCalledWith('Les données ont changé pendant l\'aperçu : vérifiez à nouveau');
     expect(t.saveData).not.toHaveBeenCalled();
     expect(t.S.accounts).toHaveLength(1);
     expect(t.S.accounts[0].id).toBe('x');   // l'état courant n'est pas écrasé par l'ancien plan

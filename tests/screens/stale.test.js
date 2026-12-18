@@ -83,7 +83,7 @@ describe('staleHoldings et priceAgeLabel', () => {
 });
 
 describe('écran « Non synchro »', () => {
-  it('enregistre sa pastille et son binding', () => {
+  it('enregistrez sa pastille et son binding', () => {
     expect(typeof NAV_BADGES.stale).toBe('function');
     expect(typeof SCREEN_BIND.stale).toBe('function');
   });
@@ -205,7 +205,7 @@ describe('finitions SPEC-01b', () => {
 });
 
 describe('accueil « À surveiller »', () => {
-  it('enregistre une alerte quand des positions ne sont pas synchronisées (si le registre existe)', () => {
+  it('enregistrez une alerte quand des positions ne sont pas synchronisées (si le registre existe)', () => {
     const HOME_WATCH = {};
     let n = 0;
     loadClassic('js/screens/stale.ts', { globals: { S, NAV_BADGES: {}, SCREEN_BIND: {}, HOME_WATCH, staleHoldings: () => Array(n).fill({}) }, exports: [] });

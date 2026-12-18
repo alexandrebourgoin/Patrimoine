@@ -78,11 +78,11 @@ function linkedErrorText(id: string, status: number, retryAfter?: string | null)
   const s = LINKED_SERVICES[id], name = s?.label || id;
   const own = s?.errorText?.(status);
   if (own) return own;
-  if (status === 401) return `Clé refusée par ${name} : vérifie la clé`;
+  if (status === 401) return `Clé refusée par ${name} : vérifiez la clé`;
   if (status === 403) return `Accès refusé par ${name} : la clé doit avoir le droit de lecture`;
-  if (status === 429) return `Trop de requêtes vers ${name} : réessaie dans ${retryAfter || 60} s`;
+  if (status === 429) return `Trop de requêtes vers ${name} : réessayez dans ${retryAfter || 60} s`;
   // 0 : réseau coupé, ou proxy des cours pas encore redéployé avec ce service (le pré-vol CORS des clés échoue)
-  if (status === 0) return `${name} injoignable : vérifie ta connexion, ou le proxy des cours n'a pas encore ce service`;
+  if (status === 0) return `${name} injoignable : vérifiez votre connexion, ou le proxy des cours n'a pas encore ce service`;
   if (status === 400 || status === 404) return `Le proxy des cours ne connaît pas encore ${name} (à redéployer)`;
   return `Erreur ${name} (${status})`;
 }

@@ -218,7 +218,7 @@ function symbolSheetRetitle(ref: SymbolSheetState, c: SymbolCandidate) {
   // Une seule fenêtre à la fois : « Trouver le cours » se masque pendant la confirmation (elle passait derrière), puis revient si on annule.
   if (r.currencyChange) {
     _symShow(false);
-    openConfirm(`${c.name} est coté en ${r.currencyChange}, cette position est en ${h.currency || 'EUR'}. La position passera en ${r.currencyChange} ; les prix de tes mouvements restent tels quels (à corriger s'ils étaient dans l'autre devise). Changer de titre ?`,
+    openConfirm(`${c.name} est coté en ${r.currencyChange}, cette position est en ${h.currency || 'EUR'}. La position passera en ${r.currencyChange} ; les prix de vos mouvements restent tels quels (à corriger s'ils étaient dans l'autre devise). Changer de titre ?`,
       apply, 'Changer', () => { if (_sym) _symShow(true); });
   }
   else apply();

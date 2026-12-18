@@ -10,7 +10,7 @@ const loan = (over = {}) => ({ amount: 90000, rate: 3.5, years: 20, payment: 0, 
 
 describe('immoAddMonths', () => {
   it('ajoute des mois en gardant le jour', () => expect(R.immoAddMonths('2025-09-11', 1)).toBe('2025-10-11'));
-  it('passe l\'année', () => expect(R.immoAddMonths('2025-11-15', 3)).toBe('2026-02-15'));
+  it('passez l\'année', () => expect(R.immoAddMonths('2025-11-15', 3)).toBe('2026-02-15'));
   it('ramène le 31 à la fin du mois court (années non bissextile / bissextile)', () => {
     expect(R.immoAddMonths('2025-01-31', 1)).toBe('2025-02-28');
     expect(R.immoAddMonths('2024-01-31', 1)).toBe('2024-02-29');
@@ -159,14 +159,14 @@ describe('immoFormError', () => {
     expect(R.immoFormError({ ...ok, buyDate: '' }, [])).toBe("La date d'achat est obligatoire");
     expect(R.immoFormError({ ...ok, buyDate: '11/09/2025' }, [])).toBe("La date d'achat est obligatoire");
   });
-  it('prix d\'achat > 0', () => expect(R.immoFormError({ ...ok, price: 0 }, [])).toBe("Indique le prix d'achat"));
+  it('prix d\'achat > 0', () => expect(R.immoFormError({ ...ok, price: 0 }, [])).toBe("Indiquez le prix d'achat"));
   it('frais négatifs ou non finis refusés, avec le nom du champ', () => {
-    expect(R.immoFormError({ ...ok, otherFees: -1 }, [])).toBe('Autres frais : indique un montant positif ou nul');
-    expect(R.immoFormError({ ...ok, notary: -5 }, [])).toBe('Frais de notaire : indique un montant positif ou nul');
-    expect(R.immoFormError({ ...ok, works: NaN }, [])).toBe('Travaux : indique un montant positif ou nul');
+    expect(R.immoFormError({ ...ok, otherFees: -1 }, [])).toBe('Autres frais : indiquez un montant positif ou nul');
+    expect(R.immoFormError({ ...ok, notary: -5 }, [])).toBe('Frais de notaire : indiquez un montant positif ou nul');
+    expect(R.immoFormError({ ...ok, works: NaN }, [])).toBe('Travaux : indiquez un montant positif ou nul');
   });
   it('crédit : durée > 0 et taux ≥ 0', () => {
-    expect(R.immoFormError({ ...ok, loan: { amount: 1, rate: 3, years: 0 } }, [])).toBe('Indique la durée du crédit');
+    expect(R.immoFormError({ ...ok, loan: { amount: 1, rate: 3, years: 0 } }, [])).toBe('Indiquez la durée du crédit');
     expect(R.immoFormError({ ...ok, loan: { amount: 1, rate: -1, years: 5 } }, [])).toBe('Le taux du crédit doit être positif ou nul');
   });
   it('une seule résidence principale : refusée si une autre existe, acceptée sinon', () => {
@@ -215,7 +215,7 @@ describe('plusieurs crédits par bien', () => {
   });
   it('formulaire : l\'erreur nomme le crédit concerné quand il y en a plusieurs', () => {
     const p = prop({ loans: [loans[0], { label: 'PTZ', amount: 20000, rate: 0, years: 0 }] });
-    expect(R.immoFormError(p, [])).toBe('Crédit 2 (PTZ) : indique la durée du crédit');
+    expect(R.immoFormError(p, [])).toBe('Crédit 2 (PTZ) : indiquez la durée du crédit');
   });
 });
 
@@ -255,7 +255,7 @@ describe('type de crédit', () => {
     expect(R.immoValid({ ...base, loans: [L([{ months: 240, payment: 732.25 }])] })).toBe(false);
     const err = L => R.immoFormError({ ...base, notary: 0, works: 0, otherFees: 0, loans: [L] }, []);
     expect(err(L([{ months: 120, payment: 732.25 }]))).toBeNull();
-    expect(err(L([]))).toBe('Indique au moins un palier (durée et mensualité)');
+    expect(err(L([]))).toBe('Indiquez au moins un palier (durée et mensualité)');
     expect(err(L([{ months: NaN, payment: 700 }]))).toBe('La durée de chaque palier doit être un nombre entier de mois');
     expect(err(L([{ months: 120, payment: NaN }]))).toBe('La mensualité de chaque palier doit être positive ou nulle');
     expect(err(L([{ months: 120, payment: 700 }], 10))).toMatch(/^Les paliers saisis doivent durer moins que le crédit/);

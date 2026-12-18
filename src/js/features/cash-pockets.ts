@@ -37,7 +37,7 @@ function cashAdjustBalances(rows: readonly { ccy: string; val: string | number }
 }
 // Date de régularisation : réelle, au format AAAA-MM-JJ, jamais dans le futur
 function cashAdjustDateError(date: string | null | undefined, today: string): string | null {
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + 'T00:00:00Z'))) return 'Indique une date valide';
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + 'T00:00:00Z'))) return 'Indiquez une date valide';
   if (date > today) return 'La date ne peut pas être dans le futur';
   return null;
 }

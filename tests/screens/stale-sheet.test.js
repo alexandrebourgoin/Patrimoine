@@ -107,7 +107,7 @@ describe('Non synchro : écran', () => {
     const none = make({ accounts: [{ id: 'a', name: 'A', type: CTO, holdings: [hold()] }] });
     expect(none.renderStale()).toContain('Tous les cours sont à jour ✓');
   });
-  it('« Actualiser les cours » : lance l\'actualisation puis redessine l\'écran et la barre', async () => {
+  it('« Actualiser les cours » : lancez l\'actualisation puis redessine l\'écran et la barre', async () => {
     const t = make().mount();
     t.el.querySelector('[data-srefresh]').click();
     await settle();
@@ -122,7 +122,7 @@ describe('Non synchro : écran', () => {
     u.el.querySelector('[data-srefresh]').click(); await settle();
     expect(u.calls).toEqual([['renderNav']]);
   });
-  it('retour ; toucher une ligne : ouvre la fenêtre « Trouver le cours » de cette position', () => {
+  it('retour ; toucher une ligne : ouvrez la fenêtre « Trouver le cours » de cette position', () => {
     const t = make().mount();
     t.el.querySelector('#js-back')?.click();
     t.el.querySelector('[data-shold="h3"]').click();
@@ -181,7 +181,7 @@ describe('Fenêtre « Trouver le cours »', () => {
     vi.advanceTimersByTime(330);
     expect(t.els['sym-q'].focus).toHaveBeenCalled();
   });
-  it('fermer : masque, oublie l\'état ; choisir ensuite ne fait rien', async () => {
+  it('fermer : masquez, oubliez l\'état ; choisir ensuite ne fait rien', async () => {
     const t = make(); t.g.symbolSearch.mockResolvedValue([cand()]); t.open(); await settle();
     t.closeSymbolSheet();
     expect(t.shown()).toBe(false); expect(t.cur()).toBeNull();
@@ -202,7 +202,7 @@ describe('Fenêtre « Trouver le cours »', () => {
     expect(t.symbolResultsHTML(list, 'EUR')).not.toContain('<b>');
     expect(t.symbolResultsHTML([], 'EUR')).toContain('Aucun résultat');
   });
-  it('recherche : vide → liste vidée sans appel ; Entrée ou bouton → relance ; résultat périmé ignoré (fenêtre rouverte)', async () => {
+  it('recherche : vide → liste vidée sans appel ; Entrée ou bouton → relancez ; résultat périmé ignoré (fenêtre rouverte)', async () => {
     const t = make(); t.open(); await settle(); t.g.symbolSearch.mockClear();
     t.els['sym-q'].value = '  '; await t.symbolSheetSearch();
     expect(t.els['sym-list'].innerHTML).toBe(''); expect(t.g.symbolSearch).not.toHaveBeenCalled();
@@ -234,7 +234,7 @@ describe('Fenêtre « Trouver le cours »', () => {
 
 describe('Fenêtre « Trouver le cours » : choisir une cotation', () => {
   const choose = async (t, c, opt = {}) => { t.g.symbolSearch.mockResolvedValue([c]); t.open(opt.acc || 'a1', opt.hold || 'h1'); await settle(); return t.symbolSheetPick(c.id); };
-  it('mémorise la cotation pour le ticker, lève le cours manuel de toutes ses positions, applique le cours trouvé, enregistre, ferme, redessine', async () => {
+  it('mémorise la cotation pour le ticker, lève le cours manuel de toutes ses positions, applique le cours trouvé, enregistrez, fermez, redessine', async () => {
     const t = make(); t.symbols; t.S.accounts[1].holdings[0].ticker = 'ZZUS'; Object.assign(t.S.accounts[1].holdings[0], { manualPrice: true, manualAt: 5 });
     await choose(t, cand());
     expect(t.symbols.symbolUser('ZZUS')).toMatchObject({ yahoo: 'ZZUS.PA' });
@@ -302,7 +302,7 @@ describe('Fenêtre « Changer de titre »', () => {
   const retitle = async (t, c, accId = 'a1', holdId = 'h1') => { t.g.symbolSearchAll.mockResolvedValue([c]); t.open(accId, holdId, 'retitle'); t.els['sym-q'].value = 'x'; await t.symbolSheetSearch(); return t.symbolSheetPick(c.id); };
   const air = () => cand({ id: 'AIR.PA', ticker: 'AIR', name: 'Airbus SE (AIR)', place: 'Paris', price: 160, quoteAt: 123456 });
 
-  it('remplace le titre de cette position seulement : fiche de la base, symboles Yahoo / ISIN / cours manuel retirés, cours posé, valeur recalculée', async () => {
+  it('remplacez le titre de cette position seulement : fiche de la base, symboles Yahoo / ISIN / cours manuel retirés, cours posé, valeur recalculée', async () => {
     const t = make(); Object.assign(t.lookup('h1'), { yahooSymbol: 'OLD.PA', isin: 'FR0000000000', manualPrice: true, manualAt: 1 });
     await retitle(t, air());
     const h = t.lookup('h1');
@@ -383,7 +383,7 @@ describe('Fenêtre « Trouver le cours » : cours saisi à la main', () => {
     expect(t.names()).toEqual(['saveAccounts', 'refreshMain', 'toast', 'renderNav']);
     const u = make(); u.symbolSheetManual(); expect(u.calls).toEqual([]);
   });
-  it('« Ouvrir la fiche » : ferme et ouvre la fiche du titre ; sans fenêtre : rien ; bouton OK du cours manuel branché', () => {
+  it('« Ouvrir la fiche » : fermez et ouvrez la fiche du titre ; sans fenêtre : rien ; bouton OK du cours manuel branché', () => {
     const t = make(); t.open('a2', 'h3');
     t.els['sym-open'].fire('click');
     expect([t.S.accountId, t.S.holdingId]).toEqual(['a2', 'h3']);

@@ -60,7 +60,7 @@ describe('écran du compte : performance, poches, indice', () => {
       const html = api.accPerfCardHTML(held(), perf, sum);
       expect(html).toContain('Performance YTD');
       expect(html).toContain('<div style="font-size:26px;font-weight:800" class="t-num">—</div>');
-      expect(html).toContain('récupère l\'historique des titres');
+      expect(html).toContain('récupérez l\'historique des titres');
       expect(html).toContain('data-pm="all"');
     });
     it('YTD sans base de calcul : la carte et sa bascule restent, avec « — » (on peut revenir à l\'historique)', () => {

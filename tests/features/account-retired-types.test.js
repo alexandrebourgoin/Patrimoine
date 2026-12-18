@@ -38,7 +38,7 @@ describe('comptes à reclasser', () => {
 });
 
 describe('changement de type', () => {
-  it("retient l'ancien type retiré et oublie le choix « garder »", () => {
+  it("retient l'ancien type retiré et oubliez le choix « garder »", () => {
     const acc = { type: 'Compte à terme', keepType: 'Compte à terme' };
     R.accApplyTypeChange(acc, 'Livret A');
     expect(acc).toEqual({ type: 'Livret A', formerType: 'Compte à terme' });

@@ -71,25 +71,25 @@ function immoValid(input: unknown): input is RealEstateProperty {
 // Saisie du formulaire → message d'erreur ou null. others : les AUTRES biens (le bien modifié en est exclu).
 function immoFormError(p: Omit<RealEstateProperty, 'id' | 'name'>, others: readonly Pick<RealEstateProperty, 'kind'>[]): string | null {
   if (!IMMO_DATE_RE.test(p.buyDate || '')) return "La date d'achat est obligatoire";
-  if (!(p.price > 0)) return "Indique le prix d'achat";
+  if (!(p.price > 0)) return "Indiquez le prix d'achat";
   for (const [k, label] of [['notary', 'Frais de notaire'], ['works', 'Travaux'], ['otherFees', 'Autres frais']] as const)
-    if (!_imNonNeg(p[k])) return `${label} : indique un montant positif ou nul`;
+    if (!_imNonNeg(p[k])) return `${label} : indiquez un montant positif ou nul`;
   if (!_imPct(p.share)) return 'La part de propriété doit être comprise entre 1 et 100 %';
   const loans = immoLoans(p);
   for (const [i, L] of loans.entries()) {
     const name = loans.length > 1 ? `Crédit ${i + 1}${L.label ? ' (' + L.label + ')' : ''} : ` : '';
     const msg = (m: string) => name ? name + m : m[0].toUpperCase() + m.slice(1);
-    if (!(L.years > 0)) return msg('indique la durée du crédit');
+    if (!(L.years > 0)) return msg('indiquez la durée du crédit');
     if (!_imNonNeg(L.rate)) return msg('le taux du crédit doit être positif ou nul');
     if (!_imNonNeg(L.insurance ?? 0)) return msg("l'assurance doit être positive ou nulle");
     if (!_imPct(L.debtShare)) return msg('la part de dette doit être comprise entre 1 et 100 %');
     if (L.type === 'paliers') {
       const steps = Array.isArray(L.steps) ? L.steps : [];
-      if (!steps.length) return msg('indique au moins un palier (durée et mensualité)');
+      if (!steps.length) return msg('indiquez au moins un palier (durée et mensualité)');
       if (steps.some(x => !(Number.isInteger(x.months) && x.months > 0))) return msg('la durée de chaque palier doit être un nombre entier de mois');
       if (steps.some(x => !(x.payment >= 0))) return msg('la mensualité de chaque palier doit être positive ou nulle');
       if (steps.reduce((t, x) => t + x.months, 0) >= Math.round(L.years * 12)) return msg('les paliers saisis doivent durer moins que le crédit (le dernier palier est calculé)');
-      if (!loanStepsPlan(L)) return msg('avec ces mensualités, le crédit est soldé avant le dernier palier : vérifie les montants');
+      if (!loanStepsPlan(L)) return msg('avec ces mensualités, le crédit est soldé avant le dernier palier : vérifiez les montants');
     }
   }
   if (p.kind === 'main' && others.some(x => x.kind === 'main')) return 'Une résidence principale existe déjà';

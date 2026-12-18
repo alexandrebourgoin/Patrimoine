@@ -30,13 +30,13 @@ function renderCashAdjust() {
   const adjs = [...(acc.cashAdjust || [])].sort((a, b) => b.date.localeCompare(a.date));
   const free = Object.keys(FX_RATES).filter(c => !form.rows.some(r => r.ccy === c));
   const rows = form.rows.map(r => `<div class="form-row"><div class="form-field"><div class="form-label">Liquidités en ${esc(r.ccy)}</div><input class="form-input ca-v" data-c="${esc(r.ccy)}" type="number" step="any" inputmode="decimal" value="${esc(r.val)}"></div></div>`).join('');
-  const list = adjs.length ? `<div class="t-label" style="margin:16px 0 4px">Régularisations enregistrées <span class="t-sm" style="text-transform:none;letter-spacing:0">· touche une ligne pour la modifier</span></div>` + adjs.map(a =>
+  const list = adjs.length ? `<div class="t-label" style="margin:16px 0 4px">Régularisations enregistrées <span class="t-sm" style="text-transform:none;letter-spacing:0">· touchez une ligne pour la modifier</span></div>` + adjs.map(a =>
     `<div class="tx-item tap" data-caedit="${esc(a.id)}" style="padding:8px 0;cursor:pointer${a.id === form.editId ? ';background:var(--accent-dim);border-radius:10px' : ''}"><div class="flex1 col gap4" style="min-width:0"><div style="font-size:13px;font-weight:700">${fmtDate(a.date)}</div>
       <div class="t-sm">${Object.entries(a.balances || {}).map(([c, v]) => esc(fmtNative(v, c))).join(' · ')}</div></div>
       <div class="tx-del-btn" data-cadel="${esc(a.id)}" title="Supprimer"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></div></div>`).join('') : '';
   _caEl('ca-body').innerHTML = `<div class="oa-head" style="margin-bottom:12px">
     <div class="modal-title" style="margin-bottom:0">${form.editId ? 'Modifier la régularisation' : 'Régulariser les liquidités'}</div><div id="ca-close" class="oa-x">✕</div></div>
-    <div class="t-sm" style="margin-bottom:12px">Indique, pour une même date, le solde réel de chaque poche de liquidités (relevé du courtier). Cela corrige le niveau de liquidités du compte ; ce n'est ni un apport ni un retrait.</div>
+    <div class="t-sm" style="margin-bottom:12px">Indiquez, pour une même date, le solde réel de chaque poche de liquidités (relevé du courtier). Cela corrige le niveau de liquidités du compte ; ce n'est ni un apport ni un retrait.</div>
     <div class="form-row"><div class="form-field"><div class="form-label">Date</div><input class="form-input" type="date" id="ca-date" value="${esc(form.date)}"></div></div>
     ${rows}
     ${free.length ? `<div style="display:flex;gap:8px;align-items:center;margin:4px 0 10px"><select class="form-input" id="ca-add-sel" style="flex:1;cursor:pointer">${free.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select><div id="ca-add" class="tap oa-chip">+ Ajouter une devise</div></div>` : ''}

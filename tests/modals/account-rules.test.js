@@ -60,7 +60,7 @@ describe('modale de compte : devise et type', () => {
     expect(dom.els['acc-currency'].value).toBe('EUR');
     expect(dom.els['acc-currency'].disabled).toBe(false);
   });
-  it('création : choisir un PEA impose et verrouille l\'euro, même si une autre devise était sélectionnée', () => {
+  it('création : choisir un PEA impose et verrouillez l\'euro, même si une autre devise était sélectionnée', () => {
     setup(); api.openAccModal();
     dom.els['acc-currency'].value = 'USD';
     chooseType('acc-type', PEA);
@@ -117,7 +117,7 @@ describe('modale de compte : devise et type', () => {
       expect(a.type).toBe(CTO);
       expect(calls.saved).toBe(0);
     });
-    it('accepte un type compatible', () => {
+    it('acceptez un type compatible', () => {
       const a = acc({ holdings: [{ ticker: 'MC', type: 'Action', country: 'France' }] });
       edit(a, { type: PEA });
       expect(a.type).toBe(PEA);
@@ -129,7 +129,7 @@ describe('modale de compte : devise et type', () => {
       expect(a.name).toBe('Renommé');
       expect(toasts.at(-1)).toBe('Compte mis à jour ✓');
     });
-    it('enregistre la date d\'ouverture, la retire si le champ est vidé, refuse une date future', () => {
+    it('enregistrez la date d\'ouverture, la retire si le champ est vidé, refuse une date future', () => {
       const a = acc();
       edit(a, { start: '2022-05-15' });
       expect(a.startDate).toBe('2022-05-15');
@@ -183,7 +183,7 @@ describe('modale de compte : devise et type', () => {
       dom.handlers['acc-submit'].click();
       expect(got).toEqual([]);
     });
-    it('enregistre le type, la devise imposée et la date d\'ouverture', () => {
+    it('enregistrez le type, la devise imposée et la date d\'ouverture', () => {
       setup(); api.openAccModal();
       chooseType('acc-type', PEA);
       dom.els['acc-name'].value = 'Mon PEA'; dom.els['acc-start'].value = '2023-03-01';
@@ -210,7 +210,7 @@ describe('modale de compte : devise et type', () => {
       chooseType('acc-type', PEA);
       dom.handlers['acc-submit'].click();
       expect(S.accounts).toHaveLength(1);
-      expect(toasts.at(-1)).toBe(`Un seul compte « ${PEA} » par personne : tu en as déjà un`);
+      expect(toasts.at(-1)).toBe(`Un seul compte « ${PEA} » par personne : vous en avez déjà un`);
       dom.handlers['acc-obs-tog'].click();   // compte observateur (le PEA de quelqu'un d'autre)
       dom.handlers['acc-submit'].click();
       expect(S.accounts).toHaveLength(2);
@@ -279,10 +279,10 @@ describe('modale de position : types d\'actifs du compte', () => {
   });
   it('un pays absent est refusé sur un PEA (« Inconnu » par défaut, jamais accepté en silence)', () => {
     fill({ country: '' });
-    expect(toasts.at(-1)).toBe('PEA : indique le pays (France ou UE)');
+    expect(toasts.at(-1)).toBe('PEA : indiquez le pays (France ou UE)');
     expect(acc.holdings).toEqual([]);
   });
-  it('accepte une action française', () => {
+  it('acceptez une action française', () => {
     fill();
     expect(acc.holdings).toHaveLength(1);
     expect(toasts.at(-1)).toBe('MC ajouté ✓');
@@ -314,7 +314,7 @@ describe('modale de position : types d\'actifs du compte', () => {
       expect(toasts.some(m => /interdit/.test(m))).toBe(false);
       expect(h.type).toBe('Crypto');
     });
-    it('accepte une modification conforme', () => {
+    it('acceptez une modification conforme', () => {
       const h = hold();
       edit(h, { country: 'Allemagne' });
       expect(h.country).toBe('Allemagne');

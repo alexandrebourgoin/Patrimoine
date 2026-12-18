@@ -122,11 +122,11 @@ function walletDetectChain(addr: string) {
 // Message d'erreur d'une saisie, ou '' si l'adresse est utilisable sur cette blockchain
 function walletAddressError(addr: string, chain: string) {
   const a = String(addr || '').trim();
-  if (!a) return 'Colle une adresse publique';
-  if (a.split(/\s+/).length >= 12) return 'Ceci ressemble à une phrase de récupération : ne la colle JAMAIS dans une application. Seule l\'adresse publique est nécessaire.';
-  if (/^(xprv|yprv|zprv|tprv)/.test(a) || /^[0-9a-fA-F]{64}$/.test(a) || /^0x[0-9a-fA-F]{64}$/.test(a)) return 'Ceci ressemble à une clé PRIVÉE : ne la colle jamais. Seule l\'adresse publique est nécessaire.';
-  if (/^[xyzt]pub/.test(a)) return 'Les clés publiques étendues (xpub, zpub…) ne sont pas prises en charge : colle une adresse (bc1…, 1…, 3…).';
-  if (!WALLET_CHAINS[chain]) return 'Choisis la blockchain';
+  if (!a) return 'Collez une adresse publique';
+  if (a.split(/\s+/).length >= 12) return 'Ceci ressemble à une phrase de récupération : ne la collez JAMAIS dans une application. Seule l\'adresse publique est nécessaire.';
+  if (/^(xprv|yprv|zprv|tprv)/.test(a) || /^[0-9a-fA-F]{64}$/.test(a) || /^0x[0-9a-fA-F]{64}$/.test(a)) return 'Ceci ressemble à une clé PRIVÉE : ne la collez jamais. Seule l\'adresse publique est nécessaire.';
+  if (/^[xyzt]pub/.test(a)) return 'Les clés publiques étendues (xpub, zpub…) ne sont pas prises en charge : collez une adresse (bc1…, 1…, 3…).';
+  if (!WALLET_CHAINS[chain]) return 'Choisissez la blockchain';
   const ok = walletIsEvm(chain) ? /^0x[0-9a-fA-F]{40}$/.test(a)
     : chain === 'btc' ? (/^bc1[02-9ac-hj-np-z]{11,71}$/i.test(a) || new RegExp('^[13]' + _B58 + '{25,34}$').test(a))
     : new RegExp('^' + _B58 + '{32,44}$').test(a);
@@ -371,7 +371,7 @@ async function walletPrice(assets: WalletAsset[]) {
 // Messages lisibles
 function walletErrorText(error: unknown) {
   const e = error as {status?: number} | null;
-  if (e && e.status === 429) return 'trop de requêtes, réessaie dans une minute';
+  if (e && e.status === 429) return 'trop de requêtes, réessayez dans une minute';
   if (e && e.status) return 'service indisponible (' + e.status + ')';
   return 'pas de réponse du réseau';
 }

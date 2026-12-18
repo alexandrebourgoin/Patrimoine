@@ -335,7 +335,7 @@ describe('DCA : « C\'est fait »', () => {
     expect(final.S.accounts[0].cashflows).toHaveLength(1);
     expect(final.S.dca.programs[0].done[TODAY].status).toBe('done');
   });
-  it('retrouve l’échéance déjà payée si la dernière écriture DCA échoue', () => {
+  it('retrouvez l’échéance déjà payée si la dernière écriture DCA échoue', () => {
     const t = setup();
     t.S.dca.programs = [due()];
     const original = t.storage.setItem.bind(t.storage);
@@ -461,7 +461,7 @@ describe('DCA : « C\'est fait »', () => {
     t.S.dca.programs = [due()];
     t.S.dca.programs[0].lines[0].accId = '';
     t.api.openDcaDone('p1');
-    expect(t.toasts.at(-1)).toContain('Choisis d\'abord le compte');
+    expect(t.toasts.at(-1)).toContain('Choisissez d\'abord le compte');
   });
 });
 

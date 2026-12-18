@@ -137,7 +137,7 @@ describe('Apports / retraits : devise par mouvement', () => {
     dom.handlers['cf-submit'].click();
     expect(acc.cashflows[0]).toMatchObject({ id: 'c2', type: 'DEP', amount: 300, ccy: 'USD' });
   });
-  it('édite puis supprime la ligne touchée dans la liste triée, même sans identifiant', () => {
+  it('édite puis supprimez la ligne touchée dans la liste triée, même sans identifiant', () => {
     const older = { type: 'WIT', date: '2024-01-01', amount: 10 };
     acc.cashflows = [older, { type: 'WIT', date: '2024-02-01', amount: 20 }];
     const list = dom.els['cf-list'] = new El('div');
@@ -160,7 +160,7 @@ describe('Apports / retraits : devise par mouvement', () => {
     expect(dgClean).toHaveBeenCalledWith(dom.els['cf-modal-sheet']);
     expect(dom.els['cf-submit'].textContent).toBe('Enregistrer');
   });
-  it('actualise le plafond du livret en conservant le brouillon sur une autre ligne', () => {
+  it('actualisez le plafond du livret en conservant le brouillon sur une autre ligne', () => {
     acc.type = 'LDDS';
     const first = { type: 'DEP', date: '2026-01-01', amount: 20 };
     const other = { type: 'DEP', date: '2026-02-01', amount: 50 };
@@ -175,7 +175,7 @@ describe('Apports / retraits : devise par mouvement', () => {
     expect(dom.els['cf-amount'].value).toBe('60');
     expect(dgClean).not.toHaveBeenCalled();
   });
-  it('ne supprime pas un mouvement qui a remplacé la ligne pendant la confirmation', () => {
+  it('ne supprimez pas un mouvement qui a remplacé la ligne pendant la confirmation', () => {
     const original = { type: 'DEP', date: '2026-01-01', amount: 20 };
     acc.cashflows = [original];
     const list = dom.els['cf-list'] = new El('div');

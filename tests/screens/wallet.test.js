@@ -35,7 +35,7 @@ describe('carte du compte', () => {
     expect(t.api.walletCardHTML(kraken)).toBe('');
     t.api.openWalletSheet('k'); t.el('wal-addr').value = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045'; t.el('wal-chain').value = 'evm';
     await t.api.submitWalletSheet();
-    expect(t.el('wal-err').textContent).toBe('Ce compte contient des positions saisies à la main : crée plutôt un compte dédié à cette adresse.');
+    expect(t.el('wal-err').textContent).toBe('Ce compte contient des positions saisies à la main : créez plutôt un compte dédié à cette adresse.');
     expect(t.walletSyncAccount).not.toHaveBeenCalled();
     kraken.holdings[0].transactions.push({ type: 'SELL', qty: 2 });   // tout vendu : l'invitation revient
     expect(t.api.walletCardHTML(kraken)).toContain('Suivre une adresse publique');

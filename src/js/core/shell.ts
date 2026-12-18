@@ -179,7 +179,7 @@ function renderDrawer() {
     const rest = Object.keys(NAV_CATALOG).filter(k => !sel.includes(k));
     const full = sel.length >= NAV_MAX;
     d.innerHTML = `<div class="dr-head"><div class="dr-title">Barre du bas</div>${close}</div>
-      <div class="dr-hint">Choisis entre ${NAV_MIN} et ${NAV_MAX} raccourcis et réordonne-les (${sel.length}/${NAV_MAX}).</div>
+      <div class="dr-hint">Choisissez entre ${NAV_MIN} et ${NAV_MAX} raccourcis et réordonnez-les (${sel.length}/${NAV_MAX}).</div>
       <div class="dr-sec">Affichés</div>
       ${sel.map((k,i)=>`<div class="dr-row" style="cursor:default">${navIconSvg(k,20)}<span class="dr-lbl">${NAV_CATALOG[k].label}</span>
         <div class="dr-btn${i===0?' off':''}" data-dmove="${k}" data-dir="-1">↑</div>

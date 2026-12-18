@@ -262,7 +262,7 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
   const accOf = (it: CsvItem & CsvAccountMovement) => {
     let a = find(it.account);
     if (!a && it.accType) a = mkAccount(it, { account: it.account, type: it.accType, ccy: '' });
-    if (!a) { if (!errors.some(e => e.line === it.line)) bad(it, `Compte « ${it.account} » inconnu : ajoute une ligne « Compte » ou remplis « Type de compte »`); return null; }
+    if (!a) { if (!errors.some(e => e.line === it.line)) bad(it, `Compte « ${it.account} » inconnu : ajoutez une ligne « Compte » ou remplissez « Type de compte »`); return null; }
     if (a.sync) { bad(it, `Compte « ${a.name} » lié à un service (lecture seule)`); return null; }
     if ((a.wallets || []).length) { bad(it, `Compte « ${a.name} » suivi par une adresse crypto`); return null; }
     return a;
@@ -370,7 +370,7 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
   });
   items.filter(it => it.nature === 'ploan').forEach(it => {
     const p = findProp(it.property);
-    if (!p) return bad(it, `Bien « ${it.property} » inconnu : ajoute d'abord sa ligne « Bien »`);
+    if (!p) return bad(it, `Bien « ${it.property} » inconnu : ajoutez d'abord sa ligne « Bien »`);
     if (it.infine && typeof loanIsInFine !== 'function') return bad(it, "Prêt in fine : pas encore géré par cette version de l'application");
     if (it.steps && typeof loanIsSteps !== 'function') return bad(it, "Prêt à paliers : pas encore géré par cette version de l'application");
     const loans = typeof immoLoans === 'function' ? immoLoans(p) : (p.loans || []);

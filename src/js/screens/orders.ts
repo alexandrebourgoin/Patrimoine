@@ -36,7 +36,7 @@ HOME_WATCH.orders = () => {
   const hit = d.alerts.filter(a => oaAlertTriggered(a, _oaQuoteOf(a.ticker)));
   if (hit.length) out.push({ level: 'alert', go: 'orders', text: hit.length === 1 ? `Alerte de cours atteinte : ${hit[0].ticker}` : `${hit.length} alertes de cours atteintes`, sub: hit.map(a => a.ticker).slice(0, 4).join(' · ') });
   const open = d.orders.filter(o => _oaTarget(o)).length;
-  if (open) out.push({ level: 'info', go: 'orders', text: `${open} ordre${open > 1 ? 's' : ''} en attente`, sub: 'Vérifie s\'ils ont été exécutés' });
+  if (open) out.push({ level: 'info', go: 'orders', text: `${open} ordre${open > 1 ? 's' : ''} en attente`, sub: 'Vérifiez s\'ils ont été exécutés' });
   return out;
 };
 
@@ -45,7 +45,7 @@ function _oaHintOf(o: StoredLimitOrder, h: AppHolding) {
   return oaPriceHint(o, h.currentPrice, ser, o.createdAt ? _dayKey(o.createdAt) : null);
 }
 function _oaHintText(hint: Extract<OrderPriceHint, { hit: true }>, h: AppHolding) {
-  if (hint.source === 'current') return `Le cours actuel (${maskedNative(hint.price, h.currency)}) a atteint ton prix limite : l'ordre a probablement été exécuté.`;
+  if (hint.source === 'current') return `Le cours actuel (${maskedNative(hint.price, h.currency)}) a atteint votre prix limite : l'ordre a probablement été exécuté.`;
   return `Clôture du ${fmtDate(hint.day)} à ${maskedNative(hint.price, hint.currency || h.currency)} : le prix limite a pu être atteint.`;
 }
 // Anciennes données (avant la séparation démo / réel) : proposées seulement si le mode courant est vide
@@ -376,7 +376,7 @@ function openOaAlert() {
   // Sans position ni titre suivi : on cherche directement un titre
   _oaPick = null; _oaEl('oa-alert-q').value = ''; _oaEl('oa-alert-res').innerHTML = '';
   _oaSetDir('above');
-  _oaEl('oa-alert-tick').innerHTML = ts.length ? ts.map(([t, n, c]) => _oaOpt(t, n, c)).join('') : '<option value="">— cherche un titre ci-dessous —</option>';
+  _oaEl('oa-alert-tick').innerHTML = ts.length ? ts.map(([t, n, c]) => _oaOpt(t, n, c)).join('') : '<option value="">— cherchez un titre ci-dessous —</option>';
   _oaAlertPrefill();
   _oaEl('oa-alert-bg').classList.add('show');
   _oaEl('oa-alert-sheet').classList.add('show');

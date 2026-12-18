@@ -90,7 +90,7 @@ function versionEggMessage(now: Date): string {
   const day = now.getDay(), hour = now.getHours();
   if (day === 5 && hour >= 12) return "Vendredi après-midi : on ne déploie pas, on admire 🍹";
   if (day === 5) return "C'est vendredi ! Plus que quelques heures 💪";
-  if (day === 0 || day === 6) return "Même le week-end, tu regardes ton patrimoine 😄";
+  if (day === 0 || day === 6) return "Même le week-end, vous regardez votre patrimoine 😄";
   return "Œuf de Pâques trouvé 🥚 Bon courage pour la semaine !";
 }
 

@@ -67,7 +67,7 @@ describe('installation : précache atomique du SHELL', () => {
 });
 
 describe('activation', () => {
-  it('supprime les anciennes versions de Patrimoine, conserve le cache courant et les caches étrangers', async () => {
+  it('supprimez les anciennes versions de Patrimoine, conserve le cache courant et les caches étrangers', async () => {
     const e = env();
     await e.install();
     e.stores.set('patrimoine-v1', new Map()); e.stores.set('autre', new Map());

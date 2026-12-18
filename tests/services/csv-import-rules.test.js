@@ -20,7 +20,7 @@ describe('csvRejectedTickers', () => {
     expect(r).toEqual([{ ticker: US, reason: 'PEA : actions européennes uniquement' }]);
   });
   it('un titre inconnu de la base sans place de cotation (pays « Inconnu ») est signalé sur un PEA : on demande de préciser le pays', () => {
-    expect(rules.csvRejectedTickers(pea, [row('ZZZUNKNOWN')], SECURITIES_DB)).toEqual([{ ticker: 'ZZZUNKNOWN', reason: 'PEA : indique le pays (France ou UE)' }]);
+    expect(rules.csvRejectedTickers(pea, [row('ZZZUNKNOWN')], SECURITIES_DB)).toEqual([{ ticker: 'ZZZUNKNOWN', reason: 'PEA : indiquez le pays (France ou UE)' }]);
   });
   it('titre inconnu : ETF reconnu à son nom, pays de l\'action déduit de la place (.PA = France)', () => {
     expect(rules.csvGuessSecurity('PSP5.PA', 'Amundi PEA S&P 500 UCITS ETF Acc')).toEqual({ type: 'ETF', country: 'France' });
@@ -129,7 +129,7 @@ describe('confirmImport', () => {
     load([row(FR), row(US)]);
     api.confirmImport();
     expect(a.holdings).toEqual([]);                           // rien avant confirmation
-    expect(calls.confirm.m).toBe(`1 titre à vérifier (règles du compte) : ${US} (PEA : actions européennes uniquement). Ils sont importés quand même et signalés dans « À surveiller » : corrige ensuite leur type ou leur pays.`);
+    expect(calls.confirm.m).toBe(`1 titre à vérifier (règles du compte) : ${US} (PEA : actions européennes uniquement). Ils sont importés quand même et signalés dans « À surveiller » : corrigez ensuite leur type ou leur pays.`);
     calls.confirm.cb();
     expect(a.holdings.map(h => h.ticker)).toEqual([FR, US]);
     expect(a.value).toBe(7);

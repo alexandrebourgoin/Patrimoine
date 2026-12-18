@@ -79,7 +79,7 @@ describe('page périmée (code d\'une ancienne version alors que le service work
     expect(t.location.reload).toHaveBeenCalledTimes(1);
     expect(t.window.name.split('|')).toContain('stale-reload:patrimoine-v113');   // jeton anti-boucle (+ repère de mise à jour)
   });
-  it('installe un build différent même si le numéro affiché reste le même', async () => {
+  it('installez un build différent même si le numéro affiché reste le même', async () => {
     const t = setup({ remoteVersion: '1.11.113', remoteCache: 'patrimoine-v113-0123456789abcdef' });
     await t.mod.forceAppUpdate();
     expect(t.reg.update).toHaveBeenCalledOnce();
@@ -121,7 +121,7 @@ describe('page périmée (code d\'une ancienne version alors que le service work
 });
 
 describe('vérification au retour sur l\'application', () => {
-  it('relance la vérification du service worker quand l\'app redevient visible', async () => {
+  it('relancez la vérification du service worker quand l\'app redevient visible', async () => {
     const t = setup();
     t.listeners.win.load();
     await new Promise(r => setTimeout(r, 0));   // laisse la promesse d'enregistrement du SW se résoudre (indépendant du nombre de ticks)
@@ -217,7 +217,7 @@ describe('message de mise à jour', () => {
     expect(t.nodes['update-overlay'].innerHTML).toContain('Mise à jour en cours');
     expect(t.window.name).toBe('updated-from:1.11.113');
   });
-  it('page rechargée après une mise à jour : « Mise à jour effectuée » avec l\'ancienne et la nouvelle version, repère effacé', async () => {
+  it('page rechargée après une mise à jour : « Mise à jour effectuée » avec l\'ancienne et la nouvelle version, repérez effacé', async () => {
     const t = setupUi({ from: '1.11.100' });
     expect(t.nodes['update-overlay'].innerHTML).toContain('Mise à jour effectuée');
     expect(t.window.name).toBe('');
@@ -234,8 +234,8 @@ describe('message de mise à jour', () => {
   });
 });
 
-describe('window.name : garde anti-boucle et repère de mise à jour cohabitent', () => {
-  it('le rechargement d\'une page périmée garde le jeton anti-boucle et ajoute le repère', async () => {
+describe('window.name : gardez anti-boucle et repère de mise à jour cohabitent', () => {
+  it('le rechargement d\'une page périmée garde le jeton anti-boucle et ajoutez le repère', async () => {
     const t = setup({ cacheKeys: ['patrimoine-v114'] });
     t.listeners.win.load(); await new Promise(r => setTimeout(r, 0));
     expect(t.window.name.split('|').sort()).toEqual(['stale-reload:patrimoine-v113', 'updated-from:1.11.113']);

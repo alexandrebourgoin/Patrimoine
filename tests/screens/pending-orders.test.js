@@ -15,7 +15,7 @@ const ORDERS = { orders: [
 ], alerts: [] };
 
 describe('ordres en cours par position', () => {
-  it('regroupe les ordres du compte par position, ignore les autres comptes', () => {
+  it('regroupez les ordres du compte par position, ignore les autres comptes', () => {
     const m = load(() => ORDERS).pendingOrdersByHolding({ id: 'c1' });
     expect(Object.keys(m).sort()).toEqual(['h1', 'h2']);
     expect(m.h1.map(o => o.id)).toEqual(['o1', 'o2']);

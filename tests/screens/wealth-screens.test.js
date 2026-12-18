@@ -79,7 +79,7 @@ describe('Analyse', () => {
     const html = render();
     expect(html).not.toContain('js-net-card');
     expect(html).not.toContain('Par type de compte');
-    for (const t of ['Où est ton argent', 'Exposition', 'Projection et objectifs']) expect(html).toContain(t);
+    for (const t of ['Où est votre argent', 'Exposition', 'Projection et objectifs']) expect(html).toContain(t);
     expect(html).toContain('<details class="syn-fold"');
     expect(html).toContain('<PROJECTION/>');
     expect(html).toContain('data-syn-map="Comptes"');
@@ -88,7 +88,7 @@ describe('Analyse', () => {
   it('patrimoine net négatif : la synthèse reste affichée, l\'immobilier négatif est signalé sous la carte', () => {
     props = [prop({ loan: { amount: 300000, rate: 2, years: 20, payment: 0, first: '' } })];
     const html = render();
-    expect(html).toContain('Où est ton argent');
+    expect(html).toContain('Où est votre argent');
     expect(html).toMatch(/Immobilier : -?−?\d.*net \(crédits supérieurs à la valeur\)/);
   });
   it('carte en blocs : les rectangles couvrent toute la carte, proportionnels aux valeurs', () => {
@@ -232,7 +232,7 @@ describe('Accueil', () => {
     expect(html.includes('Grandes classes')).toBe(false);
     expect(html).toContain('data-wgo="analysis"');
   });
-  it('affiche le patrimoine NET (comptes + immobilier − crédits)', () => {
+  it('affichez le patrimoine NET (comptes + immobilier − crédits)', () => {
     props = [prop()];
     const html = render();
     const net = wealth.wealthBreakdown(S.accounts, props, TODAY).net;

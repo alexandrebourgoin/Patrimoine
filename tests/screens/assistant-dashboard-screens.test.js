@@ -59,7 +59,7 @@ describe('écran Assistant : rendu', () => {
     expect(ico('Moyen')).toContain('rgba(245,158,11,.12)');
     expect(ico('Petit')).toContain('var(--accent-dim)');
   });
-  it('échappe titre et détail ; affiche l icône', () => {
+  it('échappe titre et détail ; affichez l icône', () => {
     const html = makeAssistant({ recos: [{ sev: 1, icon: '🔥', title: '<b>x</b>', detail: 'a "b" & c' }] }).renderAssistant();
     expect(html).not.toContain('<b>x</b>');
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
@@ -98,7 +98,7 @@ describe('écran Assistant : binding', () => {
     t.el.querySelector('#js-back').click();
     expect(t.calls.map(c => c[0])).toEqual(['back']);
   });
-  it('toucher une recommandation sélectionne compte + position puis ouvre la fiche titre', () => {
+  it('toucher une recommandation sélectionne compte + position puis ouvrez la fiche titre', () => {
     const t = makeAssistant({ recos: [
       { sev: 2, icon: 'a', title: 'A', detail: 'd', accId: 'a1', holdId: 'h1' },
       { sev: 2, icon: 'b', title: 'B', detail: 'd', accId: 'a2', holdId: 'h9' },
@@ -235,7 +235,7 @@ describe('écran Accueil : binding', () => {
     expect(t.calls.find(c => c[0] === 'bindHomeLinks')[1]).toBe(t.el);
     expect(t.calls.find(c => c[0] === 'bindNetCard')[1]).toBe(t.el);
   });
-  it('vérifie à chaque rendu si un nouveau palier de patrimoine est franchi', () => {
+  it('vérifiez à chaque rendu si un nouveau palier de patrimoine est franchi', () => {
     const t = makeDash().mount();
     expect(t.names().filter(n => n === 'checkMilestone')).toHaveLength(1);
   });

@@ -66,7 +66,7 @@ function make({ storage = fakeStorage({ 'patrimoine-accounts': '{"accounts":[{"i
 const abort = () => Object.assign(new Error('annulé'), { name: 'AbortError' });
 const readBlob = async blob => blob.text();
 
-it('exporte le mouvement encore en mémoire après un refus du stockage', async () => {
+it('exportez le mouvement encore en mémoire après un refus du stockage', async () => {
   const storage = fakeStorage({ 'patrimoine-accounts': '{"accounts":[]}', 'patrimoine-immo-real': '[]' });
   let file;
   const t = make({ storage, navigatorOverrides: { share: async data => { [file] = data.files; } },
@@ -94,7 +94,7 @@ afterEach(() => { vi.useRealTimers(); });
 
 // ═══════════════════════════════════════════════
 describe('backupFileName', () => {
-  it('date locale AAAA-MM-JJ, extension .json par défaut ou .txt (partage)', () => {
+  it('date locale AAAA-MM-JJ, extension .json par défaut ou .txt (partagez)', () => {
     const t = make();
     expect(t.backupFileName(NOW)).toBe('patrimoine-sauvegarde-2026-11-25.json');
     expect(t.backupFileName(NOW, 'txt')).toBe('patrimoine-sauvegarde-2026-11-25.txt');
@@ -102,7 +102,7 @@ describe('backupFileName', () => {
 });
 
 describe('saveBackupFile : destination « partager »', () => {
-  it('envoie un fichier .txt (Chrome refuse .json) au contenu identique, true', async () => {
+  it('envoyez un fichier .txt (Chrome refuse .json) au contenu identique, true', async () => {
     let sent;
     const t = make({ navigatorOverrides: { share: vi.fn(async d => { sent = d; }) } });
     expect(await t.saveBackupFile('{"a":1}', NOW, 'share')).toBe(true);
@@ -154,7 +154,7 @@ describe('saveBackupFile : destination « télécharger »', () => {
 
 // ═══════════════════════════════════════════════
 describe('backupTo : sauvegarde complète', () => {
-  it('enregistre, ferme la fenêtre, mémorise la date, affiche « enregistrée » et rafraîchit les Réglages', async () => {
+  it('enregistrez, fermez la fenêtre, mémorise la date, affichez « enregistrée » et rafraîchit les Réglages', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW);
     const t = make({ windowOverrides: { showSaveFilePicker: async () => ({ createWritable: async () => ({ write: async () => {}, close: async () => {} }) }) } });
     t.els['bk-sheet'] = { classList: classList() }; t.els['bk-sheet'].classList.add('show');
@@ -164,7 +164,7 @@ describe('backupTo : sauvegarde complète', () => {
     expect(t.renderScreen).toHaveBeenCalledWith('settings');
   });
 
-  it('partage : message « envoyée » ; le fichier contient les données mais jamais les secrets de l\'appareil', async () => {
+  it('partagez : message « envoyée » ; le fichier contient les données mais jamais les secrets de l\'appareil', async () => {
     let file;
     const t = make({ navigatorOverrides: { share: async d => { file = d.files[0]; } } });
     expect(await t.backupTo('share')).toBe(true);
@@ -208,7 +208,7 @@ describe('restoreBackupFromFile : restauration depuis un fichier', () => {
     expect(t.toast).not.toHaveBeenCalled();
   });
 
-  it('fichier valide : demande confirmation (avec la date de la sauvegarde) AVANT de toucher aux données', async () => {
+  it('fichier valide : demandez confirmation (avec la date de la sauvegarde) AVANT de toucher aux données', async () => {
     const t = make();
     t.restoreBackupFromFile(asFile(goodFile()));
     await vi.waitFor(() => expect(t.openConfirm).toHaveBeenCalled());
@@ -379,7 +379,7 @@ describe('rappel de sauvegarde à l\'ouverture', () => {
     t.maybeRemindBackup();
     expect(t.els['backup-remind-sheet']).toBeUndefined();
   });
-  it('abandonne après 40 essais (une fenêtre bloquée indéfiniment ne crée pas une boucle sans fin)', () => {
+  it('abandonnez après 40 essais (une fenêtre bloquée indéfiniment ne crée pas une boucle sans fin)', () => {
     vi.useFakeTimers();
     const t = make({ busy: {} });
     t.maybeRemindBackup();
@@ -390,7 +390,7 @@ describe('rappel de sauvegarde à l\'ouverture', () => {
 });
 
 describe('fenêtre « Sauvegarder mes données » et câblage des boutons', () => {
-  it('runBackup liste les destinations de l\'appareil, affiche l\'ancienneté et ouvre la fenêtre', () => {
+  it('runBackup liste les destinations de l\'appareil, affichez l\'ancienneté et ouvrez la fenêtre', () => {
     const t = make();
     t.runBackup();
     expect(t.els['bk-list'].innerHTML).toContain('data-target="download"');
@@ -416,7 +416,7 @@ describe('fenêtre « Sauvegarder mes données » et câblage des boutons', () =
     expect(input.value).toBe('');
     await vi.waitFor(() => expect(t.openConfirm).toHaveBeenCalled());
   });
-  it('« Plus tard » ferme le rappel ; « Sauvegarder » le ferme et ouvre la fenêtre de sauvegarde', () => {
+  it('« Plus tard » ferme le rappel ; « Sauvegarder » le ferme et ouvrez la fenêtre de sauvegarde', () => {
     const t = make();
     t.openBackupReminder();
     t.els['backup-remind-later'].handlers.click();

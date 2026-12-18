@@ -37,7 +37,7 @@ function crSectionHTML(today: string) {
   const list = crRead();
   const banner = crReadError() ? `<div class="oa-banner err">Crédits illisibles : ${esc(crReadError())}. Rien n'est modifié ni supprimé.</div>` : '';
   return `${banner}<div class="oa-sec"><div class="oa-h">Autres crédits <span class="oa-count">${list.length}</span></div><button class="oa-add" data-crnew="1">+ Crédit</button></div>
-    <div class="col gap12">${list.map(c => crTileHTML(c, today)).join('') || '<div class="oa-empty">Crédit à la consommation, auto ou travaux : ajoute-le ici pour le suivre.</div>'}</div>`;
+    <div class="col gap12">${list.map(c => crTileHTML(c, today)).join('') || '<div class="oa-empty">Crédit à la consommation, auto ou travaux : ajoutez-le ici pour le suivre.</div>'}</div>`;
 }
 
 function renderCreditDetail() {

@@ -28,7 +28,7 @@ describe('adresse saisie', () => {
     expect(W.walletAddressError('abandon '.repeat(12).trim(), 'btc')).toContain('phrase de récupération');
     expect(W.walletAddressError('0x' + 'a'.repeat(64), 'eth')).toContain('clé PRIVÉE');
     expect(W.walletAddressError('zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs', 'btc')).toContain('xpub');
-    expect(W.walletAddressError('', 'btc')).toBe('Colle une adresse publique');
+    expect(W.walletAddressError('', 'btc')).toBe('Collez une adresse publique');
   });
   it('doublons : Ethereum et bc1 sans tenir compte de la casse', () => {
     expect(W.walletSameAddress(ETH, ETH.toLowerCase())).toBe(true);
@@ -220,7 +220,7 @@ describe('synchronisation d\'un compte (réseau simulé)', () => {
     const M2 = mk(vi.fn(routes((u, b) => u.includes('blockscout') || u.includes('ethereum-rpc') || u.includes('cloudflare-eth') ? { status: 429 } : net(u, b))));
     const r = await M2.walletSyncAccount(acc, { today: TODAY });
     expect(r.ok).toBe(false);
-    expect(r.error).toBe('Ethereum 0xd8dA…6045 : trop de requêtes, réessaie dans une minute');
+    expect(r.error).toBe('Ethereum 0xd8dA…6045 : trop de requêtes, réessayez dans une minute');
     expect(JSON.stringify(acc.holdings)).toBe(before);
     expect(acc.walletSync.at).toBe(at);
   });

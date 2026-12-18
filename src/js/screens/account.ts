@@ -63,7 +63,7 @@ function accPerfCardHTML(acc: AppAccount, perf: ReturnType<typeof accPerfInfo>, 
   const modeBtn = (k: string, l: string) => `<span data-pm="${k}" class="tap" style="padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;cursor:pointer;${mode === k ? 'background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.18)' : 'color:var(--text2)'}">${l}</span>`;
   const sub = mode === 'all'
     ? `Depuis le ${fmtDate(sum.t0)}${sum.annual != null ? ' · ' + fmtPct(sum.annual) + ' / an' : ''}`
-    : (cur ? `Depuis le 1er janvier${sum.approx ? ' · approximatif (historique de cours incomplet)' : ''}` : 'Cours au 31 décembre inconnus : récupère l\'historique des titres (⟲ sur la fiche titre) ou consulte la performance historique');
+    : (cur ? `Depuis le 1er janvier${sum.approx ? ' · approximatif (historique de cours incomplet)' : ''}` : 'Cours au 31 décembre inconnus : récupérez l\'historique des titres (⟲ sur la fiche titre) ou consultez la performance historique');
   return `<div style="margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--card2)">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
       <div class="t-label">Performance ${mode === 'all' ? 'historique' : 'YTD'}</div>
@@ -95,11 +95,11 @@ function accEnvelopeHTML(acc: AppAccount) {
   const m = info!.milestone, c = info.ceiling;
   let h = '';
   if (m) {
-    const when = !m.date ? `Saisis la date d'ouverture du compte pour suivre les ${m.years} ans`
+    const when = !m.date ? `Saisissez la date d'ouverture du compte pour suivre les ${m.years} ans`
       : m.reached ? `✓ ${m.years} ans atteints le ${fmtDate(m.date)}`
       : `${m.years} ans le ${fmtDate(m.date)} · encore ${m.daysLeft > 60 ? Math.round(m.daysLeft / 30.44) + ' mois' : m.daysLeft + ' j'}`;
     h += `<div style="font-size:14px;font-weight:800;margin-top:4px${m.reached ? ';color:var(--gain)' : ''}">${when}</div>`
-      + (m.date && m.auto ? `<div class="t-sm">Compté depuis le 1er versement connu (${fmtDate(m.start)}) : précise la date d'ouverture dans « Modifier ».</div>` : '')
+      + (m.date && m.auto ? `<div class="t-sm">Compté depuis le 1er versement connu (${fmtDate(m.start)}) : précisez la date d'ouverture dans « Modifier ».</div>` : '')
       + `<div class="t-sm" style="margin-top:4px">${esc(m.text)}</div>`;
   }
   if (c) {
@@ -192,7 +192,7 @@ function renderAccount() {
       </div>
     </div>
     <div class="acc-hero-val t-num" id="js-acc-val">${accHeroValHTML(acc)}</div>
-    ${isSavingsAccount(acc)?`<div class="t-sm" style="margin-top:4px;color:var(--loss)">Ce ${esc(acc.type)} contient des titres saisis auparavant : supprime-les pour passer à l'affichage livret (solde, taux, versements).</div>`:''}
+    ${isSavingsAccount(acc)?`<div class="t-sm" style="margin-top:4px;color:var(--loss)">Ce ${esc(acc.type)} contient des titres saisis auparavant : supprimez-les pour passer à l'affichage livret (solde, taux, versements).</div>`:''}
     ${linkedChipHTML(acc)}
     ${tracked?`<div class="t-sm" style="margin-top:2px">${accNative(acc,secVal)} de titres · ${accNative(acc,cash)} de liquidités</div>`:''}${accCashDetailHTML(acc,perf)}
     ${accPerfCardHTML(acc,perf,sum)}
@@ -386,7 +386,7 @@ function renderMovesHTML(acc: AppAccount) {
   if(cnt) cnt.textContent=`${all.length} mouvement${all.length!==1?'s':''}`;
   if(!all.length){
     el.innerHTML=`<div style="text-align:center;padding:26px 20px;color:var(--text2);font-size:13px">
-      ${S.search?'Aucun mouvement pour cette recherche':isSavingsAccount(acc)?'Aucun mouvement — ajoute un versement ou les intérêts reçus':'Aucun mouvement — ajoutez un apport ou passez un ordre'}
+      ${S.search?'Aucun mouvement pour cette recherche':isSavingsAccount(acc)?'Aucun mouvement — ajoutez un versement ou les intérêts reçus':'Aucun mouvement — ajoutez un apport ou passez un ordre'}
     </div>`;
     return;
   }

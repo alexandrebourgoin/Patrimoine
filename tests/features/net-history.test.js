@@ -72,7 +72,7 @@ describe('netSeries', () => {
     const s = nh.netSeries(base({ snaps, live: 1600, accounts: [{ share: 50, flows: [{ date: '2026-11-20', amt: 400 }] }, { observer: true, flows: [{ date: '2026-11-21', amt: 1000 }] }] }));
     expect(s.parts.apports).toBe(200);
   });
-  it('rattache un apport entre deux points au jour affiché suivant et garde la performance nette des apports', () => {
+  it('rattache un apport entre deux points au jour affiché suivant et gardez la performance nette des apports', () => {
     const s = nh.netSeries(base({
       today: '2024-12-31', period: 'Tout', live: 1500,
       snaps: [{ d: '2023-12-31', v: 1000 }, { d: '2024-01-01', v: 1250 }],

@@ -46,7 +46,7 @@ describe('loanSchedule', () => {
 });
 
 describe('loanAddMonths', () => {
-  it('garde le jour, ramené à la fin du mois si besoin', () => {
+  it('gardez le jour, ramené à la fin du mois si besoin', () => {
     expect(loanAddMonths('2025-01-31', 1)).toBe('2025-02-28');
     expect(loanAddMonths('2024-01-31', 1)).toBe('2024-02-29');
     expect(loanAddMonths('2025-11-15', 3)).toBe('2026-02-15');

@@ -275,10 +275,10 @@ function dcaProgramError(p: Omit<DcaProgram, 'id'>, accounts: readonly { id: str
   if (!String(p.name || '').trim()) return 'Donne un nom au DCA';
   if (!DCA_FREQS[p.freq]) return 'Choisis une fréquence';
   if (_dcaWeekly(p.freq) ? !(Number.isInteger(p.day) && p.day >= 1 && p.day <= 7) : !(Number.isInteger(p.day) && p.day >= 1 && p.day <= 31))
-    return _dcaWeekly(p.freq) ? 'Choisis le jour de la semaine' : 'Jour du mois entre 1 et 31';
-  if (!dcaValidYmd(p.from)) return 'Indique une date de début valide';
-  if (!Array.isArray(p.lines) || !p.lines.length) return 'Ajoute au moins un titre';
-  if (p.lines.some(l => !l.ticker)) return 'Choisis le titre de chaque ligne';
+    return _dcaWeekly(p.freq) ? 'Choisissez le jour de la semaine' : 'Jour du mois entre 1 et 31';
+  if (!dcaValidYmd(p.from)) return 'Indiquez une date de début valide';
+  if (!Array.isArray(p.lines) || !p.lines.length) return 'Ajoutez au moins un titre';
+  if (p.lines.some(l => !l.ticker)) return 'Choisissez le titre de chaque ligne';
   const keys = p.lines.map(l => l.ticker + '|' + l.accId);
   if (new Set(keys).size !== keys.length) return 'Un titre apparaît deux fois sur le même compte';
   if (p.lines.some(l => !l.accId || !(accounts || []).some(a => a.id === l.accId))) return 'Choisis le compte de chaque ligne';
@@ -286,9 +286,9 @@ function dcaProgramError(p: Omit<DcaProgram, 'id'>, accounts: readonly { id: str
   return null;
 }
 function dcaGoalError(g: DcaGoal) {
-  if (!g.name) return "Donne un nom à l'objectif";
-  if (!(g.target > 0)) return 'Indique un montant cible';
-  if (!dcaValidYmd(g.date)) return 'Indique une date cible valide';
+  if (!g.name) return "Donnez un nom à l'objectif";
+  if (!(g.target > 0)) return 'Indiquez un montant cible';
+  if (!dcaValidYmd(g.date)) return 'Indiquez une date cible valide';
   return null;
 }
 

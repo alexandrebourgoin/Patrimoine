@@ -14,7 +14,7 @@ function renderCfList(){
   const cfs=[...(acc?.cashflows||[])].sort((a,b)=>b.date.localeCompare(a.date));
   if(!acc || !cfs.length){ el.innerHTML=''; return; }
   const accCcy=PU.cfCcy(acc,{});   // devise d'un apport ancien (sans ccy) : celle du compte
-  el.innerHTML=`<div class="t-label" style="margin:14px 0 4px">Mouvements enregistrés <span class="t-sm" style="text-transform:none;letter-spacing:0">· touche une ligne pour la modifier</span></div>`+
+  el.innerHTML=`<div class="t-label" style="margin:14px 0 4px">Mouvements enregistrés <span class="t-sm" style="text-transform:none;letter-spacing:0">· touchez une ligne pour la modifier</span></div>`+
     cfs.map((c,index)=>{
       const dep=c.type!=='WIT', lab=_cfLabel(acc,c.type);
       return `<div class="tx-item tap${c===_cfEditing?' cf-editing':''}" data-cfedit="${index}" style="padding:10px 0;cursor:pointer${c===_cfEditing?';background:var(--accent-dim);border-radius:10px':''}">

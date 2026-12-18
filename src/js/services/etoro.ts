@@ -132,7 +132,7 @@ function _etoroUuid() {
 }
 // Messages propres à eToro (les autres : linkedErrorText)
 function etoroErrorText(status: number) {
-  if (status === 401) return 'Clé refusée par eToro : vérifie la clé utilisateur';
+  if (status === 401) return 'Clé refusée par eToro : vérifiez la clé utilisateur';
   if (status === 403) return 'Accès refusé : la clé eToro doit avoir la permission « Lecture » sur le compte réel';
   return '';
 }
@@ -168,7 +168,7 @@ const _etoroBusy = new Set();
 async function etoroSync(acc: AppAccount, { keys, quiet }: LinkedSyncOptions = {}) {
   if (!acc || !acc.sync || _etoroBusy.has(acc.id)) return false;
   keys = keys || linkedKeys(acc.id);
-  if (!keys || !keys.userKey) { acc.sync.error = 'Clé eToro absente sur cet appareil : touche « eToro » sur le compte pour la saisir'; return false; }
+  if (!keys || !keys.userKey) { acc.sync.error = 'Clé eToro absente sur cet appareil : touchez « eToro » sur le compte pour la saisir'; return false; }
   _etoroBusy.add(acc.id);
   try {
     const { pnl, instruments } = await etoroLoad(keys);

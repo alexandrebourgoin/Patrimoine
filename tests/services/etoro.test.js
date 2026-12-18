@@ -101,7 +101,7 @@ describe('eToro : réseau, erreurs et clés', () => {
     expect(calls[0][1]['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
     expect(L.linkedErrorText('etoro', 401)).toMatch(/Clé refusée par eToro/);
     expect(L.linkedErrorText('etoro', 403)).toMatch(/permission « Lecture »/);
-    expect(L.linkedErrorText('etoro', 429, '30')).toMatch(/eToro : réessaie dans 30 s/);
+    expect(L.linkedErrorText('etoro', 429, '30')).toMatch(/eToro : réessayez dans 30 s/);
     expect(L.linkedErrorText('etoro', 0)).toMatch(/eToro injoignable.*proxy des cours/);
     expect(L.linkedErrorText('etoro', 400)).toMatch(/proxy des cours ne connaît pas encore eToro/);
   });

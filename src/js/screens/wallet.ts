@@ -103,7 +103,7 @@ async function submitWalletSheet() {
     : S.accounts.find(a => a.id === _walletAccId);
   if (!acc || btn.disabled) return;
   const address = document.getElementById('wal-addr').value.trim(), chain = document.getElementById('wal-chain').value;
-  if (!_walletCreate && !(acc.wallets || []).length && walletManualHoldings(acc)) { errEl.textContent = 'Ce compte contient des positions saisies à la main : crée plutôt un compte dédié à cette adresse.'; return; }
+  if (!_walletCreate && !(acc.wallets || []).length && walletManualHoldings(acc)) { errEl.textContent = 'Ce compte contient des positions saisies à la main : créez plutôt un compte dédié à cette adresse.'; return; }
   const err = walletAddressError(address, chain);
   if (err) { errEl.textContent = err; return; }
   const same = (w: WalletAddress) => (w.chain === chain || (walletIsEvm(w.chain) && walletIsEvm(chain))) && walletSameAddress(w.address, address);

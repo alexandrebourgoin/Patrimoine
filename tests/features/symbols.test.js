@@ -17,7 +17,7 @@ describe('cotations choisies : stockage', () => {
   it('clé « patrimoine-symbols » : sauvegardée automatiquement avec le reste', () => {
     expect(SY.SYMBOLS_STORE.startsWith('patrimoine-')).toBe(true);
   });
-  it('mémorise, relit, remplace et retire un choix ; refuse un choix vide', () => {
+  it('mémorise, relit, remplacez et retirez un choix ; refuse un choix vide', () => {
     const st = fakeStorage();
     SY.symbolSet('3CP', { yahoo: '3CP.F', label: '3CP.F · Francfort · EUR' }, st, 1);
     SY.symbolSet('AAVE', { cg: 'aave' }, st, 2);

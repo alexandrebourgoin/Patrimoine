@@ -201,7 +201,7 @@ describe('fenêtre des cours de change', () => {
 });
 
 describe('écran Réglages : binding général', () => {
-  it('retire les pastilles de logs des boutons ⚙ et gère le retour', () => {
+  it('retirez les pastilles de logs des boutons ⚙ et gère le retour', () => {
     const t = make().mount();
     expect(t.badges.every(b => b.parent === null)).toBe(true);   // remove() appelé
     t.el.querySelector('#js-back')?.click();
@@ -250,7 +250,7 @@ describe('écran Réglages : binding général', () => {
     expect(t.q('#js-price-cache-age').textContent).toBe('Aucun cache enregistré');
     expect(t.toasts()).toEqual(['Cache des prix effacé']);
   });
-  it('actualisation auto : bascule, enregistre, message dans les deux sens', () => {
+  it('actualisation auto : bascule, enregistrez, message dans les deux sens', () => {
     const t = make().mount();
     t.q('#js-autorefresh-tog').click();
     expect(t.S.autoRefresh).toBe(true); expect(t.on('#js-autorefresh-inner')).toBe(true);
@@ -259,7 +259,7 @@ describe('écran Réglages : binding général', () => {
     expect(t.toasts()).toEqual(['Actualisation auto activée', 'Actualisation auto désactivée']);
     expect(t.calls.filter(c => c[0] === 'saveData')).toHaveLength(2);
   });
-  it('assistant : bascule, enregistre, redessine les écrans à barre du haut, message avec libellé', () => {
+  it('assistant : bascule, enregistrez, redessine les écrans à barre du haut, message avec libellé', () => {
     const t = make().mount();
     t.q('#js-assistant-tog').click();
     expect(t.S.assistantEnabled).toBe(true); expect(t.on('#js-assistant-inner')).toBe(true);
@@ -342,7 +342,7 @@ describe('écran Réglages : démo / réel', () => {
     expect(t.names()).not.toContain('ls.set');
     expect(t.S.isDemo).toBe(false);
   });
-  it('garde le mode et les comptes si le nouveau portefeuille ne peut être écrit', () => {
+  it('gardez le mode et les comptes si le nouveau portefeuille ne peut être écrit', () => {
     const t = make({ S: { lastDcaBooking: 'achat-réel' } }).mount(), before = t.S.accounts;
     t.g.saveAccounts.mockReturnValue(false);
     t.q('#js-demo-tog').click();

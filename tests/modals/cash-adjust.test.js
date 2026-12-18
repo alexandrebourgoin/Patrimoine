@@ -31,7 +31,7 @@ describe('Feuille « Régulariser les liquidités »', () => {
   const setRow = (ccy, value) => fire('ca-body', 'input', hit({ '.ca-v': { dataset: { c: ccy }, value } }));
   const save = () => fire('ca-body', 'click', hit({ '#ca-save': {} }));
 
-  it('ouvre avec une ligne par devise utile (compte et titres), valeurs actuelles', () => {
+  it('ouvrez avec une ligne par devise utile (compte et titres), valeurs actuelles', () => {
     api.openCashAdjust('a1');
     const html = dom.els['ca-body'].innerHTML;
     expect(html).toContain('Liquidités en EUR');
@@ -39,7 +39,7 @@ describe('Feuille « Régulariser les liquidités »', () => {
     expect(html).toContain('value="1000"');
     expect(html).toContain('Total :');
   });
-  it('enregistre les soldes saisis à la date du jour, recalcule le compte et rafraîchit', () => {
+  it('enregistrez les soldes saisis à la date du jour, recalcule le compte et rafraîchit', () => {
     api.openCashAdjust('a1');
     setRow('EUR', '1500,50'); setRow('USD', '-250');
     save();

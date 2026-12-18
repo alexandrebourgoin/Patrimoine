@@ -14,11 +14,11 @@ const acc = (over = {}) => ({ id: 'a', name: 'PEA', type: 'Plan d\'Épargne en A
 const noCash = () => 0;
 
 describe('wealthProperties', () => {
-  it('garde un bien valide', () => expect(W.wealthProperties([prop()], TODAY)).toHaveLength(1));
-  it('écarte un bien acheté dans le futur, sans date ou sans prix', () => {
+  it('gardez un bien valide', () => expect(W.wealthProperties([prop()], TODAY)).toHaveLength(1));
+  it('écartez un bien acheté dans le futur, sans date ou sans prix', () => {
     expect(W.wealthProperties([prop({ buyDate: '2027-01-01' }), prop({ id: 'b', buyDate: '' }), prop({ id: 'c', price: 0 })], TODAY)).toEqual([]);
   });
-  it('écarte un bien dont les valeurs ne sont pas calculables', () => {
+  it('écartez un bien dont les valeurs ne sont pas calculables', () => {
     expect(W.wealthProperties([prop({ growth: Infinity })], TODAY)).toEqual([]);   // valeur infinie : bien écarté, pas de total « Infinity »
   });
   it('un bien acheté aujourd\'hui est pris en compte', () => expect(W.wealthProperties([prop({ buyDate: TODAY })], TODAY)).toHaveLength(1));
@@ -196,7 +196,7 @@ describe('grande classe « Fonds euros »', () => {
     { name: 'Fonds Euros', type: 'Obligation', sector: 'Fonds euros', valueRef: 70 },
     { name: 'Amundi EM', type: 'ETF', valueRef: 25 },
   ] };
-  it('repère un support en fonds euros par son nom, son secteur ou son type', () => {
+  it('repérez un support en fonds euros par son nom, son secteur ou son type', () => {
     expect(FE.isFondsEuros({ name: 'Fonds Euros' })).toBe(true);
     expect(FE.isFondsEuros({ name: 'Eurossima', sector: 'Fonds en euros' })).toBe(true);
     expect(FE.isFondsEuros({ type: 'Fonds euros' })).toBe(true);

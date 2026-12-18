@@ -61,7 +61,7 @@ describe('_csvParseDate', () => {
 });
 
 describe('_csvParseLine', () => {
-  it('découpe, retire les espaces et les guillemets', () => {
+  it('découpe, retirez les espaces et les guillemets', () => {
     expect(_csvParseLine('a; b ;"c";d', ';')).toEqual(['a', 'b', 'c', 'd']);
   });
   it('un délimiteur entre guillemets ne coupe pas la cellule', () => {
@@ -74,7 +74,7 @@ describe('parseCsvText — erreurs', () => {
   it.each([
     ['ticker;date;qty;prix', 'MC;31/02/2026;1;10', 'MC;29/02/2024;1;10'],
     ['Date;Produit;ISIN;Quantité;Cours', '31/02/2026;Apple;US0378331005;1;10', '29/02/2024;Apple;US0378331005;1;10'],
-  ])('signale la ligne physique et conserve le mouvement valide (%s)', (hdr, bad, good) => {
+  ])('signalez la ligne physique et conserve le mouvement valide (%s)', (hdr, bad, good) => {
     const r = parseCsvText([hdr, '', bad, good].join('\n'));
     expect(r.rows[0]).toEqual({ _skip: true, line: 3, invalidDate: '31/02/2026' });
     expect(r.rows[1].date).toBe('2024-02-29');

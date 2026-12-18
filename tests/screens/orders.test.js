@@ -60,7 +60,7 @@ describe('Écran Ordres et alertes', () => {
   const bind = () => { const el = { querySelector: () => null }; api.SCREEN_BIND.orders(el); return el; };
 
   describe('affichage', () => {
-    it('affiche les ordres et les alertes du mode courant uniquement', () => {
+    it('affichez les ordres et les alertes du mode courant uniquement', () => {
       store('real').saveOrders([order()]);
       store('demo').saveOrders([order({ id: 'o2', qty: 7 })]);
       const html = api.renderOrders();
@@ -92,7 +92,7 @@ describe('Écran Ordres et alertes', () => {
       expect(html).toContain('seuil à <b>+10,0 %</b>');
       expect(html).toContain('class="oa-icon" data-adel="x1"');
     });
-    it('signale les alertes déclenchées et les trie en premier', () => {
+    it('signalez les alertes déclenchées et les trie en premier', () => {
       store().saveAlerts([alert({ id: 'x1', price: 500 }), alert({ id: 'x2', price: 90 })]);
       const html = api.renderOrders();
       expect(html).toContain('Alertes de prix <span class="oa-count">2 · 1 déclenchée</span>');
@@ -179,7 +179,7 @@ describe('Écran Ordres et alertes', () => {
       dom.els['oa-exec-price'] = { value: price };
       dom.els['oa-exec-date'] = { value: '2026-11-21' };
     };
-    it('un achat ajoute le mouvement au compte, retire l\'ordre et rafraîchit', () => {
+    it('un achat ajoute le mouvement au compte, retirez l\'ordre et rafraîchit', () => {
       store().saveOrders([order()]);
       api.openOaExec('o1'); fillExec();
       api.oaExecute();
@@ -266,7 +266,7 @@ describe('Écran Ordres et alertes', () => {
       api.openOaOrder();
       expect(toasts).toEqual(['Aucune position sur laquelle passer un ordre']);
     });
-    it('enregistre un nouvel ordre limite dans le mode courant', () => {
+    it('enregistrez un nouvel ordre limite dans le mode courant', () => {
       fillOrderForm();
       dom.handlers['oa-order-submit'].click();
       const saved = store().read().orders;
@@ -289,7 +289,7 @@ describe('Écran Ordres et alertes', () => {
       expect(toasts.at(-1)).toBe('Quantité et prix limite requis');
       expect(store().read().orders).toHaveLength(0);
     });
-    it('modifie un ordre existant sans en créer un second et conserve sa date de création', () => {
+    it('modifiez un ordre existant sans en créer un second et conserve sa date de création', () => {
       store().saveOrders([order()]);
       api.openOaOrder('o1');
       expect(dom.els['oa-order-qty'].value).toBe(2);
@@ -303,7 +303,7 @@ describe('Écran Ordres et alertes', () => {
       expect(saved[0].createdAt).toBe(1700000000000);
       expect(toasts.at(-1)).toBe('Ordre modifié ✓');
     });
-    it('ne remplace pas des données corrompues en enregistrant un ordre', () => {
+    it('ne remplacez pas des données corrompues en enregistrant un ordre', () => {
       storage.setItem('patrimoine-orders-alerts-real', '{broken');
       fillOrderForm();
       dom.handlers['oa-order-submit'].click();
@@ -322,7 +322,7 @@ describe('Écran Ordres et alertes', () => {
     it('sans position ni titre suivi : s\'ouvre quand même, pour chercher un titre', () => {
       S.accounts = []; S.watchlist = [];
       api.openOaAlert();
-      expect(dom.els['oa-alert-tick'].innerHTML).toContain('cherche un titre');
+      expect(dom.els['oa-alert-tick'].innerHTML).toContain('cherchez un titre');
       expect(toasts).toEqual([]);
     });
     it('chaque titre proposé affiche sa devise ; le prix est demandé « en » cette devise', () => {
@@ -353,7 +353,7 @@ describe('Écran Ordres et alertes', () => {
       expect(calls.saved).toBe(1);
       expect(api.renderOrders()).toContain('<span class="oa-tick">NVDA · USD</span>');
     });
-    it('enregistre une alerte avec le nom du titre et le sens choisi', () => {
+    it('enregistrez une alerte avec le nom du titre et le sens choisi', () => {
       fillAlertForm({ dir: 'below' });
       dom.handlers['oa-alert-submit'].click();
       const [a] = store().read().alerts;

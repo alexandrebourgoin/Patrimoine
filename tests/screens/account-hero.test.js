@@ -12,7 +12,7 @@ describe('en-tête de l\'écran Compte', () => {
     expect(hero).not.toContain('Variation J');
     expect(hero).not.toContain('class="stat-row"');
   });
-  it('garde la valeur, le détail titres / liquidités, la carte Performance et l\'indice', () => {
+  it('gardez la valeur, le détail titres / liquidités, la carte Performance et l\'indice', () => {
     expect(hero).toContain('accHeroValHTML(acc)');
     expect(hero).toContain('de liquidités');
     expect(hero).toContain('accPerfCardHTML(acc,perf,sum)');

@@ -54,13 +54,13 @@ const ACCOUNT_TYPES = ACCOUNT_TYPE_GROUPS.flatMap(g => g.types);
 // jusqu'à ce que l'utilisateur choisisse un nouveau type ou décide de garder l'ancien (acc.keepType = le type gardé).
 // En cas de changement, l'ancien type est conservé dans acc.formerType.
 const ACC_RETIRED_HINTS: readonly [RegExp, string][] = [
-  [/à terme|a terme/i, "Pour des liquidités, choisis le livret qui correspond. Tu peux aussi garder ce type : sa valeur reste comptée dans les Liquidités."],
+  [/à terme|a terme/i, "Pour des liquidités, choisissez le livret qui correspond. Vous pouvez aussi garder ce type : sa valeur reste comptée dans les Liquidités."],
   [/scpi|immo/i, "Des parts de SCPI se suivent dans un compte-titres ou une assurance-vie ; un bien détenu en direct va dans le module Immobilier."],
-  [/métaux|metaux/i, "Des ETF ou ETC sur métaux se suivent dans un compte-titres. Tu peux aussi garder ce type : sa valeur reste comptée dans « Autres »."],
+  [/métaux|metaux/i, "Des ETF ou ETC sur métaux se suivent dans un compte-titres. Vous pouvez aussi garder ce type : sa valeur reste comptée dans « Autres »."],
 ];
 // Type absent de la liste proposée (donnée ancienne ou saisie libre)
 function accTypeRetired(type?: string) { return !!type && !ACCOUNT_TYPES.includes(type); }
-function accRetiredHint(type?: string) { const h = ACC_RETIRED_HINTS.find(([re]) => re.test(type || '')); return h ? h[1] : 'Choisis le type le plus proche dans la liste, ou garde celui-ci.'; }
+function accRetiredHint(type?: string) { const h = ACC_RETIRED_HINTS.find(([re]) => re.test(type || '')); return h ? h[1] : 'Choisissez le type le plus proche dans la liste, ou gardez celui-ci.'; }
 // Comptes à reclasser : type retiré, et l'utilisateur n'a pas choisi de le garder
 function accToReclassify<T extends AccountRuleInput>(accounts: readonly T[]) { return (accounts || []).filter(a => a && accTypeRetired(a.type) && a.keepType !== a.type); }
 // Applique un changement de type : retient l'ancien s'il était retiré, oublie le choix « garder »
@@ -90,7 +90,7 @@ function accTypeLimitError(accounts: readonly AccountRuleInput[], type: string, 
   if (!max || observer) return '';
   const n = (accounts || []).filter(a => a && a.id !== exceptId && !a.observer && a.type === type).length;
   if (n < max) return '';
-  return max === 1 ? `Un seul compte « ${type} » par personne : tu en as déjà un` : `Au plus ${max} comptes « ${type} » par personne (un PEL et un CEL)`;
+  return max === 1 ? `Un seul compte « ${type} » par personne : vous en avez déjà un` : `Au plus ${max} comptes « ${type} » par personne (un PEL et un CEL)`;
 }
 // Types en surnombre parmi les comptes existants → [{ type, count, max }]
 function accTypeLimitProblems(accounts: readonly AccountRuleInput[]) {
@@ -174,11 +174,11 @@ function allowedAssetTypes(accType?: string | null): string[] | null { return AC
 function assetTypeError(acc: Pick<AccountRuleInput, 'type'> | null | undefined, type: string, country?: string | null) {
   const accType = acc && acc.type;
   const ok = allowedAssetTypes(accType);
-  if (ok && !ok.length) return 'Pas de titres sur ce type de compte : saisis les versements, retraits et intérêts';
+  if (ok && !ok.length) return 'Pas de titres sur ce type de compte : saisissez les versements, retraits et intérêts';
   if (ok && !ok.includes(type)) return type === 'Crypto' ? 'Crypto interdite sur ce type de compte' : type + ' interdit sur ce type de compte';
   if (type === 'Action' && ACC_PEA_TYPES.includes(accType ?? '')) {
     const c = (country || '').trim().toLowerCase();
-    if (!c || c === 'inconnu') return 'PEA : indique le pays (France ou UE)';
+    if (!c || c === 'inconnu') return 'PEA : indiquez le pays (France ou UE)';
     if (!PEA_COUNTRIES.includes(c)) return 'PEA : actions européennes uniquement';
   }
   return '';

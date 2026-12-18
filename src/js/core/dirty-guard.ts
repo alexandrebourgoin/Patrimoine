@@ -46,7 +46,7 @@ function dirtyGuard(proceed: () => void) {
   const restore = () => { if (cancelBtn) cancelBtn.textContent = cancelTxt; };
   hide(true);
   if (cancelBtn) cancelBtn.textContent = 'Continuer la saisie';
-  openConfirm('Tu as commencé une saisie dans cette fenêtre. Abandonner sans enregistrer ?', () => {
+  openConfirm('Vous avez commencé une saisie dans cette fenêtre. Abandonner sans enregistrer ?', () => {
     restore(); hide(false); dgClean(sheet); proceed();
   }, 'Abandonner', () => { restore(); hide(false); });
   return true;

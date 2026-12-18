@@ -17,7 +17,7 @@ describe('livrets : types et règles', () => {
     expect(SV.SAVINGS_TYPES.filter(t => !R.ACCOUNT_TYPES.includes(t))).toEqual([]);
   });
   it('aucun titre sur un livret : toute position est refusée, passer un compte-titres en livret est bloqué s il a des titres', () => {
-    expect(R.assetTypeError({ type: 'LDDS' }, 'ETF')).toBe('Pas de titres sur ce type de compte : saisis les versements, retraits et intérêts');
+    expect(R.assetTypeError({ type: 'LDDS' }, 'ETF')).toBe('Pas de titres sur ce type de compte : saisissez les versements, retraits et intérêts');
     expect(R.assetTypeError({ type: 'Livret A' }, 'Cash')).not.toBe('');
     expect(R.accTypeViolations({ type: 'Compte-Titres Ordinaire', holdings: [{ ticker: 'CW8', type: 'ETF' }] }, 'Livret A')).toHaveLength(1);
     expect(R.assetTypeOptions('LEP', ['Action', 'ETF'], 'Action', false)).toEqual({ disabled: ['Action', 'ETF'], value: 'Action' });

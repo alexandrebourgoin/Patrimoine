@@ -89,7 +89,7 @@ describe('fetchFxRates', () => {
     expect(t.FX_RATES.AUTRE).toBeUndefined();
   });
 
-  it('demande aussi les devises réellement utilisées (CAD d\'un titre résolu en ligne)', async () => {
+  it('demandez aussi les devises réellement utilisées (CAD d\'un titre résolu en ligne)', async () => {
     const t = make({ accounts: [account([hold('ZZCAD', { currency: 'CAD' })])], route: fxRoute });
     await t.fetchFxRates();
     expect(decodeURIComponent(t.urls[0])).toContain('EURCAD=X');
@@ -373,7 +373,7 @@ describe('fetchTickerPrice (un titre)', () => {
     expect(h.currentPrice).toBe(100);
   });
 
-  it('crypto : passe par CoinGecko, jamais par le proxy Yahoo', async () => {
+  it('crypto : passez par CoinGecko, jamais par le proxy Yahoo', async () => {
     const h = hold('BTC', { type: 'Crypto', currency: 'USD' });
     const t = make({ accounts: [account([h])], route: u => (u.includes('coingecko') ? ok({ bitcoin: { usd: 61000 } }) : ko(500)) });
     await t.fetchTickerPrice('BTC', 'a1', h.id);
@@ -483,7 +483,7 @@ describe('resolveIsinOnline', () => {
 describe('historiques (Yahoo / CoinGecko)', () => {
   const ts = (iso) => Math.floor(new Date(iso + 'T12:00:00').getTime() / 1000);
 
-  it('_fetchYahooHistory : série ascendante [{d, c}], valeurs nulles ignorées, clôture ajustée prioritaire', async () => {
+  it('_fetchYahooHistory : série ascendante [{d, c}], valeurs nulles ignorées, clôturez ajustée prioritaire', async () => {
     const chart = { chart: { result: [{ timestamp: [ts('2024-03-02'), ts('2024-03-01'), ts('2024-03-03')],
       indicators: { adjclose: [{ adjclose: [12.123456, 10, null] }], quote: [{ close: [99, 99, 99] }] } }] } };
     const t = make({ route: () => ok(chart) });
@@ -519,7 +519,7 @@ describe('historiques (Yahoo / CoinGecko)', () => {
     expect(await make({ route: () => ok({}) })._fetchCryptoHistory('bitcoin')).toBeNull();
   });
 
-  it('fetchTickerHistory : enregistre la série (devise du titre) et le signale ; < 2 points → « Historique introuvable »', async () => {
+  it('fetchTickerHistory : enregistrez la série (devise du titre) et le signale ; < 2 points → « Historique introuvable »', async () => {
     const h = hold('MC');
     const good = { chart: { result: [{ timestamp: [ts('2024-03-01'), ts('2024-03-02')], indicators: { adjclose: [{ adjclose: [10, 11] }] } }] } };
     const t = make({ accounts: [account([h])], route: () => ok(good) });

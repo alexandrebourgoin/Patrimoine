@@ -72,7 +72,7 @@ describe('refreshMain', () => {
     u.refreshMain();
     expect(u.renderers.renderAnalysis).toHaveBeenCalledTimes(1);
   });
-  it('redessine accueil, comptes et analyse, met à jour les pastilles de la barre, enregistre en dernier', () => {
+  it('redessine accueil, comptes et analyse, met à jour les pastilles de la barre, enregistrez en dernier', () => {
     const t = make();
     t.refreshMain();
     expect(t.calls.filter(c => c[0] === 'render').map(c => c[1])).toEqual(['renderDash', 'renderComptes', 'renderAnalysis']);
@@ -218,7 +218,7 @@ describe('back', () => {
     expect(t.S.screen).toBe('dashboard');
     expect(t.renderers.renderDash).not.toHaveBeenCalled();
   });
-  it('parcours complet : accueil → comptes → compte → titre → retours successifs', () => {
+  it('parcourez complet : accueil → comptes → compte → titre → retours successifs', () => {
     const t = make();
     t.go('comptes', 'forward');
     t.go('account');

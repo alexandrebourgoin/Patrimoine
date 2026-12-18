@@ -190,7 +190,7 @@ function openFullImport(table: string[][]) {
   const st = _csvFullState();
   const readErr = _csvFullReadErrors();
   if (readErr.length && parsed.items.some(it => ['property', 'ploan', 'credit'].includes(it.nature)))
-    return toast(`Import impossible : ${readErr.join(' et ')} sur cet appareil. Restaure une sauvegarde d'abord.`);
+    return toast(`Import impossible : ${readErr.join(' et ')} sur cet appareil. Restaurez une sauvegarde d'abord.`);
   const plan = csvfPlan(parsed, st);
   _csvFull = { plan, table };   // table : pour recalculer le plan sur l'état du moment de l'import (voir _csvApplyFull)
   const S_ = plan.stats, total = Object.values(S_).reduce((a, b) => a + b, 0);
@@ -230,7 +230,7 @@ function _csvApplyFull() {
     if (!_csvFull) return;   // aperçu fermé entre-temps
     const table = _csvFull.table, fresh = csvfPlan(csvfParse(table), _csvFullState());
     const sig = (p: ReturnType<typeof csvfPlan>) => JSON.stringify([p.stats, p.errors.length, p.warnings.length, p.dups.length]);
-    if (sig(fresh) !== sig(shown)) { toast("Les données ont changé pendant l'aperçu : vérifie à nouveau"); openFullImport(table); return; }
+    if (sig(fresh) !== sig(shown)) { toast("Les données ont changé pendant l'aperçu : vérifiez à nouveau"); openFullImport(table); return; }
     const oldProps = imRead();
     if ((S_.properties || S_.loans) && !imSave(fresh.properties)) return;
     // Écriture en deux temps (biens puis crédits) : si la seconde échoue, on remet les biens comme avant, pas d'import à moitié fait
@@ -477,7 +477,7 @@ function confirmImport() {
   const notices = [];
   const badDates = _csvPendingRows.filter(r => r.invalidDate).length;
   if (badDates) notices.push(badDates === 1 ? 'Une ligne avec une date invalide sera ignorée.' : `${badDates} lignes avec une date invalide seront ignorées.`);
-  if (rejected.length) notices.push(`${rejected.length} titre${rejected.length>1?'s':''} à vérifier (règles du compte) : ${summary}. Ils sont importés quand même et signalés dans « À surveiller » : corrige ensuite leur type ou leur pays.`);
+  if (rejected.length) notices.push(`${rejected.length} titre${rejected.length>1?'s':''} à vérifier (règles du compte) : ${summary}. Ils sont importés quand même et signalés dans « À surveiller » : corrigez ensuite leur type ou leur pays.`);
   if (notices.length) { _csvShow(false); openConfirm(notices.join(' '), run, 'Importer', () => _csvShow(true)); }
   else run();
 }

@@ -131,13 +131,13 @@ describe('clics dans le tiroir', () => {
     t.drawerClick({ '#js-drawer-back': {} });
     expect(t.isEdit()).toBe(false); expect(t.html()).toContain('dr-title">Menu');
   });
-  it('« Sauvegarde » ferme le tiroir puis lance la sauvegarde', () => {
+  it('« Sauvegarde » ferme le tiroir puis lancez la sauvegarde', () => {
     const t = make({ withBackup: true }); t.openDrawer();
     t.drawerClick({ '#js-drawer-backup': {} });
     expect(t.els.drawer.classList.contains('show')).toBe(false);
     expect(t.names()).toEqual(['runBackup']);
   });
-  it('« Actualiser » : lance les cours et ferme, sans changer d\'écran', () => {
+  it('« Actualiser » : lancez les cours et fermez, sans changer d\'écran', () => {
     const t = make(); t.openDrawer(); t.row('refresh');
     expect(t.names()).toEqual(['fetchLivePrices']);
     expect(t.els.drawer.classList.contains('show')).toBe(false);
@@ -150,7 +150,7 @@ describe('clics dans le tiroir', () => {
     t.calls.length = 0; t.row('analysis'); expect(t.calls).toEqual([['go', 'analysis', 'forward']]);
     t.calls.length = 0; t.row('dca'); expect(t.calls).toEqual([['go', 'dca']]);
   });
-  it('« Masquer » : bascule la confidentialité, redessine les écrans et la barre, ferme le tiroir', () => {
+  it('« Masquer » : bascule la confidentialité, redessine les écrans et la barre, fermez le tiroir', () => {
     const t = make(); t.openDrawer(); t.row('privacy');
     expect(t.S.privacy).toBe(true);
     expect(t.calls.filter(c => c[0] === 'renderScreen')).toHaveLength(6);
@@ -177,7 +177,7 @@ describe('togglePrivacy', () => {
 describe('personnalisation de la barre du bas', () => {
   const edit = (s) => { const t = make(s); t.openDrawer(); t.drawerClick({ '#js-drawer-edit': {} }); return t; };
 
-  it('affiche les raccourcis choisis (n/5), puis ceux disponibles ; indique les bornes 3 et 5', () => {
+  it('affichez les raccourcis choisis (n/5), puis ceux disponibles ; indiquez les bornes 3 et 5', () => {
     const t = edit();
     expect(t.html()).toContain('(4/5)');
     expect(t.html()).toContain('entre 3 et 5');
@@ -245,7 +245,7 @@ describe('personnalisation de la barre du bas', () => {
     expect(t.S.navItems).toEqual(['dashboard', 'comptes', 'recherche']);
     expect(t.calls).toEqual([]);
   });
-  it('« Rétablir » : raccourcis par défaut, copie indépendante du modèle', () => {
+  it('« Rétablir » : raccourcis par défaut, copiez indépendante du modèle', () => {
     const t = edit({ S: { navItems: ['dca', 'orders', 'immo', 'stale', 'settings'] } });
     t.drawerClick({ '#js-drawer-edit': {} });
     t.drawerClick({ '#js-drawer-reset': {} });
@@ -255,7 +255,7 @@ describe('personnalisation de la barre du bas', () => {
     expect(t.NAV_DEFAULT).toHaveLength(4);
     expect(t.names()).toEqual(['saveSettings']);
   });
-  it('saveNavItems : mémorise, enregistre les réglages, redessine la barre ET le tiroir', () => {
+  it('saveNavItems : mémorise, enregistrez les réglages, redessine la barre ET le tiroir', () => {
     const t = make(); t.openDrawer(); t.els.drawer.innerHTML = 'périmé';
     t.saveNavItems(['dca', 'orders', 'immo']);
     expect(t.S.navItems).toEqual(['dca', 'orders', 'immo']);

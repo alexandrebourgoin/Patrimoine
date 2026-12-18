@@ -27,7 +27,7 @@ describe('répartition : pourcentages', () => {
     const w = D.dcaNormalizeWeights([33.333, 33.333, 33.334]);
     expect(sum(w)).toBe(100);
   });
-  it('accepte un total à 0,01 près, refuse au-delà', () => {
+  it('acceptez un total à 0,01 près, refuse au-delà', () => {
     expect(() => D.dcaNormalizeWeights([50, 49.995])).not.toThrow();
     expect(() => D.dcaNormalizeWeights([50, 49.98])).toThrow('Le total doit faire 100 %');
     expect(() => D.dcaNormalizeWeights([60, 60])).toThrow('Le total doit faire 100 %');
@@ -69,7 +69,7 @@ describe('ISIN', () => {
     for (const bad of ['MC', 'ie00b4l5y983', 'IE00B4L5Y98', 'IE00B4L5Y98X', '', null]) expect(D.dcaIsIsin(bad), String(bad)).toBe(false);
   });
   const lines = () => [{ ticker: 'IE00B4L5Y983', name: 'x', weight: 50, color: '#1' }, { ticker: 'MC', name: 'LVMH', weight: 50, color: '#2' }];
-  it('dcaResolveLine remplace la ligne, marque résolu, garde nom / symbole / devise', () => {
+  it('dcaResolveLine remplace la ligne, marque résolu, gardez nom / symbole / devise', () => {
     const r = D.dcaResolveLine(lines(), 0, { ticker: 'iwda', name: 'iShares', yahooSymbol: 'IWDA.AS', currency: 'EUR' });
     expect(r[0]).toMatchObject({ ticker: 'IWDA', name: 'iShares', resolved: true, yahooSymbol: 'IWDA.AS', currency: 'EUR', weight: 50 });
     expect(r[1].ticker).toBe('MC');
@@ -193,10 +193,10 @@ describe('validation du formulaire d\'un DCA', () => {
     ['sans nom', { name: ' ' }, 'Donne un nom au DCA'],
     ['fréquence inconnue', { freq: 'year' }, 'Choisis une fréquence'],
     ['jour du mois 32', { day: 32 }, 'Jour du mois entre 1 et 31'],
-    ['jour de semaine 8', { freq: 'week', day: 8 }, 'Choisis le jour de la semaine'],
-    ['date vide', { from: '' }, 'Indique une date de début valide'],
-    ['sans titre', { lines: [] }, 'Ajoute au moins un titre'],
-    ['titre vide', { lines: [{ ticker: '', accId: 'a1', amount: 10 }] }, 'Choisis le titre de chaque ligne'],
+    ['jour de semaine 8', { freq: 'week', day: 8 }, 'Choisissez le jour de la semaine'],
+    ['date vide', { from: '' }, 'Indiquez une date de début valide'],
+    ['sans titre', { lines: [] }, 'Ajoutez au moins un titre'],
+    ['titre vide', { lines: [{ ticker: '', accId: 'a1', amount: 10 }] }, 'Choisissez le titre de chaque ligne'],
     ['doublon sur le même compte', { lines: [{ ticker: 'MC', accId: 'a1', amount: 10 }, { ticker: 'MC', accId: 'a1', amount: 5 }] }, 'Un titre apparaît deux fois sur le même compte'],
     ['compte manquant', { lines: [{ ticker: 'MC', accId: '', amount: 10 }] }, 'Choisis le compte de chaque ligne'],
     ['compte supprimé', { lines: [{ ticker: 'MC', accId: 'zz', amount: 10 }] }, 'Choisis le compte de chaque ligne'],
@@ -242,9 +242,9 @@ describe('validation des objectifs', () => {
   const goal = { name: 'Apport', target: 1000, date: '2030-01-01' };
   it('objectif valide et erreurs', () => {
     expect(D.dcaGoalError(goal)).toBeNull();
-    expect(D.dcaGoalError({ ...goal, name: '' })).toBe("Donne un nom à l'objectif");
-    expect(D.dcaGoalError({ ...goal, target: NaN })).toBe('Indique un montant cible');
-    expect(D.dcaGoalError({ ...goal, date: '' })).toBe('Indique une date cible valide');
+    expect(D.dcaGoalError({ ...goal, name: '' })).toBe("Donnez un nom à l'objectif");
+    expect(D.dcaGoalError({ ...goal, target: NaN })).toBe('Indiquez un montant cible');
+    expect(D.dcaGoalError({ ...goal, date: '' })).toBe('Indiquez une date cible valide');
   });
 });
 
