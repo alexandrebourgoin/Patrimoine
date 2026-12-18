@@ -212,6 +212,15 @@ body.storage-error > #startup-error{display:block;max-width:32rem;margin:10vh au
 .syn-tm{position:relative;width:100%;aspect-ratio:1/.62;border-radius:10px;overflow:hidden}
 .syn-tm-b{position:absolute;box-sizing:border-box;border:2px solid var(--card);border-radius:10px;padding:8px;color:#0B0B0D;overflow:hidden;display:flex;flex-direction:column;gap:2px;font-size:11px;line-height:1.25}
 .syn-tm-b b{font-size:13px;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.syn-tm-b span{font-size:12px;font-weight:600;white-space:nowrap}
+/* Bloc trop petit pour son texte (12/12) : nom sur une ligne, puis sans nom, puis sans rien ; jamais de texte coupé.
+   Le bloc est son propre conteneur : les seuils portent sur sa zone de texte (bloc − 8 px de marge − 2 px de bordure). */
+.syn-tm-b{container-type:size}
+@container (max-height:48px){.syn-tm-b b{-webkit-line-clamp:1;overflow-wrap:normal;white-space:nowrap;text-overflow:ellipsis;display:block}}
+@container (max-height:32px){.syn-tm-b b{display:none}}
+/* Nom trop large pour son bloc (mesuré par js/screens/map-labels.ts) : masqué plutôt que coupé ; jamais de coupure au milieu d'un mot */
+.syn-tm-b b{overflow-wrap:normal}.syn-tm-noname b{display:none}
+@container (max-width:30px){.syn-tm-b span{font-size:10px;letter-spacing:-.3px}}
+@container (max-height:13px) or (max-width:17px){.syn-tm-b span{display:none}}
 .syn-legend{margin-top:12px}
 .syn-leg{display:flex;align-items:center;gap:8px;min-height:32px;font-size:13px}
 .syn-leg+.syn-leg{border-top:1px solid var(--border)}
