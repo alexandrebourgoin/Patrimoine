@@ -229,6 +229,7 @@ function wealthCardHTML(d: ReturnType<typeof analysisNow>) {
     <div class="t-label">Patrimoine net</div>
     <div class="wl-amount t-num">${masked(d.tot)}</div>
     <div class="t-sm">${debt > 0 ? 'dettes déduites' : 'aucune dette'}</div>
+    ${typeof householdChipsHTML === 'function' ? householdChipsHTML() : ''}
     <div class="syn-cells">
       ${cell('Financier', masked(w.financial), `${pctOf(w.financial)}${nAcc} compte${nAcc === 1 ? '' : 's'}`)}
       ${w.count ? cell('Immobilier', masked(w.property), `${pctOf(w.property)}${w.count} bien${w.count === 1 ? '' : 's'}`) : ''}
@@ -239,7 +240,8 @@ function wealthCardHTML(d: ReturnType<typeof analysisNow>) {
 }
 
 function renderAnalysis() {
-  const d=analysisNow();
+  // Vue Foyer : tout le haut de la Synthèse à 100 % (js/features/household.ts) ; sinon ma part
+  const d = typeof householdActive === 'function' && householdActive() ? withFullShares(analysisNow) : analysisNow();
   // Vide seulement sans aucun actif : un patrimoine net négatif (crédits supérieurs aux actifs) s'analyse quand même
   if(!(d.wealth.gross>0)) return `<div class="analysis-top anim">${renderTopBar('', navLabel('analysis'))}</div>
     <div style="text-align:center;padding:60px 20px;color:var(--text2)">
@@ -275,6 +277,7 @@ SCREEN_BIND.analysis = function (el, id) {
     el.querySelectorAll<HTMLElement>('[data-syn-map]').forEach(b => b.addEventListener('click', () => { _syn.map = b.dataset.synMap!; rer(); }));
     el.querySelector<HTMLElement>('#js-syn-chart')?.addEventListener('click', () => { S.synChart = synChartNext(synChartKind()); saveSettings(); rer(); });
     el.querySelectorAll<HTMLElement>('[data-syn-expo]').forEach(b => b.addEventListener('click', () => { _syn.expo = b.dataset.synExpo!; rer(); }));
+    if (typeof bindHousehold === 'function') bindHousehold(el, rer);   // bascule Ma part / Foyer (js/screens/household.ts)
     el.querySelectorAll<HTMLDivElement>('[data-syn-acc]').forEach(b => b.addEventListener('click', () => { S.accountId = b.dataset.synAcc!; go('account'); }));
     if (typeof bindFire === 'function') bindFire(el, rer);   // indépendance financière (js/screens/fire.ts)
     el.querySelector<HTMLDetailsElement>('#syn-proj')?.addEventListener('toggle', e => { _syn.proj = (e.target as HTMLDetailsElement).open; });

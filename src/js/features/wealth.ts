@@ -28,9 +28,19 @@ interface WealthAccount {
 type WealthAllocation = Record<string, number>;
 
 
+// Vue « Foyer » (js/features/household.ts) : comptes joints, biens et crédits partagés comptés à 100 %, pour l'AFFICHAGE seulement.
+// withFullShares(fn) l'active le temps d'un calcul SYNCHRONE puis la retire : les snapshots de l'historique, les performances
+// et tout calcul fait hors de fn restent à MA part.
+let _wealthFull = false;
+function withFullShares<T>(fn: () => T): T {
+  const prev = _wealthFull; _wealthFull = true;
+  try { return fn(); } finally { _wealthFull = prev; }
+}
+
 // Part détenue d'un compte (0 à 1) : acc.share en % (compte joint à 50 %…), 100 % par défaut. Les montants du compte restent à 100 %.
 // Un type qui ne peut pas être détenu à plusieurs (PEA, livrets…) compte toujours à 100 % (accJointAllowed : account-rules.ts)
 function accShare(acc: Pick<WealthAccount, 'type' | 'share'>) {
+  if (_wealthFull) return 1;
   if (typeof accJointAllowed === 'function' && !accJointAllowed(acc.type)) return 1;
   const s = Number(acc.share); return s > 0 && s <= 100 ? s / 100 : 1;
 }
@@ -51,9 +61,9 @@ function wealthBreakdown(accounts: readonly WealthAccount[], properties: readonl
   // Toujours MA PART : comptes × part détenue, biens × part de propriété, crédits × part de dette (E04, E05)
   const financial = financialWealth(accounts);
   const list = wealthProperties(properties, today);
-  const property = list.reduce((s, x) => s + x.c.myValue, 0);
-  const debt = list.reduce((s, x) => s + x.c.myDebt, 0);
-  const otherDebt = credits.length ? creditTotals(credits, today).myRemaining : 0;
+  const property = list.reduce((s, x) => s + (_wealthFull ? x.c.value : x.c.myValue), 0);
+  const debt = list.reduce((s, x) => s + (_wealthFull ? x.c.debt : x.c.myDebt), 0);
+  const otherDebt = credits.length ? creditTotals(credits, today)[_wealthFull ? 'remaining' : 'myRemaining'] : 0;
   return { financial, property, debt, otherDebt, count: list.length, credits: credits.length, gross: financial + property, net: financial + property - debt - otherDebt };
 }
 

@@ -22,6 +22,7 @@ function renderDash() {
     <div class="wealth-card anim">
     <div class="wealth-label">Patrimoine net</div>
     ${wealthDisplay}
+    ${typeof householdHomeLineHTML === 'function' ? householdHomeLineHTML() : ''}
     ${ns?netVarHTML(ns):''}
     ${homeReadWarningsHTML()}
     ${S.lastPriceUpdate?`<div style="font-size:10px;color:rgba(255,255,255,.4);margin-top:8px">Cours · ${timeSince(S.lastPriceUpdate)}</div>`:''}
