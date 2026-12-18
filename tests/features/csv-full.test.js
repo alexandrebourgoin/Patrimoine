@@ -78,7 +78,7 @@ describe('import', () => {
     ]);
     expect(p.errors).toEqual([]);
     expect(p.dups).toEqual([]);
-    expect(p.stats).toEqual({ accounts: 1, tx: 4, flows: 2, adj: 1, properties: 1, loans: 2, credits: 1 });
+    expect(p.stats).toEqual({ accounts: 1, tx: 4, flows: 2, adj: 1, properties: 1, loans: 2, credits: 1, prices: 0, symbols: 0 });
     const a = p.accounts[0];
     expect(a).toMatchObject({ name: 'CTO Degiro', type: 'Compte-Titres Ordinaire', bank: 'Degiro', currency: 'EUR', startDate: '2024-01-02' });
     expect(a.cashflows.map(c => [c.type, c.amount, c.ccy, c.note])).toEqual([['DEP', 10000, 'EUR', 'virement'], ['WIT', 500, 'EUR', '']]);
@@ -221,7 +221,7 @@ describe('export puis réimport', () => {
     const p = source();
     const again = F.csvfPlan(F.csvfParse(F.csvfTable(F.csvfExport(p).text)), st({ accounts: p.accounts, properties: p.properties, credits: p.credits }));
     expect(again.errors).toEqual([]);
-    expect(again.stats).toEqual({ accounts: 0, tx: 0, flows: 0, adj: 0, properties: 0, loans: 0, credits: 0 });
+    expect(again.stats).toEqual({ accounts: 0, tx: 0, flows: 0, adj: 0, properties: 0, loans: 0, credits: 0, prices: 0, symbols: 0 });
     expect(again.dups).toHaveLength(9);
     expect(strip(again.accounts)).toEqual(strip(p.accounts));
   });
