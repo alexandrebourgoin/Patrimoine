@@ -13,12 +13,18 @@ function burgerBtnHTML() {
   return `<div id="js-burger-btn" class="top-btn tap" title="Menu${_n?` — ${_n} point${_n>1?'s':''} important${_n>1?'s':''} dans l'assistant`:''}" style="position:relative"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>${_n?`<span class="assistant-badge">${_n>9?'9+':_n}</span>`:''}</div>`;
 }
 
+// Bouton « ? » : ouvre le guide sur la rubrique de l'écran affiché (écouteur délégué plus bas ; js/screens/guide.ts)
+function helpBtnHTML() {
+  return `<button type="button" class="top-btn tap help-btn" aria-label="Aide sur cet écran" title="Aide">?</button>`;
+}
+
 // title : nom de l'écran principal (navLabel) ; l'Accueil garde « Mon patrimoine », nom de l'application.
 function renderTopBar(extraBtns='', title='Mon patrimoine') {
   return `<div class="top-bar">
     <div class="top-bar-title">${title}</div>
     <div class="row gap8">
       ${extraBtns}
+      ${helpBtnHTML()}
       ${burgerBtnHTML()}
     </div>
   </div>`;
@@ -28,14 +34,14 @@ function renderTopBar(extraBtns='', title='Mon patrimoine') {
 // barre du bas, comme aux écrans principaux : nom du module (navLabel) + burger, pas de « Retour » (le retour Android reste).
 // subtitle : texte déjà échappé, facultatif.
 function moduleBarHTML(key: string, subtitle='') {
-  return `<div class="top-bar"><div class="top-bar-title">${navLabel(key)}</div><div class="row gap8">${burgerBtnHTML()}</div></div>${subtitle ? `<div class="module-sub">${subtitle}</div>` : ''}`;
+  return `<div class="top-bar"><div class="top-bar-title">${navLabel(key)}</div><div class="row gap8">${helpBtnHTML()}${burgerBtnHTML()}</div></div>${subtitle ? `<div class="module-sub">${subtitle}</div>` : ''}`;
 }
 
 // ── BARRE « RETOUR » commune aux écrans de détail (compte, fiche titre, fiche d'un bien…) : lien retour à gauche, menu burger à droite ──
 // label : texte déjà échappé par l'appelant (ex. esc(acc.name)).
 const _SVG_BACK = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>`;
 function backBarHTML(label='Retour') {
-  return `<div class="back-bar"><div class="back tap" id="js-back">${_SVG_BACK} ${label}</div>${burgerBtnHTML()}</div>`;
+  return `<div class="back-bar"><div class="back tap" id="js-back">${_SVG_BACK} ${label}</div><div class="row gap8">${helpBtnHTML()}${burgerBtnHTML()}</div></div>`;
 }
 
 // ═══════════════════════════════════════════════
@@ -180,7 +186,8 @@ function renderDrawer() {
       ${[...NAV_SCREENS, 'dca', 'orders', 'stale', 'immo', 'profile'].map(k=>drawerRow(k)).join('')}
       <div class="dr-sep"></div>
       <div class="dr-row" id="js-drawer-edit"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span class="dr-lbl">Personnaliser la barre du bas</span></div>
-      ${typeof drawerBackupRow === 'function' ? drawerBackupRow() : ''}`;
+      ${typeof drawerBackupRow === 'function' ? drawerBackupRow() : ''}
+      ${typeof openGuide === 'function' ? `<div class="dr-row" id="js-drawer-guide"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/></svg><span class="dr-lbl">Guide de l'application</span></div>` : ''}`;
   } else {
     const sel = S.navItems.filter(k => NAV_CATALOG[k]);
     const rest = Object.keys(NAV_CATALOG).filter(k => !sel.includes(k));
@@ -227,6 +234,7 @@ document.getElementById('drawer')!.addEventListener('click', e => {
   if ((e.target as Element).closest<HTMLElement>('#js-drawer-close')) { closeDrawer(); return; }
   if ((e.target as Element).closest<HTMLElement>('#js-drawer-edit'))  { _drawerEdit = true;  renderDrawer(); return; }
   if ((e.target as Element).closest<HTMLElement>('#js-drawer-backup')) { closeDrawer(); runBackup(); return; }   // js/features/backup.js
+  if ((e.target as Element).closest<HTMLElement>('#js-drawer-guide'))  { closeDrawer(); openGuide(); return; }   // js/screens/guide.ts
   if ((e.target as Element).closest<HTMLElement>('#js-drawer-back'))  { _drawerEdit = false; renderDrawer(); return; }
   if ((e.target as Element).closest<HTMLElement>('#js-drawer-reset')) { saveNavItems(NAV_DEFAULT.slice()); return; }
   const mv = (e.target as Element).closest<HTMLElement>('[data-dmove]');
@@ -251,7 +259,11 @@ document.getElementById('drawer')!.addEventListener('click', e => {
   }
 });
 // Ouverture depuis le bouton ☰ (présent dans la barre du haut de chaque écran principal)
-document.addEventListener('click', e => { if ((e.target as Element).closest<HTMLElement>('#js-burger-btn')) openDrawer(); });
+document.addEventListener('click', e => {
+  const t = e.target as Element;
+  if (t.closest<HTMLElement>('#js-burger-btn')) openDrawer();
+  else if (t.closest<HTMLElement>('.help-btn') && typeof openGuide === 'function') openGuide();   // « ? » : guide de l'écran affiché
+});
 
 // ═══════════════════════════════════════════════
 // BOTTOM NAV
