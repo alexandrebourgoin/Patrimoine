@@ -253,6 +253,7 @@ function renderAnalysis() {
   return `<div class="analysis-top anim">${renderTopBar(synChartBtnHTML(), navLabel('analysis'))}</div>
   ${wealthCardHTML(d)}
   ${synMapHTML(d)}
+  ${typeof synDividendsHTML === 'function' ? synDividendsHTML() : ''}
   ${synExpoHTML(d)}
   ${synTargetsHTML(d)}
   <details class="syn-fold" id="syn-proj"${_syn.proj ? ' open' : ''}><summary><span><b>Projection et objectifs</b><br><span class="t-sm">${projSub}</span></span></summary>${proj}</details>`;
