@@ -190,17 +190,17 @@ describe('validation du formulaire d\'un DCA', () => {
   const accounts = [{ id: 'a1' }, { id: 'a2' }];
   it('DCA valide', () => expect(D.dcaProgramError(prog(), accounts)).toBeNull());
   it.each([
-    ['sans nom', { name: ' ' }, 'Donne un nom au DCA'],
-    ['fréquence inconnue', { freq: 'year' }, 'Choisis une fréquence'],
+    ['sans nom', { name: ' ' }, "Donnez un nom à l'investissement programmé"],
+    ['fréquence inconnue', { freq: 'year' }, 'Choisissez une fréquence'],
     ['jour du mois 32', { day: 32 }, 'Jour du mois entre 1 et 31'],
     ['jour de semaine 8', { freq: 'week', day: 8 }, 'Choisissez le jour de la semaine'],
     ['date vide', { from: '' }, 'Indiquez une date de début valide'],
     ['sans titre', { lines: [] }, 'Ajoutez au moins un titre'],
     ['titre vide', { lines: [{ ticker: '', accId: 'a1', amount: 10 }] }, 'Choisissez le titre de chaque ligne'],
     ['doublon sur le même compte', { lines: [{ ticker: 'MC', accId: 'a1', amount: 10 }, { ticker: 'MC', accId: 'a1', amount: 5 }] }, 'Un titre apparaît deux fois sur le même compte'],
-    ['compte manquant', { lines: [{ ticker: 'MC', accId: '', amount: 10 }] }, 'Choisis le compte de chaque ligne'],
-    ['compte supprimé', { lines: [{ ticker: 'MC', accId: 'zz', amount: 10 }] }, 'Choisis le compte de chaque ligne'],
-    ['montant nul', { lines: [{ ticker: 'MC', accId: 'a1', amount: 0 }] }, 'Indique un montant pour chaque ligne'],
+    ['compte manquant', { lines: [{ ticker: 'MC', accId: '', amount: 10 }] }, 'Choisissez le compte de chaque ligne'],
+    ['compte supprimé', { lines: [{ ticker: 'MC', accId: 'zz', amount: 10 }] }, 'Choisissez le compte de chaque ligne'],
+    ['montant nul', { lines: [{ ticker: 'MC', accId: 'a1', amount: 0 }] }, 'Indiquez un montant pour chaque ligne'],
   ])('refuse : %s', (_, over, msg) => expect(D.dcaProgramError(prog(over), accounts)).toBe(msg));
   it('le même titre sur deux comptes différents est accepté', () => {
     expect(D.dcaProgramError(prog({ lines: [{ ticker: 'MC', accId: 'a1', amount: 10 }, { ticker: 'MC', accId: 'a2', amount: 5 }] }), accounts)).toBeNull();
@@ -215,18 +215,18 @@ describe('dcaDataError : données enregistrées (v2)', () => {
   it('données complètes valides', () => expect(D.dcaDataError({ v: 2, programs: [prog({ pauses: [{ from: '2026-03-01', to: '2026-04-01' }], until: '2027-01-01' })], goals: [goal()], projection: { rl: 2, rr: 7 } })).toBeNull());
   it.each([
     ['chaîne', 'x', 'format inattendu'], ['tableau', [], 'format inattendu'],
-    ['DCA non liste', { programs: 'x' }, 'liste des DCA attendue'], ['objectifs non liste', { goals: {} }, 'liste des objectifs attendue'],
-    ['DCA nul', { programs: [null] }, 'DCA n°1 invalide'],
-    ['sans identifiant', { programs: [prog({ id: '' })] }, 'DCA n°1 : identifiant invalide'],
-    ['fréquence inconnue', { programs: [prog({ freq: 'x' })] }, 'DCA n°1 : fréquence invalide'],
-    ['jour de semaine 9', { programs: [prog({ freq: 'week', day: 9 })] }, 'DCA n°1 : jour invalide'],
-    ['date impossible', { programs: [prog({ from: '2026-02-31' })] }, 'DCA n°1 : date de début invalide'],
-    ['fin impossible', { programs: [prog({ until: 'x' })] }, 'DCA n°1 : date de fin invalide'],
-    ['sans titre', { programs: [prog({ lines: [] })] }, 'DCA n°1 : aucun titre'],
-    ['montant négatif', { programs: [prog({ lines: [{ ticker: 'MC', amount: -1 }] })] }, 'DCA n°1 : ligne invalide'],
-    ['pause abîmée', { programs: [prog({ pauses: [{ from: 'x' }] })] }, 'DCA n°1 : pause invalide'],
-    ['échéances abîmées', { programs: [prog({ done: [] })] }, 'DCA n°1 : échéances invalides'],
-    ['second DCA invalide', { programs: [prog(), prog({ id: 'p2', freq: 'x' })] }, 'DCA n°2 : fréquence invalide'],
+    ['DCA non liste', { programs: 'x' }, 'liste des investissements programmés attendue'], ['objectifs non liste', { goals: {} }, 'liste des objectifs attendue'],
+    ['DCA nul', { programs: [null] }, 'Investissement programmé n°1 invalide'],
+    ['sans identifiant', { programs: [prog({ id: '' })] }, 'Investissement programmé n°1 : identifiant invalide'],
+    ['fréquence inconnue', { programs: [prog({ freq: 'x' })] }, 'Investissement programmé n°1 : fréquence invalide'],
+    ['jour de semaine 9', { programs: [prog({ freq: 'week', day: 9 })] }, 'Investissement programmé n°1 : jour invalide'],
+    ['date impossible', { programs: [prog({ from: '2026-02-31' })] }, 'Investissement programmé n°1 : date de début invalide'],
+    ['fin impossible', { programs: [prog({ until: 'x' })] }, 'Investissement programmé n°1 : date de fin invalide'],
+    ['sans titre', { programs: [prog({ lines: [] })] }, 'Investissement programmé n°1 : aucun titre'],
+    ['montant négatif', { programs: [prog({ lines: [{ ticker: 'MC', amount: -1 }] })] }, 'Investissement programmé n°1 : ligne invalide'],
+    ['pause abîmée', { programs: [prog({ pauses: [{ from: 'x' }] })] }, 'Investissement programmé n°1 : pause invalide'],
+    ['échéances abîmées', { programs: [prog({ done: [] })] }, 'Investissement programmé n°1 : échéances invalides'],
+    ['second DCA invalide', { programs: [prog(), prog({ id: 'p2', freq: 'x' })] }, 'Investissement programmé n°2 : fréquence invalide'],
     ['objectif sans nom', { goals: [goal({ name: undefined })] }, 'objectif n°1 : identifiant ou nom invalide'],
     ['objectif cible nulle', { goals: [goal({ target: 0 })] }, 'objectif n°1 : montant cible invalide'],
     ['projection nulle', { projection: null }, 'hypothèses de projection invalides'],

@@ -110,7 +110,7 @@ function _oaDcaSection() {
   if (typeof dcaDueList !== 'function' || !S.dca) return '';
   const today = _dcaToday(), due = dcaDueList(S.dca.programs, today);
   if (!due.length) return '';
-  return `<div class="oa-sec"><div class="oa-h">Échéances DCA <span class="oa-count">${due.length}</span></div><button class="oa-add" data-odca="1">Voir les DCA</button></div>
+  return `<div class="oa-sec"><div class="oa-h">Investissements programmés <span class="oa-count">${due.length}</span></div><button class="oa-add" data-odca="1">Tout voir</button></div>
     <div class="oa-dca">${due.map(x => dcaDueCardHTML(x, today)).join('')}</div>`;
 }
 function renderOrders() {
@@ -143,7 +143,7 @@ function renderOrders() {
     ${orphanNote}${rows.map(({ o, r }) => _oaOrderCard(o, r)).join('') || '<div class="oa-empty">Aucun ordre en cours.</div>'}
     ${_oaSec('Alertes de prix', nHit ? `${alerts.length} · ${plural(nHit, 'déclenchée')}` : alerts.length, 'data-anew', 'Alerte')}
     ${alerts.map(_oaAlertCard).join('') || '<div class="oa-empty">Aucune alerte.</div>'}
-    <div class="oa-note">Ordres limites passés chez ton courtier : « Exécuté ✓ » ajoute le mouvement au compte. Alertes vérifiées à l'ouverture de l'écran et à chaque actualisation des cours (pas quand l'appli est fermée). La pastille additionne les ordres en cours, les alertes déclenchées et les DCA à valider.</div>
+    <div class="oa-note">Ordres limites passés chez votre courtier : « Exécuté ✓ » ajoute le mouvement au compte. Alertes vérifiées à l'ouverture de l'écran et à chaque actualisation des cours (pas quand l'appli est fermée). La pastille additionne les ordres en cours, les alertes déclenchées et les investissements programmés à valider.</div>
   </div>`;
 }
 

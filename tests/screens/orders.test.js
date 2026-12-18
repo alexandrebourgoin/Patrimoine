@@ -114,12 +114,12 @@ describe('Écran Ordres et alertes', () => {
 
   describe('échéances DCA', () => {
     it('section absente sans échéance ; présente, en tête, avec les cartes de l\'écran DCA', () => {
-      expect(api.renderOrders().includes('Échéances DCA')).toBe(false);
+      expect(api.renderOrders().includes('<div class="oa-h">Investissements programmés')).toBe(false);
       due = [{ p: { id: 'd1' }, d: ['2026-11-20'] }, { p: { id: 'd2' }, d: ['2026-11-21'] }];
       const html = api.renderOrders();
-      expect(html).toContain('Échéances DCA <span class="oa-count">2</span>');
+      expect(html).toContain('Investissements programmés <span class="oa-count">2</span>');
       expect(html).toContain('<DUE d1><DUE d2>');
-      expect(html.indexOf('Échéances DCA')).toBeLessThan(html.indexOf('Ordres en cours'));
+      expect(html.indexOf('<div class="oa-h">Investissements programmés')).toBeLessThan(html.indexOf('Ordres en cours'));
     });
     it('« C\'est fait » ouvre la validation du DCA ; « Voir les DCA » ouvre le module', () => {
       const el = bind();
