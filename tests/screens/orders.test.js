@@ -281,7 +281,7 @@ describe('Écran Ordres et alertes', () => {
     it('n\'ouvre pas le formulaire sans compte éligible (les comptes observateurs sont exclus)', () => {
       S.accounts[0].observer = true;
       api.openOaOrder();
-      expect(toasts).toEqual(['Aucune position sur laquelle passer un ordre']);
+      expect(toasts).toEqual(['Aucun compte sur lequel passer un ordre']);
     });
     it('enregistrez un nouvel ordre limite dans le mode courant', () => {
       fillOrderForm();

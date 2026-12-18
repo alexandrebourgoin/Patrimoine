@@ -36,9 +36,12 @@ const _oaId = (v: unknown): v is string => typeof v === 'string' && v !== '';
 const _oaOptTime = (v: unknown) => v === undefined || (typeof v === 'number' && Number.isFinite(v));
 
 // Un ordre : { id, accId, holdId, type:'BUY'|'SELL', qty>0, limit>0, createdAt?, updatedAt? }
+// ou, pour un titre pas encore détenu, sec: { ticker, name?, ccy?, type?, country?, sector? } à la place de holdId (achat seulement)
 function oaValidOrder(o: unknown): o is StoredLimitOrder {
+  const sec = _oaRecord(o) ? o.sec : undefined;
+  const secOk = _oaRecord(sec) && typeof sec.ticker === 'string' && sec.ticker.trim() !== '' && (o as Record<string, unknown>).type === 'BUY';
   return _oaRecord(o)
-    && _oaId(o.id) && (_oaId(o.accId) || typeof o.accId === 'number') && (_oaId(o.holdId) || typeof o.holdId === 'number')
+    && _oaId(o.id) && (_oaId(o.accId) || typeof o.accId === 'number') && (_oaId(o.holdId) || typeof o.holdId === 'number' || secOk)
     && (o.type === 'BUY' || o.type === 'SELL') && _oaPositive(o.qty) && _oaPositive(o.limit)
     && _oaOptTime(o.createdAt) && _oaOptTime(o.updatedAt);
 }
