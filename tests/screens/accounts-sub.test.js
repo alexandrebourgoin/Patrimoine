@@ -35,3 +35,13 @@ describe('Livret A et LDDS : mêmes informations, taux saisi ou non', () => {
     expect(B.accListSub({ type: 'LDDS', holdings: [], rate: 1.7 })).toBe('1,7 %');
   });
 });
+
+describe('liste des comptes : 2e pilier (12/12)', () => {
+  const C = loadClassic('js/screens/accounts.ts', {
+    globals: { SCREEN_BIND: {}, ACCOUNT_TYPE_INFO: { '2e pilier (LPP)': {} }, isSavingsAccount: () => true, isLppType: t => t === '2e pilier (LPP)' },
+    exports: ['accListSub'],
+  });
+  it('affichez « 2e pilier (LPP) », pas « Livret »', () => {
+    expect(C.accListSub({ type: '2e pilier (LPP)', holdings: [], bank: 'CPEG' })).toBe('2e pilier (LPP) · CPEG');
+  });
+});

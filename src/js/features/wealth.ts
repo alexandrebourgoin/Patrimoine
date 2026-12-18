@@ -66,6 +66,8 @@ function accPocket(acc: Pick<WealthAccount, 'type'>) {
   if (/crypto/.test(t)) return 'Crypto';
   if (/scpi|immo/.test(t)) return 'Immobilier';
   if (/métaux|metaux/.test(t)) return 'Autres';
+  // 2e pilier suisse et libre passage : avoir de retraite bloqué, ni liquidité ni placement en Bourse (js/features/lpp.ts)
+  if (/\blpp\b|2e pilier|libre passage/.test(t)) return 'Prévoyance';
   if (/pea|titres|assurance|retraite|\bper\b|épargne salariale|pee|perco|pilier/.test(t)) return 'Bourse';
   return 'Autres';
 }
@@ -102,8 +104,8 @@ function analysisData<A extends WealthAccount>(
     _wAdd(byPocket, pk, (a.value || 0) * k - fe);
     if (fe) _wAdd(byPocket, 'Fonds euros', fe);
     _wAdd(byAccType, a.type || 'Autre', (a.value || 0) * k);
-    const cash = cashOf(a) * k;
-    if (cash) { _wAdd(byAsset, 'Cash', cash); _wAdd(byRaw, 'Cash', cash); _wAdd(byCcy, a.currency || appCcy, cash); }
+    const cash = cashOf(a) * k, cashKey = pk === 'Prévoyance' ? 'Prévoyance' : 'Cash';   // l'avoir LPP n'est pas du cash disponible
+    if (cash) { _wAdd(byAsset, cashKey, cash); _wAdd(byRaw, cashKey, cash); _wAdd(byCcy, a.currency || appCcy, cash); }
     (a.holdings || []).forEach(h => {
       const hv = Number(h.valueRef ?? h.value) * k;
       const crypto = h.type === 'Crypto' || pk === 'Crypto';

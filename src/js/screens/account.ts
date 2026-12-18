@@ -513,6 +513,7 @@ SCREEN_BIND.account = function (el, id) {
 
     el.querySelector<HTMLDivElement>('#js-add-hold')?.addEventListener('click',()=>openPosModal(acc.id));
     if(typeof bindWalletCard==='function') bindWalletCard(el,acc);   // adresses crypto suivies (js/screens/wallet.js)
+    if(typeof bindLppCard==='function') bindLppCard(el,acc);   // certificat de prévoyance d'un 2e pilier (js/screens/lpp.ts)
 
     // Cashflows button
     el.querySelector<HTMLDivElement>('#js-cf-btn')?.addEventListener('click',()=>openCfModal(acc.id));

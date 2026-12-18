@@ -8,7 +8,9 @@ function accListSub(a: AppAccount, hideBank: boolean) {
   const savings = typeof isSavingsAccount === 'function' && isSavingsAccount(a) && !(a.holdings || []).length;
   // Livret : son taux (saisi, sinon réglementé : Livret A et LDDS affichent la même chose)
   const rate = savings && typeof savingsRate === 'function' ? savingsRate(a).rate : (a.rate != null ? +a.rate : null);
-  const what = savings ? (rate != null ? `${String(rate).replace('.', ',')} %` : a.type === 'Compte courant' ? 'Compte courant' : 'Livret')   // un compte courant n'est pas un « livret »
+  // 2e pilier, libre passage : leur type, pas « Livret » (js/features/lpp.ts)
+  const what = typeof isLppType === 'function' && isLppType(a.type) ? a.type
+    : savings ? (rate != null ? `${String(rate).replace('.', ',')} %` : a.type === 'Compte courant' ? 'Compte courant' : 'Livret')   // un compte courant n'est pas un « livret »
     : (n => `${n} valeur${n > 1 ? 's' : ''}`)((typeof openHoldings === 'function' ? openHoldings(a.holdings) : a.holdings).length);   // positions soldées non comptées
   return [known ? '' : (a.type || ''), what, hideBank ? '' : a.bank || ''].filter(Boolean).join(' · ');
 }
@@ -27,7 +29,7 @@ function accGroup(a: AppAccount) {
   const t = (a.type || '').toLowerCase();
   if (/courant/.test(t)) return 'courant';
   if (/\b(livret|ldds|lep|pel|cel)\b|à terme|épargne suisse/.test(t)) return 'livret';
-  if (/assurance|pilier|retraite|\bper\b|épargne salariale/.test(t)) return 'retraite';
+  if (/assurance|pilier|libre passage|retraite|\bper\b|épargne salariale/.test(t)) return 'retraite';
   return 'bourse';
 }
 // Total d'un groupe (ma part, hors observateurs) et part du financier

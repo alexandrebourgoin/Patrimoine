@@ -23,7 +23,7 @@ interface AccountRuleInput extends Pick<WealthAccount, 'type' | 'observer'> {
 // tone : couleur de la catégorie dans le choix du type (variables CSS --tp-<tone>, js/modals/type-picker.ts).
 const ACCOUNT_TYPE_GROUPS = [
   { label: 'Bourse et crypto', tone: 'bourse', types: ["Compte-Titres Ordinaire", "Plan d'Épargne en Actions (PEA)", "PEA-PME", "Crypto / Exchange"] },
-  { label: 'Assurance-vie et retraite', tone: 'retraite', types: ["Assurance-Vie", "Plan d'Épargne Retraite (PER)", "Épargne salariale (PEE / PERCO)", "Pilier 3a"] },
+  { label: 'Assurance-vie et retraite', tone: 'retraite', types: ["Assurance-Vie", "Plan d'Épargne Retraite (PER)", "Épargne salariale (PEE / PERCO)", "Pilier 3a", "2e pilier (LPP)", "Libre passage"] },
   { label: 'Comptes courants', tone: 'courant', types: ["Compte courant"] },
   { label: 'Livrets', tone: 'livret', types: ["Compte épargne Suisse", "Livret A", "LDDS", "LEP", "Livret Jeune", "PEL / CEL"] },
 ];
@@ -38,6 +38,8 @@ const ACCOUNT_TYPE_INFO: Record<string, { short: string; abbr: string; sub: stri
   "Plan d'Épargne Retraite (PER)": { short: 'PER', abbr: 'PER', sub: "Plan d'épargne retraite" },
   "Épargne salariale (PEE / PERCO)": { short: 'PEE / PERCO', abbr: 'PEE', sub: 'Épargne salariale' },
   "Pilier 3a": { short: 'Pilier 3a', abbr: '3a', sub: 'Prévoyance suisse' },
+  "2e pilier (LPP)": { short: '2e pilier', abbr: 'LPP', sub: 'Caisse de pension suisse' },
+  "Libre passage": { short: 'Libre passage', abbr: 'LP', sub: 'Avoir LPP entre deux emplois' },
   "Compte courant": { short: 'Compte courant', abbr: 'CC', sub: 'Compte de dépôt, solde et mouvements' },
   "Compte épargne Suisse": { short: 'Épargne Suisse', abbr: 'CH', sub: "Compte d'épargne en Suisse, en CHF" },
   "Livret A": { short: 'Livret A', abbr: 'A', sub: 'Livret réglementé' },
@@ -101,7 +103,7 @@ function accTypeLimitProblems(accounts: readonly AccountRuleInput[]) {
 // Nom proposé quand on n'en saisit pas : nom court du type, suivi de la banque, numéroté s'il existe déjà (« Compte-titres 2 »)
 const ACC_DEFAULT_NAMES: Record<string, string> = {
   "Compte-Titres Ordinaire": 'Compte-titres', "Plan d'Épargne en Actions (PEA)": 'PEA', "PEA-PME": 'PEA-PME', "Crypto / Exchange": 'Crypto',
-  "Assurance-Vie": 'Assurance-vie', "Plan d'Épargne Retraite (PER)": 'PER', "Épargne salariale (PEE / PERCO)": 'Épargne salariale', "Pilier 3a": '3e pilier',
+  "Assurance-Vie": 'Assurance-vie', "Plan d'Épargne Retraite (PER)": 'PER', "Épargne salariale (PEE / PERCO)": 'Épargne salariale', "Pilier 3a": '3e pilier', "2e pilier (LPP)": '2e pilier', "Libre passage": 'Libre passage',
   "Compte courant": 'Compte courant', "Compte épargne Suisse": 'Épargne Suisse', "Livret A": 'Livret A', "LDDS": 'LDDS', "LEP": 'LEP', "Livret Jeune": 'Livret Jeune', "PEL / CEL": 'PEL / CEL',
 };
 function accDefaultName(type: string, bank: string, accounts: readonly AccountRuleInput[]) {
@@ -124,6 +126,8 @@ const ACC_TYPE_CCY: Record<string, [string, boolean]> = {
   "Livret Jeune": ['EUR', true],
   "PEL / CEL": ['EUR', true],
   "Pilier 3a": ['CHF', true],
+  "2e pilier (LPP)": ['CHF', true],
+  "Libre passage": ['CHF', true],
   "Assurance-Vie": ['EUR', false],
   "Compte-Titres Ordinaire": ['EUR', false],
   "Compte courant": ['EUR', false],
@@ -141,6 +145,8 @@ const ACC_ASSET_TYPES: Record<string, string[]> = {
   "Plan d'Épargne Retraite (PER)": _ACC_MARKET_ASSETS,
   "Épargne salariale (PEE / PERCO)": _ACC_MARKET_ASSETS,
   "Pilier 3a": _ACC_MARKET_ASSETS,
+  // 2e pilier et libre passage : un solde (avoir de vieillesse), des cotisations et des intérêts, aucun titre (js/features/lpp.ts)
+  "2e pilier (LPP)": [], "Libre passage": [],
   // Livrets et comptes d'épargne : un solde et un taux, aucun titre (voir js/features/savings.ts)
   "Compte courant": [], "Compte épargne Suisse": [], "Livret A": [], "LDDS": [], "LEP": [], "Livret Jeune": [], "PEL / CEL": [],
 };

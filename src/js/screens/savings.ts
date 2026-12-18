@@ -27,6 +27,7 @@ function renderSavingsAccount(acc: AppAccount) {
       <div id="js-cf-btn" class="tap" style="${_CHIP}">+ Versement / Retrait / Intérêts</div>
     </div>
   </div>
+  ${typeof lppCardHTML === 'function' && typeof (globalThis as Record<string, unknown>).accDetailsHTML !== 'function' ? `<div class="px">${lppCardHTML(acc)}</div>` : ''}
   <div class="row" style="padding:20px 20px 6px;justify-content:space-between;align-items:center">
     <div class="t-section">Mouvements</div>
     <div id="js-mcnt" style="font-size:12px;font-weight:600;color:var(--text2)"></div>

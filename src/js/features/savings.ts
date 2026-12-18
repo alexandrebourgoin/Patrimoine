@@ -13,7 +13,7 @@ interface SavingsAccount extends AccountWithCashFlows {
   rate?: string | number | null;
 }
 
-const SAVINGS_TYPES = ['Compte courant', 'Compte épargne Suisse', 'Livret A', 'LDDS', 'LEP', 'Livret Jeune', 'PEL / CEL'];
+const SAVINGS_TYPES = ['Compte courant', 'Compte épargne Suisse', 'Livret A', 'LDDS', 'LEP', 'Livret Jeune', 'PEL / CEL', '2e pilier (LPP)', 'Libre passage'];
 // Taux réglementés en vigueur (Livret A et LDDS : 1,7 % depuis le 1er août 2026 ; LEP : 2,5 %), vérifiés en novembre 2026.
 // Proposés à la saisie seulement : chaque compte garde SON taux (acc.rate), modifiable (révision au 1er février et au 1er août).
 const SAVINGS_RATES: Record<string, number> = { 'Livret A': 1.7, 'LDDS': 1.7, 'LEP': 2.5 };

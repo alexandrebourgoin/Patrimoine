@@ -22,7 +22,8 @@ function analyzePortfolio(S: Pick<AppState, "accounts" | "currency" | "targets" 
   const held = (h: AppHolding) => !(typeof holdingClosed === 'function' && holdingClosed(h));
   const all  = accs.flatMap(a => a.holdings.filter(held).map(h => ({ h, acc: a })));
   const vOf  = (h: AppHolding) => (h.valueRef ?? h.value ?? 0);
-  const cashTot = accs.reduce((s, a) => s + accCash(a), 0); // liquidités non investies
+  // liquidités non investies (l'avoir d'un 2e pilier n'en est pas : il est bloqué jusqu'à la retraite)
+  const cashTot = accs.filter(a => !(typeof isLppAccount === 'function' && isLppAccount(a))).reduce((s, a) => s + accCash(a), 0);
   const tot  = all.reduce((s, x) => s + vOf(x.h), 0) + cashTot;
   if (!all.length || tot <= 0) return recos;
   const appCcy = S.currency || 'EUR';
