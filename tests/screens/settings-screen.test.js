@@ -29,7 +29,7 @@ function make({ S: s = {}, bioOk = false, crypto = true, armed = false, due = fa
   const stores = [];
   const mkStore = n => (ls, mode) => { const st = { clear: vi.fn(() => calls.push([n + '.clear', mode])), mode }; stores.push(st); return st; };
   const g = {
-    S, ...fm, ...STORE, SCREEN_BIND: {}, navLabel: k => 'Lbl:' + k, THEMES, APP_VERSION: '9.9.9', CACHE_NAME: 'patrimoine-v9', FX_RATES: { EUR: 1, USD: 1.08, GBP: 1.16, CHF: 1.05, JPY: 163 }, _fxUpdatedAt: fxAt, LOCK_LEN: 6, _bioOk: bioOk,
+    S, ...fm, ...STORE, SCREEN_BIND: {}, navLabel: k => 'Lbl:' + k, THEMES, APP_VERSION: '9.9.9', CACHE_NAME: 'patrimoine-v9', FX_RATES: { EUR: 1, USD: 1.08, GBP: 1.16, CHF: 1.05, JPY: 163 }, _fxUpdatedAt: fxAt, LOCK_LEN: 6, _bioOk: bioOk, loadWealth: () => wealthStore.slice(), saveWealth: a => { wealthStore = a; },
     document, localStorage, window: { __bgLog: bgLog ?? [] }, navigator: { clipboard }, caches, location: { reload: rec('location.reload') },
     toast: rec('toast'), back: rec('back'), renderScreen: rec('renderScreen'), renderNav: rec('renderNav'), refreshMain: rec('refreshMain'), saveData: rec('saveData'), saveSettings: rec('saveSettings'),
     activeAccountsRecord: () => ({ accounts: S.accounts, user: S.user, watchlist: S.watchlist, targets: S.targets, isDemo: S.isDemo, lastDcaBooking: S.lastDcaBooking }),
@@ -54,6 +54,7 @@ function make({ S: s = {}, bioOk = false, crypto = true, armed = false, due = fa
 const html = (o) => make(o).renderSettings();
 const doc = (o) => parseHTML(html(o));
 
+let wealthStore = [];
 describe('écran Réglages : rendu', () => {
   it('profil : nom échappé dans le champ, version affichée, zone d état du cache', () => {
     const el = doc({ S: { user: { name: 'A"<b>' } } });
@@ -165,7 +166,7 @@ describe('écran Réglages : rendu', () => {
   });
   it('devise et thème : option courante cochée ; tous les thèmes proposés', () => {
     const el = doc({ S: { currency: 'USD', theme: 'sable' } });
-    expect(el.querySelectorAll('[data-cur]').map(o => [o.dataset.cur, o.classList.contains('on')])).toEqual([['EUR', false], ['USD', true]]);
+    expect(el.querySelectorAll('[data-cur]').map(o => [o.dataset.cur, o.classList.contains('on')])).toEqual([['EUR', false], ['USD', true], ['CHF', false]]);
     expect(el.querySelectorAll('[data-theme-opt]').map(o => [o.dataset.themeOpt, o.classList.contains('on'), o.textContent])).toEqual([['auto', false, 'Auto'], ['sable', true, 'Sable']]);
     expect(html({})).toContain('linear-gradient(135deg,#111 50%,#222 50%)');
   });
@@ -224,8 +225,13 @@ describe('écran Réglages : binding général', () => {
     const t = make().mount();
     t.el.querySelectorAll('[data-cur]')[1].click();
     expect(t.S.currency).toBe('USD');
-    expect(t.el.querySelectorAll('[data-cur]').map(o => o.classList.contains('on'))).toEqual([false, true]);
+    expect(t.el.querySelectorAll('[data-cur]').map(o => o.classList.contains('on'))).toEqual([false, true, false]);
     expect(t.names()).toContain('refreshMain'); expect(t.toasts()).toEqual(['Devise : USD']);
+    wealthStore = [{ d: '2026-01-01', v: 1080 }];
+    t.el.querySelectorAll('[data-cur]')[2].click();   // franc suisse (12/12, frontaliers)
+    expect(t.S.currency).toBe('CHF');
+    // historique du patrimoine net converti au taux du jour (USD → CHF : × 1,05 / 1,08)
+    expect(wealthStore).toEqual([{ d: '2026-01-01', v: 1050 }]);
   });
   it('thème : appliqué, graphiques redessinés, pastille cochée, enregistré, message avec le libellé', () => {
     const t = make().mount();

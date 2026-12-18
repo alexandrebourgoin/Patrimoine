@@ -143,3 +143,8 @@ function taxMilestonesSoon<T extends TaxAccount>(accounts: readonly T[] | undefi
   return (accounts || []).map(acc => ({ acc, info: taxEnvelopeInfo(acc, { ...ctx, accounts }) }))
     .filter(x => x.info && x.info.milestone && !x.info.milestone.reached && x.info.milestone.daysLeft != null && x.info.milestone.daysLeft <= days);
 }
+
+// Plafonds et seuils fixés en euros (PEA, livrets…) : montants convertis en EUR quelle que soit la devise de
+// l'appli (EUR, USD, CHF), puis affichés en euros. Dépendent, À L'APPEL seulement, de S, toRefCcy, masked, maskedNative.
+function envConvEur(v: number, ccy: string) { const eur = toRefCcy(1, 'EUR'); return eur > 0 ? toRefCcy(v, ccy) / eur : toRefCcy(v, ccy); }
+function maskedEur(v: number) { return (S.currency || 'EUR') === 'EUR' ? masked(v) : maskedNative(v, 'EUR'); }

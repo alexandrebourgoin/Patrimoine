@@ -12,7 +12,7 @@ const rules = loadClassic('js/features/account-rules.ts', { exports: ['accToRecl
 const perf = loadClassic('js/features/account-perf.ts', { exports: ['accFlows', 'accPerfInfo', 'accPerfSummary', 'accPerfPct', 'accValueOnDay', '_apDay', '_apPye', '_apFirstDay'] });
 const loan = loadClassic('js/features/loan-calc.ts', { exports: ['loanAddMonths'] });
 const tax = loadClassic('js/features/tax-envelope.ts', { globals: { ...perf, ...loan }, exports: ['taxEnvelopeInfo', 'taxMilestonesSoon'] });
-const bench = loadClassic('js/features/benchmark.ts', { globals: { S: {} }, exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchSeries', 'benchRet', 'benchCovers', '_benchTried'] });
+const bench = loadClassic('js/features/benchmark.ts', { globals: { S: {} }, exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchFx', 'benchSeries', 'benchRet', 'benchCovers', '_benchTried'] });
 const savings = loadClassic('js/features/savings.ts', { globals: { S: {} }, exports: ['savingsView', 'isSavingsAccount'] });
 const PEA = "Plan d'Épargne en Actions (PEA)", CTO = 'Compte-Titres Ordinaire', LA = 'Livret A';
 
@@ -191,7 +191,7 @@ describe('Compte : carte performance et enveloppe fiscale', () => {
     expect(none.accBenchHTML(none.acc, null, null)).toContain('Comparer à un indice');
     const t = withFlows();                               // PEA → CAC 40 par défaut
     const pf = perf.accPerfInfo(t.acc, ctx), sm = perf.accPerfSummary(t.acc, pf, ctx, () => 1000);
-    expect(t.accBenchHTML(t.acc, null, null)).toContain('Ajoute un apport pour comparer');
+    expect(t.accBenchHTML(t.acc, null, null)).toContain('Ajoutez un apport pour comparer');
     expect(t.accBenchHTML(t.acc, pf, sm)).toContain('chargement de l\'indice');
     const withSeries = make({ acc: { cashflows: [{ id: 'c1', date: '2025-01-02', type: 'DEP', amount: 1500 }] }, hist: { 'IDX:CAC40': { series: [{ d: '2025-01-02', c: 100 }, { d: '2026-06-01', c: 120 }] } } });
     const html = withSeries.accBenchHTML(withSeries.acc, pf, sm);

@@ -90,7 +90,7 @@ function accCashDetailHTML(acc: AppAccount, perf: ReturnType<typeof accPerfInfo>
 }
 // Enveloppe fiscale (E11) : jalon de durée (PEA 5 ans, assurance-vie 8 ans) et plafond de versements. Règles pures : js/features/tax-envelope.ts
 function accEnvelopeHTML(acc: AppAccount) {
-  const info = taxEnvelopeInfo(acc, { today: _dayKey(Date.now()), conv: (v: number, c: string) => toRefCcy(v, c), accounts: S.accounts });
+  const info = taxEnvelopeInfo(acc, { today: _dayKey(Date.now()), conv: envConvEur, accounts: S.accounts });   // plafonds en euros
   if (!info) return '';
   const m = info!.milestone, c = info.ceiling;
   let h = '';
@@ -103,7 +103,7 @@ function accEnvelopeHTML(acc: AppAccount) {
       + `<div class="t-sm" style="margin-top:4px">${esc(m.text)}</div>`;
   }
   if (c) {
-    h += `<div class="t-sm" style="margin-top:8px;display:flex;justify-content:space-between;gap:8px"><span>${c.basis === 'balance' ? 'Plafond' : 'Versements <b class="t-num">' + masked(c.used) + '</b> /'} ${masked(c.amount)}</span><span>${c.basis === 'balance' ? (c.left > 0.005 ? `Encore <b class="t-num">${masked(c.left)}</b> à verser` : '<b>Plus de versement possible</b>') : c.over ? '<b style="color:var(--loss)">Plafond dépassé</b>' : `Reste <b class="t-num">${masked(c.left)}</b>`}</span></div>
+    h += `<div class="t-sm" style="margin-top:8px;display:flex;justify-content:space-between;gap:8px"><span>${c.basis === 'balance' ? 'Plafond' : 'Versements <b class="t-num">' + maskedEur(c.used) + '</b> /'} ${maskedEur(c.amount)}</span><span>${c.basis === 'balance' ? (c.left > 0.005 ? `Encore <b class="t-num">${maskedEur(c.left)}</b> à verser` : '<b>Plus de versement possible</b>') : c.over ? '<b style="color:var(--loss)">Plafond dépassé</b>' : `Reste <b class="t-num">${maskedEur(c.left)}</b>`}</span></div>
     <div style="height:6px;border-radius:3px;background:rgba(127,127,127,.18);margin-top:4px;overflow:hidden"><div style="height:100%;width:${c.pct.toFixed(1)}%;background:${c.over ? 'var(--loss)' : 'var(--accent)'}"></div></div>`
       + (c.sharedNote ? `<div class="t-sm" style="margin-top:4px">${esc(c.sharedNote)}</div>` : '');
   }
@@ -114,6 +114,11 @@ function accEnvelopeHTML(acc: AppAccount) {
 HOME_WATCH.taxEnvelope = () => taxMilestonesSoon(S.accounts, { today: _dayKey(Date.now()), conv: (v: number, c: string) => toRefCcy(v, c) }, 90)
   .map(({ acc, info }) => ({ level: 'info', when: info!.milestone!.date!, go: 'account', accountId: acc.id,
     text: `${info!.short} « ${acc.name} » : ${info!.milestone!.years} ans le ${fmtDate(info!.milestone!.date!)}`, sub: 'Fiscalité allégée à partir de cette date' }));
+// Série de l'indice dans la devise de l'appli (EUR, USD ou CHF), d'après l'historique local (js/features/benchmark.ts)
+function _accBenchSeries(key: string) {
+  const fx = benchFx(key, S.currency);
+  return benchSeries(getHistorySeries('IDX:' + key), fx ? getHistorySeries(fx.id) : null, !!fx, fx ? fx.div : true);
+}
 // Comparaison à l'indice : tableau Période / Compte / Indice / Écart, depuis la même date de début que le compte
 function accBenchHTML(acc: AppAccount, perf: ReturnType<typeof accPerfInfo>, sum: ReturnType<typeof accPerfSummary>) {
   const key = accBenchmarkKey(acc), b = BENCHMARKS[key];
@@ -121,9 +126,9 @@ function accBenchHTML(acc: AppAccount, perf: ReturnType<typeof accPerfInfo>, sum
   if (!b && !(acc.holdings || []).length) return '';
   const chip = `<span id="js-bm-btn" class="tap" style="padding:3px 10px;border-radius:20px;border:1px solid var(--border);font-size:11px;font-weight:700;color:var(--text2);cursor:pointer">${b ? 'Indice : ' + esc(b!.label) : 'Comparer à un indice'}</span>`;
   if (!b) return `<div class="t-sm" style="margin-top:8px">${chip}</div>`;
-  if (!perf || !sum) return `<div class="t-sm" style="margin-top:8px">${chip} · Ajoute un apport pour comparer</div>`;
-  const needsFx = benchNeedsFx(key, S.currency), t0 = sum.t0;
-  const ser = benchSeries(getHistorySeries('IDX:' + key), getHistorySeries('IDX:EURUSD'), needsFx);
+  if (!perf || !sum) return `<div class="t-sm" style="margin-top:8px">${chip} · Ajoutez un apport pour comparer</div>`;
+  const t0 = sum.t0;
+  const ser = _accBenchSeries(key);
   const covers = !!ser && benchCovers(ser.series, t0);
   const wait = (txt: string) => `<div class="t-sm" style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">${chip}<span>${txt}</span></div>`;
   if (!covers && !_benchTried[key + '|' + t0]) return wait("chargement de l'indice…");   // le chargement est lancé par le binding de l'écran
@@ -521,7 +526,7 @@ SCREEN_BIND.account = function (el, id) {
     if(acc && !savings && !S.isDemo){
       const {sum}=accPerfNow(acc), key=accBenchmarkKey(acc);
       if(sum && BENCHMARKS[key]){
-        const ser=benchSeries(getHistorySeries('IDX:'+key),getHistorySeries('IDX:EURUSD'),benchNeedsFx(key,S.currency));
+        const ser=_accBenchSeries(key);
         if(!ser||!benchCovers(ser.series,sum.t0)) loadBenchmark(key,sum.t0);
       }
     }

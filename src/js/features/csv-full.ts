@@ -285,7 +285,8 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
     if (takeDup(key, () => (a.cashflows || []).filter(c => c.date === it.date && c.type === type && r8(c.amount) === r8(it.amount) && (c.ccy || a.currency) === ccy).length))
       return dups.push({ line: it.line, msg: `${CSVF_NATURES[it.nature][0]} déjà présent` });
     if (type === 'DEP' && typeof envelopeDepositError === 'function') {
-      const conv = st.conv || (v => v);
+      // Plafonds en euros : devise de l'appli → EUR (sans effet quand l'appli est en euros)
+      const toApp = st.conv || (v => v), eur = toApp(1, 'EUR') || 1, conv = (v: number, c: string) => toApp(v, c) / eur;
       const e = envelopeDepositError(a, conv(it.amount, ccy), accounts, conv);
       if (e) warn(it, e.replace(/^Apport refusé : /, 'Apport au-delà du ') + ' (importé quand même)');
     }

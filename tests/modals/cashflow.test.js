@@ -27,7 +27,7 @@ describe('Apports / retraits : devise par mouvement', () => {
       globals: {
         S, document: dom.document, PU: globalThis.PU, FX_RATES: { EUR: 1, USD: 1.08, GBP: 1.16 }, _dayKey: () => '2026-11-24', esc: s => String(s), fmtDate: d => d,
         maskedNative: (v, c) => `${v} ${c}`, fmtNative: (v, c) => `${v} ${c}`, toast: m => toasts.push(m), accTotal: () => 42, renderScreen() {}, refreshMain() {}, registerModal() {},
-        ...SAV, ...taxEnv, toRefCcy: v => v, masked: v => String(v),
+        ...SAV, ...taxEnv, toRefCcy: v => v, masked: v => String(v), envConvEur: v => v, maskedEur: v => String(v),
         dgClean, openConfirm(message, confirm, label, cancel) { confirmation = { message, confirm, label, cancel }; },
       },
       exports: ['openCfModal', 'renderCfList', 'cfEdit'],

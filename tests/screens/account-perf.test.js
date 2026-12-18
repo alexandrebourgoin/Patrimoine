@@ -3,7 +3,7 @@ import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Blocs d'affichage de la performance sur l'écran du compte, avec les VRAIS modules de calcul.
-const bench = loadClassic('js/features/benchmark.ts', { exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchSeries', 'benchRet', 'benchCovers', '_benchTried'] });
+const bench = loadClassic('js/features/benchmark.ts', { exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchFx', 'benchSeries', 'benchRet', 'benchCovers', '_benchTried'] });
 
 const perf = loadClassic('js/features/account-perf.ts', { globals: { PU: globalThis.PU }, exports: ['accFlows', 'accPerfInfo', 'accPerfSummary', 'accPerfPct', 'accValueOnDay'] });
 
@@ -126,7 +126,7 @@ describe('écran du compte : performance, poches, indice', () => {
     });
     it('compte sans apport : invitation à en ajouter', () => {
       const a = pea(); a.cashflows = [];
-      expect(render(a)).toContain('Ajoute un apport pour comparer');
+      expect(render(a)).toContain('Ajoutez un apport pour comparer');
     });
     it('série qui ne remonte pas jusqu\'au début : mention « disponible depuis le … seulement »', () => {
       bench._benchTried['CAC40|2024-01-01'] = true;

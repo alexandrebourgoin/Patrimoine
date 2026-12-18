@@ -66,12 +66,12 @@ function _cfSyncSavings(acc: AppAccount){
   const cap=document.getElementById('cf-cap'), max=sv&&savingsCeiling(acc.type);
   if(max){
     const day=document.getElementById('cf-date').value||_dayKey(Date.now());
-    const left=savingsRoomAt(acc,day,(v,c)=>toRefCcy(v,c));
-    cap.textContent=`Plafond ${masked(max)} · encore ${masked(left!)} à verser au ${day.split('-').reverse().join('/')} (solde, intérêts compris).`;
+    const left=savingsRoomAt(acc,day,envConvEur);
+    cap.textContent=`Plafond ${maskedEur(max)} · encore ${maskedEur(left!)} à verser au ${day.split('-').reverse().join('/')} (solde, intérêts compris).`;
   }
   // PEA, PEA-PME : plafond d'apports (un retrait ne libère pas de place), js/features/tax-envelope.ts
-  const room=!max&&envelopeDepositRoom(acc,S.accounts,(v,c)=>toRefCcy(v,c));
-  if(room) cap.textContent=`Plafond ${room.short} ${masked(room.ceiling)} d'apports · déjà versé ${masked(room.used)} · encore ${masked(room.left)}${room.shared?` (plafond commun PEA + PEA-PME ${masked(room.shared)})`:''}. Un retrait ne libère pas de place.`;
+  const room=!max&&envelopeDepositRoom(acc,S.accounts,envConvEur);
+  if(room) cap.textContent=`Plafond ${room.short} ${maskedEur(room.ceiling)} d'apports · déjà versé ${maskedEur(room.used)} · encore ${maskedEur(room.left)}${room.shared?` (plafond commun PEA + PEA-PME ${maskedEur(room.shared)})`:''}. Un retrait ne libère pas de place.`;
   cap.classList.toggle('hidden',!max&&!room);
 }
 // Remplit le formulaire : vide (nouveau mouvement) ou avec le mouvement à modifier
@@ -139,9 +139,9 @@ document.getElementById('cf-submit').addEventListener('click',()=>{
   const chk=editing?{...acc,cashflows:acc.cashflows.filter(c=>c!==_cfEditing)}:acc;
   const accs=editing?S.accounts.map(a=>a===acc?chk:a):S.accounts;
   // Livret : un versement ne peut pas dépasser le plafond (les intérêts, eux, peuvent le dépasser)
-  if(_cfType==='DEP'){ const err=savingsDepositError(chk,toRefCcy(amount,ccy),(v,c)=>toRefCcy(v,c),date); if(err){toast(err);return;} }
+  if(_cfType==='DEP'){ const err=savingsDepositError(chk,envConvEur(amount,ccy),envConvEur,date); if(err){toast(err);return;} }
   // PEA, PEA-PME : le total des apports ne dépasse jamais le plafond, quels que soient les retraits
-  if(_cfType==='DEP'){ const err=envelopeDepositError(chk,toRefCcy(amount,ccy),accs,(v,c)=>toRefCcy(v,c)); if(err){toast(err);return;} }
+  if(_cfType==='DEP'){ const err=envelopeDepositError(chk,envConvEur(amount,ccy),accs,envConvEur); if(err){toast(err);return;} }
   if(editing) acc.cashflows=acc.cashflows.map(c=>c===_cfEditing?{...c,date,type:_cfType,amount,ccy,note}:c);
   else acc.cashflows.push({id:'cf_'+Date.now().toString(36),date,type:_cfType,amount,ccy,note});
   acc.cashflows.sort((a,b)=>a.date.localeCompare(b.date));
