@@ -89,6 +89,7 @@ function renderImmo() {
     <div class="oa-sec"><div class="oa-h">Biens <span class="oa-count">${list.length}</span></div><button class="oa-add" data-imnew="1">+ Bien</button></div>
     <div class="col gap12">${tiles || '<div class="oa-empty">Aucun bien. Ajoutez votre résidence principale ou un bien locatif, avec son crédit.</div>'}</div>
     ${crSectionHTML(today)}
+    ${typeof rvbEntryHTML === 'function' ? rvbEntryHTML() : ''}
   </div>`;
 }
 
