@@ -223,7 +223,7 @@ function renderSettings() {
       </div>
       <div class="flex1 col gap4">
         <div class="s-name">${navLabel('assistant')}</div>
-        <div class="s-sub">Recommandations locales sur vos comptes et titres</div>
+        <div class="s-sub">Constats chiffrés sur vos comptes et titres</div>
       </div>
       <div class="toggle ${S.assistantEnabled ? 'on' : ''}" id="js-assistant-inner"><div class="toggle-thumb"></div></div>
     </div>
