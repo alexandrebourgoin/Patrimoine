@@ -17,5 +17,8 @@ export function appFmt(S) {
     computeRealizedPnL: h => PU.computeRealizedPnL(h),
     masked: v => (S.privacy ? '<span class="prv">● ● ●</span>' : fmtCur(v)),
     maskedNative: (v, c) => (S.privacy ? '<span class="prv">● ● ●</span>' : fmtNative(v, c)),
+    // Plafonds en euros (js/features/tax-envelope.ts)
+    envConvEur: (a, c) => PU.toRefCcy(a, c, FX, S.currency) / (PU.toRefCcy(1, 'EUR', FX, S.currency) || 1),
+    maskedEur: v => (S.privacy ? '<span class="prv">● ● ●</span>' : (S.currency || 'EUR') === 'EUR' ? fmtCur(v) : fmtNative(v, 'EUR')),
   };
 }

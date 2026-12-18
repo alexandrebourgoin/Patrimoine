@@ -8,7 +8,9 @@ function accListSub(a: AppAccount, hideBank: boolean) {
   const savings = typeof isSavingsAccount === 'function' && isSavingsAccount(a) && !(a.holdings || []).length;
   // Livret : son taux (saisi, sinon réglementé : Livret A et LDDS affichent la même chose)
   const rate = savings && typeof savingsRate === 'function' ? savingsRate(a).rate : (a.rate != null ? +a.rate : null);
-  const what = savings ? (rate != null ? `${String(rate).replace('.', ',')} %` : a.type === 'Compte courant' ? 'Compte courant' : 'Livret')   // un compte courant n'est pas un « livret »
+  // 2e pilier, libre passage : leur type, pas « Livret » (js/features/lpp.ts)
+  const what = typeof isLppType === 'function' && isLppType(a.type) ? a.type
+    : savings ? (rate != null ? `${String(rate).replace('.', ',')} %` : a.type === 'Compte courant' ? 'Compte courant' : 'Livret')   // un compte courant n'est pas un « livret »
     : (n => `${n} valeur${n > 1 ? 's' : ''}`)((typeof openHoldings === 'function' ? openHoldings(a.holdings) : a.holdings).length);   // positions soldées non comptées
   return [known ? '' : (a.type || ''), what, hideBank ? '' : a.bank || ''].filter(Boolean).join(' · ');
 }
@@ -27,7 +29,7 @@ function accGroup(a: AppAccount) {
   const t = (a.type || '').toLowerCase();
   if (/courant/.test(t)) return 'courant';
   if (/\b(livret|ldds|lep|pel|cel)\b|à terme|épargne suisse/.test(t)) return 'livret';
-  if (/assurance|pilier|retraite|\bper\b|épargne salariale/.test(t)) return 'retraite';
+  if (/assurance|pilier|libre passage|retraite|\bper\b|épargne salariale/.test(t)) return 'retraite';
   return 'bourse';
 }
 // Total d'un groupe (ma part, hors observateurs) et part du financier
@@ -71,6 +73,7 @@ function _accCardHTML(a: AppAccount, w: number, gridView: boolean, anim: string,
     // Même performance que sur l'écran du compte (flux d'apports et de retraits) quand elle est calculable ; sinon P&L des positions
     const flowPct=accPerfPctNow(a);
     if(flowPct!=null) allTimePct=flowPct;
+    if(flowPct==null&&typeof pnlAccountPct==='function'){ const p=pnlAccountPct(a); if(p!=null) allTimePct=p; }   // vue « devise du compte » : change compris
     // 2e ligne : performance d'un compte de titres ; pour un livret, intérêts estimés par an (même affichage pour tous les livrets)
     const sv=typeof savingsView==='function'&&savingsView(a)&&typeof savingsSummary==='function'?savingsSummary(a,(v,c)=>toRefCcy(v,c)):null;
     const line2=sv?`<span class="t-sm" style="font-weight:600">${sv.yearly!=null&&sv.yearly>0?`≈ ${masked(sv.yearly)}/an`:'—'}</span>`
@@ -79,21 +82,9 @@ function _accCardHTML(a: AppAccount, w: number, gridView: boolean, anim: string,
     const fxAcc=(FX_RATES[accCcy]||1)/(FX_RATES[S.currency]||1);
     const displayVal=accCcy===S.currency?masked(a.value):maskedNative(a.value*fxAcc,accCcy);
     const obsTag=a.observer?`<div class="obs-tag" style="margin-left:6px">Observateur</div>`:'';
-    const menu=`<div class="acc-menu-btn tap" data-menu="${a.id}" title="Actions"${gridView?' style="margin-left:0"':''}>
+    const menu=`<div class="acc-menu-btn tap" data-menu="${a.id}" title="Actions">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
         </div>`;
-    if(gridView) return `<div class="acc-card acc-card-grid tap${anim}" data-acc="${a.id}" style="${a.observer?'opacity:.72':''}">
-      <div class="row" style="justify-content:space-between;align-items:flex-start">
-        ${accTypeBadgeHTML(a.type,40)}
-        ${menu}
-      </div>
-      <div style="font-size:14px;font-weight:700;margin-top:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.name)}</div>
-      <div class="t-sm" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px">${esc(accListSub(a, hideBank))}</div>
-      ${obsTag?`<div style="margin-top:6px">${obsTag}</div>`:''}
-      <div style="font-size:15px;font-weight:800;margin-top:10px" class="t-num">${displayVal}</div>
-      <div style="font-size:12px;font-weight:700;margin-top:2px">${line2}</div>
-      ${!a.observer?`<div class="acc-bar" style="margin-top:12px"><div class="acc-bar-fill" style="width:${pct}%${accTypeTone(a.type)?`;background:var(--tp-${accTypeTone(a.type)})`:""}"></div></div>`:''}
-    </div>`;
     // Liste : ligne compacte dans la carte de son groupe (vue B des maquettes)
     return `<div class="acc-card acc-row${anim}" data-acc="${a.id}" style="${a.observer?'opacity:.72':''}">
       <div class="row gap12" style="align-items:center">
@@ -138,6 +129,7 @@ function _accSummaryHTML(groups: ReturnType<typeof accGroups>, w: number) {
     <div class="t-num accg-total">${masked(w)}</div>
     ${groups.length > 1 ? `<div class="accg-bar" aria-hidden="true">${groups.filter(g => g.value > 0).map(g => `<span style="flex:${g.value.toFixed(2)};background:${g.color}"></span>`).join('')}</div>
     <div class="accg-leg">${groups.map(g => `<span><i style="background:${g.color}"></i>${esc(g.label)} ${Math.round(g.pct)} %</span>`).join('')}</div>` : ''}
+    ${typeof pnlToggleHTML === 'function' && S.accounts.some(a => pnlAccountHasForeign(a)) ? `<div class="pnl-toggle-row" style="padding:8px 0 0">${pnlToggleHTML()}</div>` : ''}
   </div>`;
 }
 function _accGroupHTML(g: ReturnType<typeof accGroups>[number], w: number, gridView: boolean, anim: string) {
@@ -148,13 +140,13 @@ function _accGroupHTML(g: ReturnType<typeof accGroups>[number], w: number, gridV
       <span class="col right"><b class="t-num">${masked(g.value)}</b><span class="t-sm">${(Math.round(g.pct * 10) / 10).toString().replace('.', ',')} % du financier</span></span>
       <svg class="accg-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="${closed ? 'M9 6l6 6-6 6' : 'M6 9l6 6 6-6'}"/></svg>
     </button>`;
-  const body = closed ? '' : `<div class="${gridView ? 'acc-grid' : 'accg-list'}" data-glist="${esc(g.k)}">${g.accs.map(a => _accCardHTML(a, w, gridView, anim, _accGroupBy() === 'bank')).join('')}</div>`;
-  return `<section class="accg${gridView ? ' accg-grid' : ''}${anim}" style="--g:${g.color}">${head}${body}</section>`;
+  const body = closed ? '' : `<div class="accg-list" data-glist="${esc(g.k)}">${g.accs.map(a => _accCardHTML(a, w, gridView, anim, _accGroupBy() === 'bank')).join('')}</div>`;
+  return `<section class="accg${anim}" style="--g:${g.color}">${head}${body}</section>`;
 }
 function renderComptes() {
   const w=totalWealth();
   const anim=_skipAccAnim?'':' anim';   // remis à faux en fin de fonction
-  const gridView = S.accountsView==='grid' && S.accounts.length>0; // pas de grille pour l'état vide
+  const gridView = false;   // vue en boîtes retirée (demande de Julien, 15/12/2026) : une seule présentation, en liste ; un ancien réglage « grille » est ignoré
   const groups = accGroups(S.accounts, w, _accGroupBy());
   const empty=!S.accounts.length?`<div style="text-align:center;padding:40px 20px;color:var(--text2)">
     <div style="font-size:40px;margin-bottom:12px">🏦</div>
@@ -164,7 +156,6 @@ function renderComptes() {
   _skipAccAnim=false;
   return `${renderTopBar(`
     ${_accToolsHTML(groups)}
-    <div class="top-btn tap" id="js-acc-view" title="${gridView?'Vue liste':'Vue grille'}">${gridView?_SVG_VIEW_LIST:_SVG_VIEW_GRID}</div>
     <div class="top-btn tap" id="js-acc-add" title="Ajouter un compte">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
     </div>
@@ -189,9 +180,8 @@ function _bindAccCards(el: HTMLElement) {
 
 SCREEN_BIND.comptes = function (el, id) {
     _bindAccCards(el);
-    // Le glisser-déposer suppose un empilement vertical (voir bindAccDrag) : pas de sens en grille
     // Un glissement par groupe : on réordonne dans son groupe (l'ordre de S.accounts est conservé ailleurs)
-    if(S.accountsView!=='grid') el.querySelectorAll<HTMLDivElement>('[data-glist]').forEach(bindAccDrag);
+    el.querySelectorAll<HTMLDivElement>('[data-glist]').forEach(bindAccDrag);
     // Replier / déplier un groupe (mémorisé avec les réglages)
     el.querySelectorAll<HTMLButtonElement>('[data-agroup]').forEach(b=>b.addEventListener('click',()=>{
       const k=b.dataset.agroup!, cur=S.accGroupsClosed||[];
@@ -213,11 +203,6 @@ SCREEN_BIND.comptes = function (el, id) {
       saveSettings(); renderScreen('comptes');
     });
     el.querySelector<HTMLDivElement>('#js-acc-add')?.addEventListener('click', () => openAccModal());
-    el.querySelector<HTMLDivElement>('#js-acc-view')?.addEventListener('click', ()=>{
-      S.accountsView = S.accountsView==='grid' ? 'list' : 'grid';
-      saveSettings();
-      renderScreen('comptes');
-    });
     el.querySelector<HTMLElement>('#js-settings-btn')?.addEventListener('click', ()=>go('settings'));
     el.querySelector<HTMLElement>('#js-assistant-btn')?.addEventListener('click', ()=>go('assistant'));
 };

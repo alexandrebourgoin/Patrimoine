@@ -97,7 +97,7 @@ describe('compte lié : lecture seule côté données', () => {
   });
   it('la création d\'un compte lié est annulée si la fiche est fermée pendant la connexion', () => {
     const src = readFileSync('src/js/screens/linked.ts', 'utf8');
-    const i = src.indexOf('await svc.sync(acc, { keys: _accLink.keys');
+    const i = src.indexOf('await svc.sync(target, { keys, quiet: true })');
     expect(src.slice(i, i + 500)).toContain("classList.contains('show')");
   });
 });

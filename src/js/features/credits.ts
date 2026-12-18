@@ -34,8 +34,8 @@ function creditValid(input: unknown): input is StoredCredit {
 }
 // Saisie du formulaire → message d'erreur ou null
 function creditFormError(c: CreditForm): string | null {
-  if (!(c.amount > 0)) return 'Indique le montant emprunté';
-  if (!(c.years > 0)) return 'Indique la durée du crédit';
+  if (!(c.amount > 0)) return 'Indiquez le montant emprunté';
+  if (!(c.years > 0)) return 'Indiquez la durée du crédit';
   if (!(c.rate >= 0)) return 'Le taux doit être positif ou nul';
   if (!_CR_DATE.test(c.signDate || '')) return 'La date de signature est obligatoire';
   if (c.first && c.first < c.signDate) return 'La première échéance doit suivre la signature';

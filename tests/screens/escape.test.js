@@ -49,7 +49,7 @@ describe('rendu avec des valeurs hostiles', () => {
 });
 
 // Garde-fou sur le source : ces motifs ne doivent pas revenir sans esc().
-describe('garde-fou source', () => {
+describe('gardez-fou source', () => {
   const read = f => readFileSync('src/' + f, 'utf8');
   const files = ['js/screens/account.ts', 'js/screens/search.ts', 'js/screens/dashboard.ts', 'js/screens/stock.ts', 'js/screens/settings.ts'];
 

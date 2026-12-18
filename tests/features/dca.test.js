@@ -43,8 +43,8 @@ function makeBody() {
   };
   const setDone = list => {
     doneRows.length = 0;
-    list.forEach(([q, p], i) => {
-      const r = { '.dd-q': { value: String(q) }, '.dd-p': { value: String(p) }, '.dd-amt': { innerHTML: '' } };
+    list.forEach(([q, p, fee], i) => {
+      const r = { '.dd-q': { value: String(q) }, '.dd-p': { value: String(p) }, '.dd-amt': { innerHTML: '' }, ...(fee !== undefined ? { '.dd-f': { value: String(fee) } } : {}) };
       r.el = { dataset: { r: String(i) }, querySelector: s => r[s] };
       doneRows.push(r);
     });
@@ -153,7 +153,7 @@ describe('DCA : stockage et migration', () => {
     it.each([
       ['JSON invalide', '{x', 'JSON invalide'],
       ['ancien format abîmé', JSON.stringify({ plans: [{ from: 'x' }] }), "plan n°1 : date d'effet invalide"],
-      ['nouveau format abîmé', JSON.stringify({ v: 2, programs: [prog({ freq: 'x' })] }), 'DCA n°1 : fréquence invalide'],
+      ['nouveau format abîmé', JSON.stringify({ v: 2, programs: [prog({ freq: 'x' })] }), 'Investissement programmé n°1 : fréquence invalide'],
     ])('%s : erreur affichée, enregistrement bloqué, données intactes', (_, raw, msg) => {
       const t = setup();
       t.storage.setItem('patrimoine-dca-real', raw);
@@ -161,7 +161,7 @@ describe('DCA : stockage et migration', () => {
       expect(t.api.dcaLoadError()).toBe(msg);
       expect(t.api.dcaCommit(() => { t.S.dca.goals.push({}); })).toBe(false);
       expect(t.storage.getItem('patrimoine-dca-real')).toBe(raw);
-      expect(t.api.renderDca()).toContain('Données DCA illisibles');
+      expect(t.api.renderDca()).toContain('Données des investissements programmés illisibles');
     });
   });
   it('écriture impossible (quota) : l\'état précédent est restauré', () => {
@@ -217,11 +217,25 @@ describe('DCA : saisie', () => {
     t.api.dcaPickLine(0, { ticker: 'AI', name: 'Air Liquide', type: 'Action', country: 'France', currency: 'EUR', src: 'db' });
     t.modal.setLines([['pea', '150']]);
     t.api.saveDcaForm();
-    expect(t.toasts.at(-1)).toBe('DCA enregistré ✓');
+    expect(t.toasts.at(-1)).toBe('Investissement programmé enregistré ✓');
     const p = t.S.dca.programs[0];
     expect(p).toMatchObject({ name: 'ETF Monde', freq: 'month', day: 5, from: '2026-12-05', mode: 'amt', trackFrom: '2026-12-05', done: {} });
     expect(p.lines).toEqual([{ ticker: 'AI', name: 'Air Liquide', accId: 'pea', type: 'Action', country: 'France', currency: 'EUR', amount: 150, pct: 100 }]);
     expect(p.budget).toBeUndefined();
+  });
+  it('retirer une ligne d\'un programme enregistré demande confirmation, puis elle disparaît à l\'enregistrement', () => {
+    const t = setup({ dca: { v: 2, goals: [], programs: [prog({ lines: [
+      { ticker: 'CW8', name: 'MSCI World', accId: 'pea', amount: 100, type: 'ETF' }, { ticker: 'AI', name: 'Air Liquide', accId: 'pea', amount: 50, type: 'Action' }] })] } });
+    t.api.openDcaForm('p1'); fill(t);
+    t.modal.setLines([['pea', '100'], ['pea', '50'], ['', '']]);
+    const click = i => t.handlers['dca-modal-body'].click({ target: { closest: sel => (sel === '[data-ldel]' ? { dataset: { ldel: String(i) }, classList: { contains: () => false } } : null) } });
+    click(1);
+    expect(t.confirms).toHaveLength(1);
+    expect(t.confirms[0].m).toBe("Retirer Air Liquide du programme ? La ligne sera supprimée à l'enregistrement.");
+    t.confirms[0].cb();
+    t.modal.setLines([['pea', '100'], ['', '']]);
+    t.api.saveDcaForm();
+    expect(t.S.dca.programs[0].lines.map(l => l.ticker)).toEqual(['CW8']);
   });
   it('en % : montants calculés au centime à partir du montant par échéance', () => {
     const t = setup();
@@ -237,9 +251,9 @@ describe('DCA : saisie', () => {
     expect(t.S.dca.programs[0].lines[0]).toMatchObject({ amount: 200, pct: 100 });
   });
   it.each([
-    ['sans nom', { name: '' }, [['pea', '10']], 'Donne un nom au DCA'],
-    ['sans compte', {}, [['', '10']], 'Choisis le compte de chaque ligne'],
-    ['montant vide', {}, [['pea', '']], 'Indique un montant pour chaque ligne'],
+    ['sans nom', { name: '' }, [['pea', '10']], "Donnez un nom à l'investissement programmé"],
+    ['sans compte', {}, [['', '10']], 'Choisissez le compte de chaque ligne'],
+    ['montant vide', {}, [['pea', '']], 'Indiquez un montant pour chaque ligne'],
   ])('refuse : %s', (_, form, lines, msg) => {
     const t = setup();
     t.api.openDcaForm(); fill(t, form);
@@ -292,6 +306,69 @@ describe('DCA : « C\'est fait »', () => {
     expect(acc.cashflows[0].amount).toBe(1000);
     expect(reload(t).S.accounts[0].cashflows).toEqual(acc.cashflows);
   });
+  it('date d\'exécution modifiable : achats et apport à cette date, échéance marquée faite à sa date', () => {
+    const t = setup(), acc = t.S.accounts[0];
+    const p = due(); t.S.dca.programs = [p];
+    t.api.openDcaDone('p1');
+    expect(t.modal.body.innerHTML).toContain(`id="dd-exec" type="date" value="${TODAY}"`);
+    t.modal.setDone([[2, 500]]);
+    t.modal.f('#dd-dep').checked = true;
+    const exec = addDays(TODAY, -3);
+    t.modal.f('#dd-exec').value = exec;
+    later(); t.api.saveDcaDone();
+    const h = acc.holdings[0];
+    expect(h.transactions.at(-1)).toEqual({ date: exec, type: 'BUY', qty: 2, price: 500 });
+    expect(acc.cashflows.at(-1).date).toBe(exec);
+    expect(t.S.dca.programs[0].done[TODAY]).toMatchObject({ status: 'done', amount: 1000, date: exec });
+  });
+  it('date d\'exécution dans le futur : refusée, rien n\'est enregistré', () => {
+    const t = setup(), acc = t.S.accounts[0];
+    t.S.dca.programs = [due()];
+    t.api.openDcaDone('p1');
+    t.modal.setDone([[2, 500]]);
+    t.modal.f('#dd-exec').value = addDays(TODAY, 2);
+    later(); t.api.saveDcaDone();
+    expect(t.toasts.at(-1)).toBe("La date d'exécution ne peut pas être dans le futur");
+    expect(acc.holdings[0].transactions).toHaveLength(1);
+  });
+  it('sans la branche des frais : pas de champ Frais, mouvement sans frais', () => {
+    const t = setup();
+    t.S.dca.programs = [due()];
+    t.api.openDcaDone('p1');
+    expect(t.modal.body.innerHTML).not.toContain('dd-f');
+    t.api.openDcaForm('p1');
+    expect(t.modal.body.innerHTML).not.toContain('data-dfee');
+  });
+  describe('frais (avec la branche des frais : accFeeEstimate)', () => {
+    beforeEach(() => { globalThis.accFeeEstimate = (acc, amount) => (acc.id === 'pea' ? Math.max(1, Math.round(amount * 0.005 * 100) / 100) : null); });
+    afterEach(() => { delete globalThis.accFeeEstimate; });
+    it('proposés d\'après la tarification du compte, modifiables ; compris dans le PRU de l\'échéance, le montant et l\'apport', () => {
+      const t = setup(), acc = t.S.accounts[0];
+      t.S.dca.programs = [due()];
+      t.api.openDcaDone('p1');
+      expect(t.modal.body.innerHTML).toContain('class="form-input dd-f"');
+      t.modal.setDone([[2, 500, '4,5']]);   // 5 € proposés (0,5 %), corrigés à 4,50 €
+      t.modal.f('#dd-dep').checked = true;
+      later(); t.api.saveDcaDone();
+      expect(acc.holdings[0].transactions.at(-1)).toEqual({ date: TODAY, type: 'BUY', qty: 2, price: 500, fee: 4.5 });
+      expect(acc.cashflows.at(-1).amount).toBe(1004.5);
+      expect(t.S.dca.programs[0].done[TODAY]).toMatchObject({ amount: 1004.5, buys: [{ ticker: 'CW8', qty: 2, price: 500, fee: 4.5 }] });
+    });
+    it('frais du programme en % : enregistrés avec le programme, proposés à l\'échéance', () => {
+      const t = setup();
+      t.S.dca.programs = [due()];
+      t.api.openDcaForm('p1');
+      expect(t.modal.body.innerHTML).toContain('data-dfee="pct"');
+      const click = mode => t.handlers['dca-modal-body'].click({ target: { closest: sel => (sel === '[data-dfee]' ? { dataset: { dfee: mode } } : null) } });
+      t.modal.f('#dca-name').value = 'ETF Monde'; t.modal.f('#dca-day').value = '5'; t.modal.f('#dca-from').value = t.S.dca.programs[0].from;
+      t.modal.setLines([['pea', '1000']]);
+      click('pct');
+      t.modal.f('#dca-fee').value = '0,2';
+      t.modal.setLines([['pea', '1000']]);
+      t.api.saveDcaForm();
+      expect(t.S.dca.programs[0].fees).toEqual({ mode: 'pct', value: 0.2 });
+    });
+  });
   it('refus de la première écriture : réessai depuis la même saisie, références du compte et du titre conservées', () => {
     const t = setup();
     t.S.dca.programs = [due()];
@@ -335,7 +412,7 @@ describe('DCA : « C\'est fait »', () => {
     expect(final.S.accounts[0].cashflows).toHaveLength(1);
     expect(final.S.dca.programs[0].done[TODAY].status).toBe('done');
   });
-  it('retrouve l’échéance déjà payée si la dernière écriture DCA échoue', () => {
+  it('retrouvez l’échéance déjà payée si la dernière écriture DCA échoue', () => {
     const t = setup();
     t.S.dca.programs = [due()];
     const original = t.storage.setItem.bind(t.storage);
@@ -381,7 +458,7 @@ describe('DCA : « C\'est fait »', () => {
     const h = t.S.accounts[1].holdings[0];
     expect(t.S.accounts[1].holdings).toBe(holdings);
     expect(h).toMatchObject({ ticker: 'AI', name: 'Air Liquide', type: 'Action', country: 'France', sector: 'Chimie', currency: 'EUR', quantity: 2 });
-    expect(t.S.accounts[1].cashflows.at(-1)).toMatchObject({ date: TODAY, type: 'DEP', amount: 320, ccy: 'EUR', note: 'DCA ETF Monde' });
+    expect(t.S.accounts[1].cashflows.at(-1)).toMatchObject({ date: TODAY, type: 'DEP', amount: 320, ccy: 'EUR', note: 'Investissement programmé ETF Monde' });
   });
   it('apport proposé et coché d\'office sur un compte sans apport ni achat (le premier virement d\'un DCA neuf) ; décoché : aucun apport', () => {
     const t = setup();
@@ -392,7 +469,7 @@ describe('DCA : « C\'est fait »', () => {
     expect(t.modal.body.innerHTML.includes('n\'a encore aucun apport')).toBe(false);
     t.modal.setDone([[2, 500]]); t.modal.f('#dd-total'); t.modal.f('#dd-dep').checked = true;   // faux DOM : l'état coché du HTML
     later(); t.api.saveDcaDone();
-    expect(t.S.accounts[0].cashflows).toEqual([expect.objectContaining({ date: TODAY, type: 'DEP', amount: 1000, ccy: 'EUR', note: 'DCA ETF Monde' })]);
+    expect(t.S.accounts[0].cashflows).toEqual([expect.objectContaining({ date: TODAY, type: 'DEP', amount: 1000, ccy: 'EUR', note: 'Investissement programmé ETF Monde' })]);
     // échéance suivante, case décochée : achat seul
     const t2 = setup();
     t2.S.dca.programs = [due()];
@@ -461,7 +538,7 @@ describe('DCA : « C\'est fait »', () => {
     t.S.dca.programs = [due()];
     t.S.dca.programs[0].lines[0].accId = '';
     t.api.openDcaDone('p1');
-    expect(t.toasts.at(-1)).toContain('Choisis d\'abord le compte');
+    expect(t.toasts.at(-1)).toContain('Choisissez d\'abord le compte');
   });
 });
 
@@ -505,8 +582,8 @@ describe('DCA : écrans, accueil, projection', () => {
   it('sans DCA : invitation et bouton « Nouveau DCA » ; les objectifs ne sont plus dans la liste mais avec la projection', () => {
     const t = setup();
     const html = t.api.renderDca();
-    expect(html).toContain('Aucun DCA');
-    expect(html).toContain('+ Nouveau DCA');
+    expect(html).toContain('Aucun investissement programmé');
+    expect(html).toContain('+ Nouvel investissement programmé');
     expect(html).not.toContain('js-goal-add');
     expect(html).toContain('data-go-synth');
     const proj = t.api.renderDcaProjectionNow();
@@ -535,7 +612,7 @@ describe('DCA : écrans, accueil, projection', () => {
     const el = { querySelector: () => null, querySelectorAll: sel => (sel === '[data-dca]' ? [{ dataset: { dca: 'p1' }, addEventListener(_, fn) { fn(); } }] : []), scrollTop: 0 };
     t.api.SCREEN_BIND.dca(el);
     const html = t.api.renderDca();
-    expect(html).toContain('<back Mes DCA>');
+    expect(html).toContain('<back Investissements programmés>');
     expect(html).toContain('MSCI World');
     expect(html).toContain('CW8 · PEA');
     expect(html).toContain('1 faite · 1 sautée');
@@ -566,10 +643,10 @@ describe('DCA : écrans, accueil, projection', () => {
   });
   it('projection : total mensuel des DCA actifs ; sans DCA, projection sans versements', () => {
     const t = setup();
-    expect(t.api.renderDcaProjectionNow()).toContain('Aucun DCA actif : projection sans versements.');
+    expect(t.api.renderDcaProjectionNow()).toContain('Aucun investissement programmé actif : projection sans versements.');
     t.S.dca.programs = [prog({ freq: 'quarter', from: '2020-01-01' })];
     const html = t.api.renderDcaProjectionNow();
-    expect(html).toContain('DCA par mois (équivalent)');
+    expect(html).toContain('Investi chaque mois (équivalent)');
     expect(html).toContain('333.33€');
     expect((html.match(/class="dca-proj-row"/g) || [])).toHaveLength(6);
   });

@@ -24,15 +24,17 @@ function renderStock() {
   const pnlRefDisp=h.pnlRef ?? toRefCcy(pnlProduit,hCur);
 
   const txs=[...h.transactions].map((tx,idx)=>({tx,idx})).reverse().map(({tx,idx})=>{
-    const tot=tx.qty*tx.price;
     const isDiv=tx.type==='DIV';
     const isBuy=tx.type==='BUY';
-    const dot=isDiv?'DIV':isBuy?'ACH':'VTE';
+    // Montant frais compris, dans la devise de règlement si elle diffère de celle du titre (js/features/fees.ts)
+    const fee=+tx.fee!>0?+tx.fee!:0, cashE=PU.txCashEffect(tx,hCur);
+    const tot=cashE?Math.abs(cashE.amount):tx.qty*tx.price, totCcy=cashE?cashE.ccy:hCur;
+    const dot=tx.swap?'ÉCH':isDiv?'DIV':isBuy?'ACH':'VTE';
     const cls=isDiv?'div':isBuy?'buy':'sell';
-    const subLabel=`${tx.qty} × ${fmtNative(tx.price,hCur)}`;
-    const valCls=isDiv?'t-gain':isBuy?'t-loss':'t-gain';
-    const sign=isDiv?'+':isBuy?'-':'+';
-    const typeLabel=isDiv?'Dividende':isBuy?'Achat':'Vente';
+    const subLabel=`${tx.qty} × ${fmtNative(tx.price,hCur)}${fee?` · frais ${fmtNative(fee,hCur)}`:''}`;
+    const valCls=tx.swap?'':isDiv?'t-gain':isBuy?'t-loss':'t-gain';   // échange : valeur indicative, sans effet sur les liquidités
+    const sign=tx.swap?'':isDiv?'+':isBuy?'-':'+';
+    const typeLabel=tx.swap?(isBuy?'Échange · reçu':'Échange · cédé'):isDiv?'Dividende':isBuy?'Achat':'Vente';
     return `<div class="tx-item" data-txidx="${idx}">
       <div class="tx-dot ${cls}">${dot}</div>
       <div class="flex1 col gap4">
@@ -40,7 +42,7 @@ function renderStock() {
         <div class="t-sm">${subLabel}</div>
       </div>
       <div class="col right gap4" style="margin-right:8px">
-        <div style="font-size:14px;font-weight:800" class="${valCls} t-num">${sign}${maskedNative(tot,hCur)}</div>
+        <div style="font-size:14px;font-weight:800" class="${valCls} t-num">${sign}${maskedNative(tot,totCcy)}</div>
         <div class="t-sm">${typeLabel}</div>
       </div>
       <div class="tx-edit-btn tap" data-txidx="${idx}" title="Modifier">✏️</div>
@@ -107,6 +109,7 @@ function renderStock() {
     ${realizedPnL!==0?`<div class="metric"><div class="t-label">P&amp;L réalisé (${hCur})</div><div class="metric-val ${realizedPnL>=0?'t-gain':'t-loss'} t-num">${realizedPnL>=0?'+':''}${maskedNative(realizedPnL,hCur)}</div></div>`:''}
     ${showProduit?`<div class="metric"><div class="t-label">P&amp;L latent (${S.currency})</div><div class="metric-val ${pnlRefDisp>=0?'t-gain':'t-loss'} t-num">${pnlRefDisp>=0?'+':''}${fmtE(pnlRefDisp)}</div></div>`:''}
     ${divTotal>0?`<div class="metric" style="grid-column:1/-1"><div class="t-label">Dividendes perçus (${hCur})</div><div class="metric-val t-gain t-num">+${maskedNative(divTotal,hCur)}</div></div>`:''}
+    ${typeof pnlStockHTML==='function'?pnlStockHTML(acc,h):''}
   </div>
   <div class="row" style="padding:4px 20px 10px;justify-content:space-between;align-items:center">
     <div class="t-section">Mouvements</div>
@@ -136,11 +139,18 @@ SCREEN_BIND.stock = function (el, id) {
       const h   = acc?.holdings.find(h => h.id === S.holdingId);
       if (!h) return;
       const idx = S.watchlist.findIndex(w => w.ticker === h.ticker);
-      haptic(idx >= 0 ? 6 : 12);
       if (idx >= 0) {
-        S.watchlist.splice(idx, 1);
-        toast(`${h.ticker} retiré des favoris`);
+        // Retirer un favori supprime une donnée saisie : confirmation, comme depuis l'Accueil (15/12/2026)
+        openConfirm(`Retirer ${h.name || h.ticker} des favoris ? Son cours ne sera plus suivi sur l'accueil. Votre position n'est pas touchée.`, () => {
+          const i = S.watchlist.findIndex(w => w.ticker === h.ticker); if (i < 0) return;
+          haptic(6);
+          S.watchlist.splice(i, 1);
+          toast(`${h.ticker} retiré des favoris`);
+          saveAccounts(); refreshMain(); renderScreen('stock');
+        }, 'Retirer');
+        return;
       } else {
+        haptic(12);
         S.watchlist.push({ ticker: h.ticker, name: h.name, price: h.currentPrice, change1d: acc!.change1d || 0, currency: h.currency || 'EUR' });
         toast(`${h.ticker} ajouté aux favoris ⭐`);
         const starEl = el.querySelector<HTMLDivElement>('#js-watch-toggle');
@@ -196,8 +206,11 @@ SCREEN_BIND.stock = function (el, id) {
         const lbl={BUY:'achat',SELL:'vente',DIV:'dividende'}[tx.type]||'mouvement';
         const delErr=txCheckDelete(h.transactions,idx);
         if(delErr){toast(delErr);return;}
-        openConfirm(`Supprimer ce ${lbl} du ${fmtDate(tx.date)} ?`,()=>{
+        const part=typeof swapPartner==='function'?swapPartner(acc,tx):null;   // échange entre cryptos : ses deux jambes partent ensemble
+        if(part){ const pErr=txCheckDelete(part.h.transactions,part.idx); if(pErr){toast(pErr);return;} }
+        openConfirm(part?`Supprimer cet échange du ${fmtDate(tx.date)} ? La crypto cédée (${part.h.ticker}) et celle reçue seront rétablies comme avant l'échange.`:`Supprimer ce ${lbl} du ${fmtDate(tx.date)} ?`,()=>{
           h.transactions.splice(idx,1);
+          if(part){ const j=part.h.transactions.findIndex(t=>t.swap===tx.swap); if(j>=0) part.h.transactions.splice(j,1); recalcHolding(part.h); }
           recalcHolding(h);
           acc.value=accTotal(acc);
           renderScreen('stock');

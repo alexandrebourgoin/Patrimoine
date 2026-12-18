@@ -33,12 +33,15 @@
   <div id="s-settings"   class="screen no-nav"></div>
   <div id="s-watchstock" class="screen no-nav"></div>
   <div id="s-assistant"  class="screen no-nav"></div>
+  <div id="s-guide"      class="screen no-nav"></div>
   <div id="s-dca"        class="screen no-nav"></div>
   <div id="s-orders"     class="screen no-nav"></div>
   <div id="s-stale"      class="screen no-nav"></div>
   <div id="s-immo"       class="screen no-nav"></div>
   <div id="s-immodetail" class="screen no-nav"></div>
   <div id="s-creditdetail" class="screen no-nav"></div>
+  <div id="s-profile"    class="screen no-nav"></div>
+  <div id="s-basics"     class="screen no-nav"></div>
 
   <!-- Barre par défaut : remplacée par renderNav() (raccourcis personnalisés) dès que le JS tourne.
        Elle reste en filet de sécurité si un ancien JS en cache est servi avec ce HTML. -->
@@ -147,7 +150,7 @@
       <div id="oa-alert-close" class="oa-x">✕</div>
     </div>
     <div class="form-row"><div class="form-field"><div class="form-label">Titre (positions et titres suivis)</div><select class="form-input" id="oa-alert-tick" style="cursor:pointer"></select></div></div>
-    <div class="form-row"><div class="form-field"><div class="form-label">Ou un titre que tu n'as pas</div>
+    <div class="form-row"><div class="form-field"><div class="form-label">Ou un titre que vous n'avez pas</div>
       <div style="display:flex;gap:8px"><input class="form-input" id="oa-alert-q" placeholder="Nom, ticker ou ISIN" autocomplete="off" style="flex:1"><button class="oa-add" id="oa-alert-go" type="button">Chercher</button></div>
       <div id="oa-alert-res"></div></div></div>
     <div class="type-btns" id="oa-alert-dir-btns">
@@ -164,19 +167,22 @@
 <div id="wal-sheet" class="add-modal-sheet">
   <div class="modal-drag"></div>
   <div class="modal-body">
+    <button type="button" id="wal-back" class="ls-back hidden">‹ Autre source</button>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-      <div class="modal-title" style="margin-bottom:0">Suivre une adresse</div>
+      <div class="modal-title" style="margin-bottom:0">Adresse publique</div>
       <div id="wal-close" class="oa-x" style="width:32px;height:32px;border-radius:50%;background:var(--card2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text2);font-size:16px">✕</div>
     </div>
-    <div class="t-sm" style="margin-bottom:12px">Colle l'adresse <b>publique</b> de ton portefeuille (Ledger, Trezor, Phantom, MetaMask…). Les soldes sont lus sur la blockchain, en lecture seule, auprès de services publics (mempool.space, Blockscout, CoinGecko, nœuds publics) qui voient donc l'adresse. Ne colle jamais ta phrase de récupération ni une clé privée.</div>
+    <div class="t-sm" style="margin-bottom:12px">Collez l'adresse <b>publique</b> de votre portefeuille (Ledger, Trezor, Phantom, MetaMask…) : les soldes sont lus sur la blockchain, en lecture seule. Ne collez jamais votre phrase de récupération ni une clé privée.</div>
     <div class="form-field" style="margin-bottom:10px"><div class="form-label">Adresse</div>
       <input class="form-input" id="wal-addr" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="bc1…, 0x… ou adresse Solana"></div>
     <div class="form-field" style="margin-bottom:6px"><div class="form-label">Blockchain</div>
-      <select class="form-input" id="wal-chain" style="cursor:pointer"><option value="btc">Bitcoin</option><option value="evm">Ethereum &amp; réseaux EVM (Arbitrum, Base, Optimism, Polygon, BNB)</option><option value="sol">Solana (+ jetons SPL)</option></select></div>
-    <div class="t-sm" id="wal-evm-hint" style="margin-bottom:6px">Une adresse 0x… est lue sur tous les réseaux à la fois : Ethereum, Arbitrum, Base, Optimism, Polygon et BNB Chain.</div>
+      <select class="form-input" id="wal-chain" style="cursor:pointer"><option value="btc">Bitcoin</option><option value="evm">Ethereum &amp; tous les réseaux EVM</option><option value="sol">Solana (+ jetons SPL)</option></select></div>
+    <div class="t-sm" id="wal-evm-hint" style="margin-bottom:6px">Une adresse 0x… est la même sur tous les réseaux EVM (Ethereum, Arbitrum, Base, Optimism, Polygon, BNB Chain, Avalanche, Linea…) : elle est lue partout à la fois.</div>
     <div class="form-field hidden" id="wal-name-row" style="margin-bottom:6px"><div class="form-label">Nom du compte</div>
       <input class="form-input" id="wal-name" type="text" autocomplete="off" placeholder="Ledger, Phantom…"></div>
-    <div class="t-sm" id="wal-err" style="min-height:18px;color:var(--loss);margin-bottom:8px"></div>
+    <div class="t-sm" id="wal-err" role="alert" style="min-height:18px;color:var(--loss);margin-bottom:8px"></div>
+    <div id="wal-preview" class="ls-pv-box hidden"></div>
+    <div class="t-sm" style="margin-bottom:10px">Les services publics interrogés (mempool.space, Blockscout, Ankr, CoinGecko, nœuds publics) voient l'adresse.</div>
     <button class="form-submit" id="wal-submit">Ajouter et lire les soldes</button>
   </div>
 </div>
@@ -231,7 +237,7 @@
       <div class="form-field"><div class="form-label">Ma part du bien (%)</div><input class="form-input" id="im-share" type="number" min="1" max="100" step="any" inputmode="decimal" placeholder="100"></div>
     </div>
     <div class="t-sm" style="margin:-4px 0 10px">Bien détenu à plusieurs (60 / 40…) : le patrimoine ne compte que votre part. La part de chaque crédit peut être différente (champ dans le crédit).</div>
-    <div class="t-label" style="margin:10px 0 6px">Crédit immobilier <span class="t-sm">(facultatif : laisse le montant vide si tu n'as pas de crédit)</span></div>
+    <div class="t-label" style="margin:10px 0 6px">Crédit immobilier <span class="t-sm">(facultatif : laissez le montant vide si vous n'avez pas de crédit)</span></div>
     <div id="im-loans"></div>
     <button class="oa-add" id="im-loan-add" type="button" style="margin:2px 0 10px">+ Ajouter un autre crédit (PTZ, prêt employeur…)</button>
     <div id="im-prev" class="t-sm" style="margin:2px 0 12px"></div>
@@ -477,7 +483,7 @@
           <option value="EUR">EUR €</option>
           <option value="USD">USD $</option>
           <option value="GBP">GBP £</option>
-          <option value="CHF">CHF ₣</option>
+          <option value="CHF">CHF</option>
           <option value="JPY">JPY ¥</option>
         </select>
       </div>
@@ -506,29 +512,38 @@
       <div class="toggle" id="acc-obs-tog"><div class="toggle-thumb"></div></div>
     </div>
     <button class="form-submit" id="acc-submit">Créer le compte</button>
-    <!-- Compte lié à un service (js/screens/linked.ts) : lien discret, puis récap une fois le service choisi -->
-    <div id="acc-link-api" class="tap" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:12px;font-size:13px;font-weight:600;color:var(--text3);cursor:pointer"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Mettre à jour via un service</div>
-    <div id="acc-link-recap" class="hidden" style="display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--card2);font-size:13px;font-weight:600"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-name style="flex:1"></span><span id="acc-link-edit" class="tap" style="color:var(--accent);cursor:pointer">Modifier</span><span id="acc-link-del" class="tap" style="color:var(--text3);cursor:pointer">Retirer</span></div>
+    <!-- Compte relié à une plateforme ou une adresse (js/screens/linked.ts) : lien discret, cas à la marge -->
+    <button type="button" id="acc-link-api" class="acc-link-api"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Relier à une plateforme ou une adresse</button>
   </div>
 </div>
 
-<!-- MISE À JOUR AUTOMATIQUE : compte lié à un service (js/screens/linked.ts, registre : js/services/linked.ts) -->
+<!-- RELIER LE COMPTE : source → identifiants → aperçu → création (js/screens/linked.ts, registre : js/services/linked.ts) -->
 <div id="ls-bg" class="add-modal-bg"></div>
 <div id="ls-sheet" class="add-modal-sheet" style="max-height:92dvh;overflow-y:auto;overscroll-behavior:contain">
   <div class="modal-drag"></div>
   <div class="modal-body">
-    <div class="oa-head" style="margin-bottom:12px"><div class="modal-title" style="margin-bottom:0" id="ls-title">Mise à jour automatique</div><div id="ls-close" class="oa-x">✕</div></div>
+    <button type="button" id="ls-back" class="ls-back hidden">‹ Autre source</button>
+    <div class="oa-head" style="margin-bottom:12px"><div class="modal-title" style="margin-bottom:0" id="ls-title">Relier le compte</div><div id="ls-close" class="oa-x" role="button" aria-label="Fermer">✕</div></div>
     <div id="ls-list"></div>
     <div id="ls-key" class="hidden">
       <div id="ls-status" class="t-sm hidden" style="margin-bottom:12px"></div>
-      <div class="form-row"><div class="form-field"><div class="form-label" id="ls-key-label">Clé</div><input class="form-input" id="ls-key-input" type="password" autocomplete="off" spellcheck="false"></div></div>
-      <div class="t-sm" style="display:flex;justify-content:space-between;gap:8px;margin:-4px 0 12px"><span>Lecture seule : aucun ordre possible</span><span id="ls-help-link" class="tap" style="color:var(--accent);font-weight:700;cursor:pointer;white-space:nowrap">Où la trouver ?</span></div>
-      <div id="ls-help" class="t-sm hidden" style="margin:-4px 0 12px;padding:10px 12px;border-radius:12px;background:var(--card2)"></div>
-      <div class="t-sm" id="ls-transit" style="margin:-4px 0 12px">Ta clé passe par le proxy des cours de l'application, qui la transmet au service sans la garder. Elle reste enregistrée sur cet appareil uniquement.</div>
-      <button class="form-submit" id="ls-ok">Valider</button>
-      <div id="ls-back" class="tap hidden" style="text-align:center;margin-top:12px;font-size:13px;font-weight:600;color:var(--text3);cursor:pointer">‹ Autre service</div>
-      <div id="ls-sync" class="tap hidden" style="text-align:center;margin-top:12px;font-size:13px;font-weight:700;color:var(--accent);cursor:pointer">Synchroniser maintenant</div>
-      <div id="ls-del" class="tap hidden" style="text-align:center;margin-top:12px;font-size:13px;font-weight:700;color:var(--loss);cursor:pointer">Supprimer la clé de cet appareil</div>
+      <ol id="ls-steps" class="ls-steps"></ol>
+      <div id="ls-fields"></div>
+      <div id="ls-err" class="t-sm ls-err" role="alert"></div>
+      <div class="ls-privacy t-sm" id="ls-transit"></div>
+      <button class="form-submit" id="ls-ok">Tester la connexion</button>
+      <button type="button" id="ls-sync" class="ls-link hidden" style="color:var(--accent)">Synchroniser maintenant</button>
+      <button type="button" id="ls-unlink" class="ls-link hidden" style="color:var(--warn,#F5A524)">Passer en saisie manuelle</button>
+      <button type="button" id="ls-del" class="ls-link hidden" style="color:var(--loss)">Supprimer la clé de cet appareil</button>
+    </div>
+    <div id="ls-preview" class="hidden">
+      <div class="ls-ok-line">✓ Connexion réussie · lecture seule</div>
+      <div id="ls-pv-total" class="ls-pv-total t-num"></div>
+      <div id="ls-pv-sub" class="t-sm" style="margin-bottom:6px"></div>
+      <div id="ls-pv-warn" class="t-sm" style="color:var(--warn,#F5A524)"></div>
+      <div id="ls-pv-list" class="ls-pv-list"></div>
+      <div class="form-field" style="margin:14px 0 10px"><label class="form-label" for="ls-name">Nom du compte</label><input class="form-input" id="ls-name" type="text" autocomplete="off"></div>
+      <button class="form-submit" id="ls-create">Créer le compte</button>
     </div>
   </div>
 </div>
@@ -567,13 +582,22 @@
       <div class="acc-action-sublabel">Maintenez un compte appuyé, puis glissez-le</div>
     </div>
   </div>
+  <div class="acc-action-item" id="acc-action-auto">
+    <div class="acc-action-icon" style="background:var(--accent-dim)">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/></svg>
+    </div>
+    <div class="col gap4 flex1">
+      <div class="acc-action-label" data-label>Remplacer par un compte automatique</div>
+      <div class="acc-action-sublabel" data-sub>Plateforme (eToro, Kraken) ou adresse publique</div>
+    </div>
+  </div>
   <div class="acc-action-item" id="acc-action-del">
     <div class="acc-action-icon" style="background:var(--loss-dim)">
       <svg viewBox="0 0 24 24" fill="var(--loss)"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
     </div>
     <div class="col gap4 flex1">
       <div class="acc-action-label" style="color:var(--loss)">Supprimer</div>
-      <div class="acc-action-sublabel">Supprime le compte et toutes ses positions</div>
+      <div class="acc-action-sublabel">Supprimez le compte et toutes ses positions</div>
     </div>
   </div>
 </div>
@@ -604,7 +628,7 @@
           <option value="EUR">EUR €</option>
           <option value="USD">USD $</option>
           <option value="GBP">GBP £</option>
-          <option value="CHF">CHF ₣</option>
+          <option value="CHF">CHF</option>
           <option value="JPY">JPY ¥</option>
         </select>
       </div>
@@ -665,7 +689,7 @@
           <option value="EUR">EUR €</option>
           <option value="USD">USD $</option>
           <option value="GBP">GBP £</option>
-          <option value="CHF">CHF ₣</option>
+          <option value="CHF">CHF</option>
           <option value="JPY">JPY ¥</option>
         </select>
       </div>
@@ -833,7 +857,7 @@
           <option value="EUR">EUR €</option>
           <option value="USD">USD $</option>
           <option value="GBP">GBP £</option>
-          <option value="CHF">CHF ₣</option>
+          <option value="CHF">CHF</option>
           <option value="JPY">JPY ¥</option>
         </select>
       </div>
@@ -939,6 +963,8 @@
   </div>
 </div>
 
+<script src="js/data/i18n-en.ts"></script>
+<script src="js/core/i18n.ts"></script>
 <script src="utils.ts"></script>
 <script src="js/core/dom-guard.ts"></script>
 <!-- Ordre de chargement = dépendances (scripts classiques, pas d'ES modules) :
@@ -946,6 +972,7 @@
 <script src="js/data/securities.ts"></script>
 <script src="js/data/demo.ts"></script>
 <script src="js/data/changelog.ts"></script>
+<script src="js/data/guide.ts"></script>
 <script src="js/core/screens.ts"></script>
 <script src="js/core/modals.ts"></script>
 <script src="js/core/dirty-guard.ts"></script>
@@ -960,6 +987,7 @@
 <script src="js/services/prices.ts"></script>
 <script src="js/services/linked.ts"></script>
 <script src="js/services/etoro.ts"></script>
+<script src="js/services/kraken.ts"></script>
 <script src="js/features/csv-full.ts"></script>
 <script src="js/services/csv-import.ts"></script>
 <script src="js/features/home-watch.ts"></script>
@@ -969,24 +997,34 @@
 <script src="js/features/dca.ts"></script>
 <script src="js/features/order-alert-storage.ts"></script>
 <script src="js/features/order-alert-rules.ts"></script>
+<script src="js/features/pillar3a.ts"></script>
 <script src="js/features/transaction-check.ts"></script>
+<script src="js/features/fees.ts"></script>
 <script src="js/features/loan-calc.ts"></script>
 <script src="js/features/loan-amort.ts"></script>
 <script src="js/features/credits.ts"></script>
 <script src="js/features/early-repay.ts"></script>
+<script src="js/features/lpp.ts"></script>
 <script src="js/features/realestate-calc.ts"></script>
+<script src="js/features/rent-vs-buy-calc.ts"></script>
 <script src="js/features/realestate-storage.ts"></script>
+<script src="js/features/fire.ts"></script>
 <script src="js/features/wealth.ts"></script>
 <script src="js/features/net-history.ts"></script>
 <script src="js/features/account-perf.ts"></script>
 <script src="js/features/tax-envelope.ts"></script>
+<script src="js/features/account-type-rules.ts"></script>
 <script src="js/features/savings.ts"></script>
+<script src="js/features/risk-profile.ts"></script>
 <script src="js/features/benchmark.ts"></script>
+<script src="js/features/pnl-ccy.ts"></script>
 <script src="js/features/cash-pockets.ts"></script>
+<script src="js/features/dividends.ts"></script>
 <script src="js/features/account-rules.ts"></script>
 <script src="js/features/assistant.ts"></script>
 <script src="js/features/drag.ts"></script>
 <script src="js/features/privacy.ts"></script>
+<script src="js/features/household.ts"></script>
 <script src="js/features/charts.ts"></script>
 <script src="js/features/chart-fullscreen.ts"></script>
 <script src="js/features/celebrate.ts"></script>
@@ -1003,24 +1041,38 @@
 <script src="js/modals/cash-adjust.ts"></script>
 <script src="js/screens/net-chart.ts"></script>
 <script src="js/screens/home-links.ts"></script>
+<script src="js/screens/dividends.ts"></script>
 <script src="js/screens/dashboard.ts"></script>
+<script src="js/screens/household.ts"></script>
 <script src="js/screens/accounts.ts"></script>
 <script src="js/screens/search.ts"></script>
+<script src="js/screens/account-details.ts"></script>
 <script src="js/screens/account.ts"></script>
 <script src="js/screens/savings.ts"></script>
+<script src="js/screens/guide.ts"></script>
 <script src="js/screens/linked.ts"></script>
+<script src="js/screens/lpp.ts"></script>
 <script src="js/screens/stock.ts"></script>
+<script src="js/screens/youth-accounts.ts"></script>
 <script src="js/screens/analysis.ts"></script>
+<script src="js/screens/profile.ts"></script>
 <script src="js/screens/assistant.ts"></script>
 <script src="js/screens/settings.ts"></script>
+<script src="js/screens/lang.ts"></script>
 <script src="js/screens/watch.ts"></script>
+<script src="js/screens/map-labels.ts"></script>
 <script src="js/screens/orders.ts"></script>
+<script src="js/screens/pillar3a.ts"></script>
 <script src="js/screens/stale.ts"></script>
 <script src="js/screens/immo.ts"></script>
+<script src="js/screens/rent-vs-buy.ts"></script>
 <script src="js/services/wallet.ts"></script>
 <script src="js/screens/wallet.ts"></script>
 <script src="js/screens/credits.ts"></script>
+<script src="js/screens/fire.ts"></script>
 <script src="js/screens/early-repay.ts"></script>
+<script src="js/features/synthesis-layout.ts"></script>
+<script src="js/screens/synthesis-layout.ts"></script>
 <script src="version.ts"></script>
 <script src="mon-patrimoine.ts"></script>
 </body>

@@ -77,7 +77,7 @@ describe('Recherche : titres', () => {
   it('aucun compte : « Aucun compte »', () => {
     expect(text(make({ accounts: [] }).srchResults('', 'titres'))).toBe('Aucun compte');
   });
-  it('requête : filtre insensible à la casse sur le nom, le ticker, le secteur et le type', () => {
+  it('requête : filtrez insensible à la casse sur le nom, le ticker, le secteur et le type', () => {
     const t = make(); const ids = q => parseHTML(t.srchResults(q, 'titres')).querySelectorAll('.hold-item').map(r => r.dataset.hid);
     expect(ids('LVM')).toEqual(['MC']);
     expect(ids('nvda')).toEqual(['NVDA']);
@@ -108,8 +108,8 @@ describe('Recherche : titres', () => {
 });
 
 describe('Recherche : mouvements', () => {
-  it('retrouve les flux du livret par note, type ou date affichée et ouvre le mouvement sélectionné', () => {
-    const t = make({ S: { srchMode: 'mouvements', search: 'filtre local sans résultat' }, accounts: [{
+  it('retrouvez les flux du livret par note, type ou date affichée et ouvrez le mouvement sélectionné', () => {
+    const t = make({ S: { srchMode: 'mouvements', search: 'filtrez local sans résultat' }, accounts: [{
       id: 'livret', name: 'Mon Livret', type: 'Livret A', holdings: [], cashflows: [
         { id: 'c1', type: 'DEP', date: '2025-01-03', amount: 30, note: 'Virement du mois' },
         { id: 'c2', type: 'INT', date: '2025-02-13', amount: 4 },
@@ -126,7 +126,7 @@ describe('Recherche : mouvements', () => {
     expect(t.calls.filter(c => c[0] === 'openCfModal').map(c => c[2].id)).toEqual(['c1','c1','c2','c2','c3']);
     expect(t.names()).not.toContain('go');
   });
-  it('garde la référence de la bonne ligne sans identifiant même si la liste change ensuite', () => {
+  it('gardez la référence de la bonne ligne sans identifiant même si la liste change ensuite', () => {
     const first = { type: 'DEP', date: '2025-01-03', amount: 30 };
     const second = { ...first };
     const account = { id: 'a', name: 'Compte', holdings: [], cashflows: [first, second] };
@@ -142,7 +142,7 @@ describe('Recherche : mouvements', () => {
     expect(t.calls).toContainEqual(['go', 'account']);
     expect(t.names()).not.toContain('openCfModal');
   });
-  it('signale un résultat devenu indisponible avant le branchement des clics', () => {
+  it('signalez un résultat devenu indisponible avant le branchement des clics', () => {
     const account = { id: 'a', name: 'Compte', holdings: [], cashflows: [{ type: 'DEP', date: '2025-01-03', amount: 30 }] };
     const t = make({ S: { srchMode: 'mouvements' }, accounts: [account] });
     const screen = parseHTML(t.renderRecherche());
@@ -242,7 +242,7 @@ describe('Recherche : interactions', () => {
     expect(t.el.querySelector('#js-srch-clr')).toBeNull();
     expect(t.rows()).toHaveLength(3);
   });
-  it('✕ créé à la saisie : vide le champ, relance la recherche à vide, redonne le focus', () => {
+  it('✕ créé à la saisie : vide le champ, relancez la recherche à vide, redonne le focus', () => {
     const t = make().mount(); t.type('lv'); t.inp.focus = vi.fn();
     t.el.querySelector('#js-srch-clr').click();
     expect(t.inp.value).toBe('');
@@ -251,7 +251,7 @@ describe('Recherche : interactions', () => {
     expect(t.inp.focus).toHaveBeenCalled();
     expect(t.el.querySelector('#js-srch-clr')).toBeNull();
   });
-  it('✕ présent dès l\'ouverture (recherche mémorisée) : vide aussi le champ et masque les suggestions', () => {
+  it('✕ présent dès l\'ouverture (recherche mémorisée) : vide aussi le champ et masquez les suggestions', () => {
     const t = make({ S: { srchQuery: 'lv' } }).mount(); t.inp.focus = vi.fn(); t.ac.style.display = 'block';
     t.el.querySelector('#js-srch-clr').click();
     expect(t.inp.value).toBe('');
@@ -292,7 +292,7 @@ describe('Recherche : interactions', () => {
     const t = make().mount(); t.inp.value = 'nv'; t.inp.fire('focus', { target: t.inp });
     expect(t.ac.querySelectorAll('[data-ac]').map(e => e.dataset.ac)).toEqual(['NVDA']);
   });
-  it('choisir une suggestion : remplit le champ, ferme la liste, lance la recherche, ferme le clavier', () => {
+  it('choisir une suggestion : remplit le champ, fermez la liste, lancez la recherche, fermez le clavier', () => {
     const t = make().mount(); t.inp.blur = vi.fn(); t.type('air');
     t.ac.querySelector('[data-ac="AIR"]').click();
     expect(t.inp.value).toBe('AIR');

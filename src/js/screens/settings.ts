@@ -15,7 +15,7 @@ function renderFxModalRows() {
     { ccy:'EUR', symbol:'€',  flag:'🇪🇺', label:'Euro' },
     { ccy:'USD', symbol:'$',  flag:'🇺🇸', label:'Dollar US' },
     { ccy:'GBP', symbol:'£',  flag:'🇬🇧', label:'Livre sterling' },
-    { ccy:'CHF', symbol:'Fr', flag:'🇨🇭', label:'Franc suisse' },
+    { ccy:'CHF', symbol:'CHF', flag:'🇨🇭', label:'Franc suisse' },
     { ccy:'JPY', symbol:'¥',  flag:'🇯🇵', label:'Yen japonais' },
   ];
   const pairs = ALL_CCY.filter(p => p.ccy !== appCcy);
@@ -223,7 +223,7 @@ function renderSettings() {
       </div>
       <div class="flex1 col gap4">
         <div class="s-name">${navLabel('assistant')}</div>
-        <div class="s-sub">Recommandations locales sur vos comptes et titres</div>
+        <div class="s-sub">Constats chiffrés sur vos comptes et titres</div>
       </div>
       <div class="toggle ${S.assistantEnabled ? 'on' : ''}" id="js-assistant-inner"><div class="toggle-thumb"></div></div>
     </div>
@@ -327,6 +327,7 @@ function renderSettings() {
       <div class="cur-opts">
         <div class="cur-opt tap ${S.currency==='EUR'?'on':''}" data-cur="EUR">EUR</div>
         <div class="cur-opt tap ${S.currency==='USD'?'on':''}" data-cur="USD">USD</div>
+        <div class="cur-opt tap ${S.currency==='CHF'?'on':''}" data-cur="CHF">CHF</div>
       </div>
     </div>
     <div class="s-item stack">
@@ -364,6 +365,22 @@ function renderSettings() {
   <div style="height:20px"></div>`;
 }
 
+
+// Change la devise d'affichage (Réglages, et Profil › Préférences quand il existe)
+function appCurrencySet(ccy: string) {
+  const prevCcy=S.currency||'EUR';
+  S.currency=ccy;
+  // Historique du patrimoine net (relevés sans devise) : converti au taux du jour, sinon la courbe sauterait
+  if(prevCcy!==S.currency&&!S.isDemo){ const k=(FX_RATES[S.currency]||1)/(FX_RATES[prevCcy]||1); saveWealth(loadWealth().map(w=>({...w,v:+(w.v*k).toFixed(2)}))); }
+  // Valeurs converties tout de suite avec les taux connus (sinon seulement à la prochaine actualisation des cours :
+  // les montants gardaient leurs chiffres avec le nouveau symbole), comme après une mise à jour des taux
+  S.accounts.forEach(acc=>{
+    (acc.holdings||[]).forEach(h=>{ h.valueRef=+toRefCcy(h.value||0,h.currency).toFixed(2); h.pnlRef=+toRefCcy(h.pnl||0,h.currency).toFixed(2); });
+    acc.value=accTotal(acc);
+  });
+  refreshMain();
+  toast('Devise : '+S.currency);
+}
 
 SCREEN_BIND.settings = function (el, id) {
     // Retirer le badge de logs sur tous les boutons ⚙
@@ -423,10 +440,8 @@ SCREEN_BIND.settings = function (el, id) {
     el.querySelector<HTMLDivElement>('#js-csv-btn')?.addEventListener('click',()=>document.getElementById('csv-file').click());
     el.querySelector<HTMLDivElement>('#js-csv-export-btn')?.addEventListener('click',()=>exportCsvFull());
     el.querySelectorAll<HTMLDivElement>('[data-cur]').forEach(b=>b.addEventListener('click',()=>{
-      S.currency=b.dataset.cur!;
+      appCurrencySet(b.dataset.cur!);
       el.querySelectorAll<HTMLDivElement>('[data-cur]').forEach(x=>x.classList.toggle('on',x.dataset.cur===S.currency));
-      refreshMain();
-      toast('Devise : '+S.currency);
     }));
     el.querySelectorAll<HTMLDivElement>('[data-theme-opt]').forEach(b=>b.addEventListener('click',()=>{
       S.theme=b.dataset.themeOpt!;

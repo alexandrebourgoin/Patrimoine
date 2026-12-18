@@ -31,13 +31,17 @@ interface DcaBuy {
   qty: number;
   price: number;
   currency: string;
+  fee?: number;   // frais de l'achat, dans la devise du titre (15/12/2026)
 }
 interface DcaResult {
   status: 'done' | 'skipped';
-  amount?: number;
+  amount?: number;   // frais compris
   at: number;
+  date?: string;   // date d'exécution quand elle diffère de l'échéance (15/12/2026)
   buys?: DcaBuy[];
 }
+// Frais par achat d'un programme : tarification du compte (par défaut, rien d'enregistré), montant fixe ou % du montant acheté
+interface DcaFees { mode: 'account' | 'fixed' | 'pct'; value?: number }
 interface DcaProgram {
   id: string;
   name: string;
@@ -52,6 +56,7 @@ interface DcaProgram {
   done?: Record<string, DcaResult>;
   trackFrom?: string;
   legacy?: { count: number; amount: number };
+  fees?: DcaFees;
 }
 interface DcaGoal {
   id: string;
@@ -272,23 +277,23 @@ function dcaMigrate(d: DcaState | DcaLegacyState, today: string): DcaState {
 // ═══════════════════════════════════════════════
 // DCA saisi → message d'erreur ou null. accounts : comptes existants (chaque ligne doit en viser un).
 function dcaProgramError(p: Omit<DcaProgram, 'id'>, accounts: readonly { id: string }[]) {
-  if (!String(p.name || '').trim()) return 'Donne un nom au DCA';
-  if (!DCA_FREQS[p.freq]) return 'Choisis une fréquence';
+  if (!String(p.name || '').trim()) return "Donnez un nom à l'investissement programmé";
+  if (!DCA_FREQS[p.freq]) return 'Choisissez une fréquence';
   if (_dcaWeekly(p.freq) ? !(Number.isInteger(p.day) && p.day >= 1 && p.day <= 7) : !(Number.isInteger(p.day) && p.day >= 1 && p.day <= 31))
-    return _dcaWeekly(p.freq) ? 'Choisis le jour de la semaine' : 'Jour du mois entre 1 et 31';
-  if (!dcaValidYmd(p.from)) return 'Indique une date de début valide';
-  if (!Array.isArray(p.lines) || !p.lines.length) return 'Ajoute au moins un titre';
-  if (p.lines.some(l => !l.ticker)) return 'Choisis le titre de chaque ligne';
+    return _dcaWeekly(p.freq) ? 'Choisissez le jour de la semaine' : 'Jour du mois entre 1 et 31';
+  if (!dcaValidYmd(p.from)) return 'Indiquez une date de début valide';
+  if (!Array.isArray(p.lines) || !p.lines.length) return 'Ajoutez au moins un titre';
+  if (p.lines.some(l => !l.ticker)) return 'Choisissez le titre de chaque ligne';
   const keys = p.lines.map(l => l.ticker + '|' + l.accId);
   if (new Set(keys).size !== keys.length) return 'Un titre apparaît deux fois sur le même compte';
-  if (p.lines.some(l => !l.accId || !(accounts || []).some(a => a.id === l.accId))) return 'Choisis le compte de chaque ligne';
-  if (p.lines.some(l => !(l.amount > 0))) return 'Indique un montant pour chaque ligne';
+  if (p.lines.some(l => !l.accId || !(accounts || []).some(a => a.id === l.accId))) return 'Choisissez le compte de chaque ligne';
+  if (p.lines.some(l => !(l.amount > 0))) return 'Indiquez un montant pour chaque ligne';
   return null;
 }
 function dcaGoalError(g: DcaGoal) {
-  if (!g.name) return "Donne un nom à l'objectif";
-  if (!(g.target > 0)) return 'Indique un montant cible';
-  if (!dcaValidYmd(g.date)) return 'Indique une date cible valide';
+  if (!g.name) return "Donnez un nom à l'objectif";
+  if (!(g.target > 0)) return 'Indiquez un montant cible';
+  if (!dcaValidYmd(g.date)) return 'Indiquez une date cible valide';
   return null;
 }
 
@@ -301,10 +306,10 @@ function dcaDataError(d: Partial<DcaState> | null | undefined) {
   if (d === null || d === undefined) return null;
   if (typeof d !== 'object' || Array.isArray(d)) return 'format inattendu';
   const programs = d.programs === undefined ? [] : d.programs, goals = d.goals === undefined ? [] : d.goals;
-  if (!Array.isArray(programs)) return 'liste des DCA attendue';
+  if (!Array.isArray(programs)) return 'liste des investissements programmés attendue';
   if (!Array.isArray(goals)) return 'liste des objectifs attendue';
   for (const [i, p] of programs.entries()) {
-    const at = `DCA n°${i + 1}`;
+    const at = `Investissement programmé n°${i + 1}`;
     if (!p || typeof p !== 'object') return `${at} invalide`;
     if (typeof p.id !== 'string' || !p.id) return `${at} : identifiant invalide`;
     if (!DCA_FREQS[p.freq]) return `${at} : fréquence invalide`;
@@ -384,9 +389,12 @@ function dcaProjectionSettings(settings?: Partial<DcaProjection> | null) {
 function dcaProjectionBase<T extends WealthAccount>(accounts: readonly T[], cashOf: (account: T) => number) {
   let total = 0, liquid = 0;
   for (const a of accounts.filter(x => !x.observer)) {
-    total += a.value || 0;
-    liquid += cashOf(a);
-    for (const h of a.holdings || []) if (h.type === 'Cash') liquid += (h.valueRef ?? h.value)!;
+    // Ma part d'un compte joint, comme le reste de la Synthèse (accShare, js/features/wealth.ts)
+    const k = typeof accShare === 'function' ? accShare(a) : 1;
+    total += (a.value || 0) * k;
+    let cash = cashOf(a);
+    for (const h of a.holdings || []) if (h.type === 'Cash') cash += (h.valueRef ?? h.value)!;
+    liquid += cash * k;
   }
   const risk = total - liquid;
   if (![total, liquid, risk].every(Number.isFinite)) throw new TypeError('Valorisation financière invalide');

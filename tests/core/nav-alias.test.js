@@ -16,7 +16,7 @@ describe('module « Immo & crédits » (ancien « Crédits »)', () => {
   it('raccourci « credits » enregistré : remplacé par « immo », sans doublon', () => {
     expect(sh.sanitizeNavItems(['dashboard', 'credits', 'comptes', 'immo'])).toEqual(['dashboard', 'immo', 'comptes']);
   });
-  it('lien « credits » (accueil, À surveiller) : ouvre le module immo', () => {
+  it('lien « credits » (accueil, À surveiller) : ouvrez le module immo', () => {
     sh.runShortcut('credits');
     expect(calls).toEqual(['immo']);
   });

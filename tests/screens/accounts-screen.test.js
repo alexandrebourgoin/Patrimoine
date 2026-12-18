@@ -30,11 +30,11 @@ function make({ accounts, S: s = {}, perf = {}, skip = false } = {}) {
 const num = x => globalThis.PU.fmtCur(x, 'EUR');
 
 describe('Comptes : affichage', () => {
-  it('aucun compte : message vide, pas de résumé, bouton de vue en « grille »', () => {
+  it('aucun compte : message vide, pas de résumé, pas de bouton de vue', () => {
     const t = make({ accounts: [], S: { accountsView: 'grid' } }); const dom = parseHTML(t.renderComptes());
     expect(dom.textContent).toContain('Aucun compte');
     expect(dom.querySelector('.accg-sum')).toBeNull();
-    expect(dom.querySelector('#js-acc-view').getAttribute('title')).toBe('Vue grille');   // pas de grille sans compte
+    expect(dom.querySelector('#js-acc-view')).toBeNull();
     expect(dom.querySelector('.top-bar-title').textContent).toBe('Comptes');
     expect(dom.querySelector('#js-acc-add')).toBeTruthy();
   });
@@ -119,15 +119,13 @@ describe('Comptes : affichage', () => {
     expect(p).toContain('● ● ●');
     expect(p).not.toContain(num(6000));
   });
-  it('vue grille : cartes carrées, bouton « Vue liste », barre de poids (hors observateur) à la couleur du type', () => {
-    const t = make({ S: { accountsView: 'grid' }, accounts: [acc({ id: 'a', value: 750 }), acc({ id: 'b', type: CC, value: 250, holdings: [] }), acc({ id: 'o', type: CTO, observer: true, value: 99 })] });
+  it('vue en boîtes retirée (15/12/2026) : un ancien réglage « grille » affiche la liste, sans bouton de vue', () => {
+    const t = make({ S: { accountsView: 'grid' }, accounts: [acc({ id: 'a', value: 750 }), acc({ id: 'b', type: CC, value: 250, holdings: [] })] });
     const dom = parseHTML(t.renderComptes());
-    expect(dom.querySelector('#js-acc-view').getAttribute('title')).toBe('Vue liste');
-    expect(dom.querySelectorAll('.acc-card-grid')).toHaveLength(3);
-    expect(dom.querySelector('.acc-card-grid[data-acc="a"] .acc-bar-fill').getAttribute('style')).toContain('width:75.0%');
-    expect(dom.querySelector('.acc-card-grid[data-acc="a"] .acc-bar-fill').getAttribute('style')).toContain('background:var(--tp-bourse)');
-    expect(dom.querySelector('.acc-card-grid[data-acc="o"] .acc-bar')).toBeNull();
-    expect(dom.querySelector('.acc-card-grid[data-acc="b"]').textContent).toContain('—');
+    expect(dom.querySelector('#js-acc-view')).toBeNull();
+    expect(dom.querySelectorAll('.acc-card-grid')).toHaveLength(0);
+    expect(dom.querySelectorAll('.acc-row')).toHaveLength(2);
+    expect(dom.querySelectorAll('.accg-list')).toHaveLength(2);
   });
   it('animation d\'apparition : active, sauf juste après un déplacement ; le drapeau se remet à zéro', () => {
     const t = make();
@@ -158,11 +156,11 @@ describe('Comptes : interactions', () => {
     expect(t.calls.filter(c => c[0] !== 'bindAccDrag')).toEqual([['openAccMenu', 'pea']]);
     expect(t.S.accountId).toBeNull();
   });
-  it('vue liste : glisser-déposer branché sur chaque groupe ; vue grille : jamais', () => {
+  it('glisser-déposer branché sur chaque groupe, même avec un ancien réglage « grille »', () => {
     const l = make().mount();
     expect(l.calls.filter(c => c[0] === 'bindAccDrag').map(c => c[1].dataset.glist)).toEqual(['bourse', 'courant']);
     const g = make({ S: { accountsView: 'grid' } }).mount();
-    expect(g.calls.filter(c => c[0] === 'bindAccDrag')).toHaveLength(0);
+    expect(g.calls.filter(c => c[0] === 'bindAccDrag').map(c => c[1].dataset.glist)).toEqual(['bourse', 'courant']);
   });
   it('replier un groupe : mémorisé et sauvegardé, écran redessiné sans animation ; le déplier le retire de la liste', () => {
     const t = make().mount(); t.calls.length = 0;
@@ -197,15 +195,10 @@ describe('Comptes : interactions', () => {
     t.el.querySelector('[data-agroup="courant"]').click();
     expect(t.S.accGroupsClosed).toEqual(['courant']);
   });
-  it('+ : ouvre la création d\'un compte ; bouton de vue : bascule liste ↔ grille, sauvegarde et redessine', () => {
+  it('+ : ouvre la création d\'un compte', () => {
     const t = make().mount(); t.calls.length = 0;
     t.el.querySelector('#js-acc-add').click();
     expect(t.names()).toEqual(['openAccModal']);
-    t.calls.length = 0; t.el.querySelector('#js-acc-view').click();
-    expect(t.S.accountsView).toBe('grid');
-    expect(t.calls).toEqual([['saveSettings'], ['renderScreen', 'comptes']]);
-    t.el.querySelector('#js-acc-view').click();
-    expect(t.S.accountsView).toBe('list');
   });
   it('bouton de regroupement : propose l\'autre regroupement, mémorisé et redessiné ; absent sans compte', () => {
     const t = make().mount(); t.calls.length = 0;

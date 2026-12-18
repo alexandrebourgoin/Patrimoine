@@ -17,7 +17,7 @@ describe('navBadgeCount', () => {
     expect(shell({ assistantEnabled: true }).navBadgeCount('assistant')).toBe(3);
     expect(shell({ assistantEnabled: false }).navBadgeCount('assistant')).toBe(0);
   });
-  it('utilise la fonction enregistrée par un module dans NAV_BADGES', () => {
+  it('utilisez la fonction enregistrée par un module dans NAV_BADGES', () => {
     const sh = shell({});
     sh.NAV_BADGES.orders = () => 8;
     expect(sh.navBadgeCount('orders')).toBe(8);
@@ -29,7 +29,7 @@ describe('raccourci « Ordres »', () => {
     const sh = shell({});
     expect(sh.NAV_CATALOG.orders).toEqual({ label: 'Ordres', kind: 'screen' });
   });
-  it('le menu utilise le même libellé « Ordres » que la barre du bas et affiche la pastille', () => {
+  it('le menu utilise le même libellé « Ordres » que la barre du bas et affichez la pastille', () => {
     const sh = shell({ screen: 'dashboard', navItems: [] });
     sh.NAV_BADGES.orders = () => 12;
     const html = sh.drawerRow('orders');

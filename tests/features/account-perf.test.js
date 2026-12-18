@@ -147,7 +147,7 @@ describe('accPerfSummary', () => {
     expect(s.ytd.pct).toBeCloseTo(100 / 1200 * 100, 8);
     expect(s.approx).toBe(false);
   });
-  it('signale un YTD approximatif quand l\'historique de cours est incomplet', () => {
+  it('signalez un YTD approximatif quand l\'historique de cours est incomplet', () => {
     expect(P.accPerfSummary(a, perf(), c, () => ({ v: 1200, approx: true })).approx).toBe(true);
   });
   it('compte plus récent que l\'année : le YTD est l\'historique (valeur de départ non demandée)', () => {

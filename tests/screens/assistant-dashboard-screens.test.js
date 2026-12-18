@@ -28,23 +28,23 @@ describe('écran Assistant : rendu', () => {
     const t = makeAssistant({ accounts: [{ id: 'a', holdings: [hold({ quantity: 0 })] }, { id: 'b', holdings: [] }] });
     const html = t.renderAssistant();
     expect(html).toContain('Aucune donnée à analyser');
-    expect(html).not.toContain('Ceci ne constitue pas un conseil');
+    expect(html).not.toContain('pas un conseil en investissement');
     expect(html).toContain('data-mod="assistant"');
   });
   it('aucun compte → même message', () => {
     expect(makeAssistant({ accounts: [] }).renderAssistant()).toContain('Aucune donnée à analyser');
   });
-  it('données mais aucune recommandation : « Portefeuille équilibré » + avertissement', () => {
+  it('données mais aucun constat : « Aucun point d attention » + avertissement, sans jugement ni recommandation', () => {
     const html = makeAssistant({ recos: [] }).renderAssistant();
-    expect(html).toContain('Portefeuille équilibré');
     expect(html).toContain('Aucun point d\'attention');
-    expect(html).toContain('Ceci ne constitue pas un conseil en investissement');
+    expect(html).not.toContain('équilibré');
+    expect(html).toContain('ne constituent pas un conseil en investissement');
     expect(html).not.toContain('recommandation');
   });
-  it('compteur : 1 recommandation (singulier) puis 2 recommandations (pluriel)', () => {
+  it('compteur : 1 point d attention (singulier) puis 2 points d attention (pluriel)', () => {
     const r = (o = {}) => ({ sev: 1, icon: '⚠️', title: 'T', detail: 'D', ...o });
-    expect(makeAssistant({ recos: [r()] }).renderAssistant()).toContain('1 recommandation</div>');
-    expect(makeAssistant({ recos: [r(), r()] }).renderAssistant()).toContain('2 recommandations</div>');
+    expect(makeAssistant({ recos: [r()] }).renderAssistant()).toContain('1 point d\'attention</div>');
+    expect(makeAssistant({ recos: [r(), r()] }).renderAssistant()).toContain('2 points d\'attention</div>');
   });
   it('couleur par gravité : 3 = perte, 2 = orange, 1 = accent, inconnue = accent', () => {
     const r = (sev, title) => ({ sev, icon: 'i', title, detail: 'd' });
@@ -59,7 +59,7 @@ describe('écran Assistant : rendu', () => {
     expect(ico('Moyen')).toContain('rgba(245,158,11,.12)');
     expect(ico('Petit')).toContain('var(--accent-dim)');
   });
-  it('échappe titre et détail ; affiche l icône', () => {
+  it('échappe titre et détail ; affichez l icône', () => {
     const html = makeAssistant({ recos: [{ sev: 1, icon: '🔥', title: '<b>x</b>', detail: 'a "b" & c' }] }).renderAssistant();
     expect(html).not.toContain('<b>x</b>');
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
@@ -73,7 +73,7 @@ describe('écran Assistant : rendu', () => {
   });
   it('sans openHoldings défini, toutes les lignes comptent', () => {
     const t = makeAssistant({ openHoldingsDefined: false, accounts: [{ id: 'a', holdings: [hold({ quantity: 0 })] }] });
-    expect(t.renderAssistant()).toContain('Portefeuille équilibré');
+    expect(t.renderAssistant()).toContain("Aucun point d'attention");
   });
   it('ligne cliquable seulement avec compte ET titre (accId + holdId)', () => {
     const t = makeAssistant({ recos: [
@@ -98,7 +98,7 @@ describe('écran Assistant : binding', () => {
     t.el.querySelector('#js-back').click();
     expect(t.calls.map(c => c[0])).toEqual(['back']);
   });
-  it('toucher une recommandation sélectionne compte + position puis ouvre la fiche titre', () => {
+  it('toucher une recommandation sélectionne compte + position puis ouvrez la fiche titre', () => {
     const t = makeAssistant({ recos: [
       { sev: 2, icon: 'a', title: 'A', detail: 'd', accId: 'a1', holdId: 'h1' },
       { sev: 2, icon: 'b', title: 'B', detail: 'd', accId: 'a2', holdId: 'h9' },
@@ -235,7 +235,7 @@ describe('écran Accueil : binding', () => {
     expect(t.calls.find(c => c[0] === 'bindHomeLinks')[1]).toBe(t.el);
     expect(t.calls.find(c => c[0] === 'bindNetCard')[1]).toBe(t.el);
   });
-  it('vérifie à chaque rendu si un nouveau palier de patrimoine est franchi', () => {
+  it('vérifiez à chaque rendu si un nouveau palier de patrimoine est franchi', () => {
     const t = makeDash().mount();
     expect(t.names().filter(n => n === 'checkMilestone')).toHaveLength(1);
   });

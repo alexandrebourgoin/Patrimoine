@@ -33,9 +33,9 @@ describe('analyzePortfolio — cas limites', () => {
 });
 
 describe('analyzePortfolio — concentration', () => {
-  it('surexposition (≥ 25 %, sév. 3) et forte pondération (≥ 15 %, sév. 2), triées par sévérité', () => {
+  it('concentration (≥ 25 %, sév. 3) et forte pondération (≥ 15 %, sév. 2), triées par sévérité', () => {
     const r = analyzePortfolio(pf(base()));
-    expect(titles(r)).toEqual(['Surexposition : A', 'Forte pondération : B']);
+    expect(titles(r)).toEqual(['Concentration : A', 'Forte pondération : B']);
     expect(r.map(x => x.sev)).toEqual([3, 2]);
     expect(r[0].detail).toContain('29 %');
   });
@@ -53,16 +53,33 @@ describe('analyzePortfolio — concentration', () => {
       ],
     });
     const r = analyzePortfolio(S);
-    expect(titles(r)).toEqual(['Surexposition : X']);   // 15 + 15 = 30 % de 100
+    expect(titles(r)).toEqual(['Concentration : X']);   // 15 + 15 = 30 % de 100
     expect('accId' in r[0]).toBe(false);
   });
-  it('une seule ligne : surexposition + manque de diversification + secteur + zone', () => {
+  it('une seule ligne : concentration + manque de diversification + secteur + zone', () => {
     const r = analyzePortfolio(pf([mk('X', 100)]));
     expect(titles(r)).toEqual([
-      'Surexposition : X', 'Portefeuille peu diversifié',
+      'Concentration : X', 'Portefeuille peu diversifié',
       'Concentration sectorielle : S-X', 'Exposition géographique : C-X',
     ]);
     expect(r.map(x => x.sev)).toEqual([3, 2, 2, 1]);
+  });
+});
+
+describe('analyzePortfolio — fonds euros et fonds diversifiés (12/12)', () => {
+  const others = () => ['C', 'D', 'E', 'F', 'G'].map(t => mk(t, 12));
+  it('un fonds euros lourd ne déclenche ni concentration, ni secteur, ni zone', () => {
+    const fe = mk('FE', 60, { name: 'Fonds Euros', type: 'Fonds euros', sector: 'Fonds euros', country: 'France' });
+    const r = analyzePortfolio(pf([fe, ...others()]));
+    expect(titles(r).some(t => t.includes('FE') || t.includes('Fonds'))).toBe(false);
+  });
+  it('un ETF lourd n\'est pas une concentration ; une action lourde l\'est', () => {
+    expect(titles(analyzePortfolio(pf([mk('CW8', 60, { type: 'ETF' }), ...others()]))).some(t => t.startsWith('Concentration : CW8'))).toBe(false);
+    expect(titles(analyzePortfolio(pf([mk('AI', 60), ...others()])))).toContain('Concentration : AI');
+  });
+  it('peu de lignes mais surtout des ETF : pas d\'alerte « peu diversifié »', () => {
+    expect(titles(analyzePortfolio(pf([mk('CW8', 80, { type: 'ETF' }), mk('AI', 20)])))).not.toContain('Portefeuille peu diversifié');
+    expect(titles(analyzePortfolio(pf([mk('CW8', 20, { type: 'ETF' }), mk('AI', 80)])))).toContain('Portefeuille peu diversifié');
   });
 });
 
@@ -81,8 +98,8 @@ describe('analyzePortfolio — autres règles', () => {
   });
   it('écart à l\'objectif d\'allocation ≥ 15 points (sur- et sous-pondéré)', () => {
     const r = analyzePortfolio(pf(base(), { targets: { Action: 60, ETF: 25 } }));
-    expect(r.find(x => x.title === 'Allocation Action hors objectif').detail).toContain('surpondéré');
-    expect(r.find(x => x.title === 'Allocation ETF hors objectif').detail).toContain('sous-pondéré');
+    expect(r.find(x => x.title === 'Allocation Action hors cible').detail).toContain('surpondéré');
+    expect(r.find(x => x.title === 'Allocation ETF hors cible').detail).toContain('sous-pondéré');
   });
   it('objectifs d origine 60/25/10/5 jamais choisis : aucune recommandation d allocation ; enregistrés depuis la Synthèse (set) : oui', () => {
     const t = { Action: 60, ETF: 25, Obligation: 10, Cash: 5 };
@@ -110,6 +127,25 @@ describe('analyzePortfolio — autres règles', () => {
   });
 });
 
+describe('constats, pas conseils (11/12/2026)', () => {
+  // Une recommandation personnalisée sur des instruments financiers relève du conseil en investissement (statut CIF) :
+  // les textes décrivent la situation, ils ne disent jamais quoi faire.
+  const ACTION_WORDS = /envisag|vous pourriez|réévaluez|allégez|alléger|diversifiez|investir|sécuriser|arbitrage|multiplier/i;
+  it('aucun détail ne propose une action', () => {
+    const r = analyzePortfolio(pf([
+      mk('A', 7000, { sector: 'Tech', country: 'USA', currency: 'USD', pnlPct: -35 }),
+      mk('B', 2000, { sector: 'Tech', country: 'USA', currency: 'USD', pnlPct: 80 }),
+      mk('C', 3000, { type: 'Cash' }),
+    ]));
+    expect(r.length).toBeGreaterThan(4);
+    r.forEach(x => expect(x.detail).not.toMatch(ACTION_WORDS));
+  });
+  it('surexposition : le constat chiffre l effet d une baisse de 20 % du titre', () => {
+    const r = analyzePortfolio(pf([mk('A', 50), mk('B', 50)]));
+    expect(r.find(x => x.sev === 3).detail).toContain("l'ensemble perdrait environ 10 %");
+  });
+});
+
 describe('assistantAlertCount (pastille ✨)', () => {
   beforeEach(() => { for (const k of Object.keys(GS)) delete GS[k]; });
   it('0 si l\'assistant est désactivé', () => {
@@ -118,7 +154,7 @@ describe('assistantAlertCount (pastille ✨)', () => {
   });
   it('compte les recos de sévérité 3', () => {
     Object.assign(GS, pf(base()), { assistantEnabled: true });
-    expect(assistantAlertCount()).toBe(1);   // Surexposition : A
+    expect(assistantAlertCount()).toBe(1);   // Concentration : A
   });
   it('0 plutôt qu\'une exception si les données sont inutilisables', () => {
     Object.assign(GS, { assistantEnabled: true, accounts: null });

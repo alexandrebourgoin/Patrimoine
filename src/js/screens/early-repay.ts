@@ -21,7 +21,7 @@ const _erRow = (a: string, b: string, strong?: boolean) => `<div class="im-row${
 
 function _erResultHTML(sim: ReturnType<typeof earlyRepaySim>) {
   if (!sim) return '<div class="t-sm">Ce crédit est déjà remboursé.</div>';
-  if (!(sim.paid > 0)) return `<div class="t-sm">Capital restant dû : <b>${masked(sim.bal)}</b>. Indique la somme à rembourser.</div>`;
+  if (!(sim.paid > 0)) return `<div class="t-sm">Capital restant dû : <b>${masked(sim.bal)}</b>. Indiquez la somme à rembourser.</div>`;
   const B = sim.before, A = sim.after;
   const iraLine = _erVal('er-ira') === 'legal'
     ? `Plafond légal : ${esc(sim.legal.text)}${sim.legal.six != null ? ` (6 mois d'intérêts : ${masked(sim.legal.six)} · 3 % : ${masked(sim.legal.three)})` : ''}.`
@@ -35,7 +35,7 @@ function _erResultHTML(sim: ReturnType<typeof earlyRepaySim>) {
       ${_erRow('Indemnités (IRA)', masked(sim.ira))}
       ${sim.fees ? _erRow('Frais', masked(sim.fees)) : ''}
       ${_erRow('À verser au total', masked(sim.cash), true)}
-      ${iraLine ? `<div class="t-sm" style="margin-top:4px">${iraLine} Le contrat peut prévoir moins : vérifie-le.</div>` : ''}
+      ${iraLine ? `<div class="t-sm" style="margin-top:4px">${iraLine} Le contrat peut prévoir moins : vérifiez-le.</div>` : ''}
     </div>
     <div class="t-sm" style="margin:10px 0 4px">${effect}</div>
     <div class="er-grid"><span></span><b>Avant</b><b>Après</b>
@@ -53,11 +53,11 @@ function _erCompareHTML(sim: ReturnType<typeof earlyRepaySim>) {
   const verdict = Math.abs(cmp.gap) < 0.5 ? 'Les deux options se valent avec ces hypothèses.'
     : cmp.gap > 0 ? `Placer donnerait <b>${masked(cmp.gap)}</b> de plus que rembourser au ${fmtDate(sim.horizon)}.`
     : `Rembourser donnerait <b>${masked(-cmp.gap)}</b> de plus que placer au ${fmtDate(sim.horizon)}.`;
-  return `<div class="t-sm">Même horizon (fin prévue : ${fmtDate(sim.horizon)}) et mêmes flux : soit tu rembourses et tu places chaque mois ce que tu ne paies plus, soit tu places les ${masked(sim.cash)} et tu gardes ton crédit.</div>
+  return `<div class="t-sm">Même horizon (fin prévue : ${fmtDate(sim.horizon)}) et mêmes flux : soit vous remboursez et vous placez chaque mois ce que vous ne payez plus, soit vous placez les ${masked(sim.cash)} et vous gardez votre crédit.</div>
     <div class="im-loan" style="margin-top:8px">
       <div class="t-sm" style="margin-bottom:6px">${verdict}</div>
-      ${_erRow('Placement si tu gardes le crédit', masked(cmp.keep))}
-      ${_erRow('Placement si tu rembourses', masked(cmp.repay))}
+      ${_erRow('Placement si vous gardez le crédit', masked(cmp.keep))}
+      ${_erRow('Placement si vous remboursez', masked(cmp.repay))}
       ${_erRow("Rendement net d'équilibre", be == null ? 'hors de −20 % à 30 %' : _erPct(be) + ' /an', true)}
       <div class="t-sm" style="margin-top:4px">Au-dessus de ce rendement net de frais (avec l'impôt saisi), placer rapporte plus ; en dessous, rembourser.</div>
     </div>

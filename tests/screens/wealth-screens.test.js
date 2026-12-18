@@ -79,16 +79,30 @@ describe('Analyse', () => {
     const html = render();
     expect(html).not.toContain('js-net-card');
     expect(html).not.toContain('Par type de compte');
-    for (const t of ['Où est ton argent', 'Exposition', 'Projection et objectifs']) expect(html).toContain(t);
+    for (const t of ['Où est votre argent', 'Exposition', 'Projection et objectifs']) expect(html).toContain(t);
     expect(html).toContain('<details class="syn-fold"');
     expect(html).toContain('<PROJECTION/>');
     expect(html).toContain('data-syn-map="Comptes"');
     expect(html).toContain('data-syn-expo="Devises"');
   });
+  it('exposition repliable (12/12) : fermée par défaut, résumé des deux premières lignes, ouverte si demandé', () => {
+    let m = loadClassic('js/screens/analysis.ts', { globals: netG(), exports: ['synExpoHTML', '_syn', '_synExpo'] });
+    const d = { byGeo: { France: 60, USA: 30, Japon: 10 }, bySec: {}, byCcy: { EUR: 70, USD: 30 } };
+    let h = m.synExpoHTML(d);
+    expect(h).toContain('<details class="syn-fold" id="syn-expo-fold"><summary>');
+    expect(h).toContain('Pays : France 60 % · USA 30 %');
+    expect(h).toContain('data-syn-expo="Secteurs"');   // boutons et barres dans la partie dépliée
+    m._syn.expo = 'Devises';
+    expect(m.synExpoHTML(d)).toContain('Devises : Euro (EUR) 70 % · Dollar US (USD) 30 %');
+    m._syn.expo = 'Secteurs';
+    expect(m.synExpoHTML(d)).toContain('Aucun titre');
+    m._synExpo.open = true;
+    expect(m.synExpoHTML(d)).toContain('id="syn-expo-fold" open');
+  });
   it('patrimoine net négatif : la synthèse reste affichée, l\'immobilier négatif est signalé sous la carte', () => {
     props = [prop({ loan: { amount: 300000, rate: 2, years: 20, payment: 0, first: '' } })];
     const html = render();
-    expect(html).toContain('Où est ton argent');
+    expect(html).toContain('Où est votre argent');
     expect(html).toMatch(/Immobilier : -?−?\d.*net \(crédits supérieurs à la valeur\)/);
   });
   it('carte en blocs : les rectangles couvrent toute la carte, proportionnels aux valeurs', () => {
@@ -152,16 +166,66 @@ describe('Analyse', () => {
     click(); expect(S.synChart).toBe('Blocs');
     S.synChart = 'illisible'; click(); expect(S.synChart).toBe('Camembert');   // valeur inconnue = blocs, donc suivant = camembert
   });
-  it('objectifs non définis (vides ou valeurs d\'origine 60/25/10/5) : pas de carte d\'écarts, un lien pour en fixer', () => {
+  it('allocation cible non définie (vide ou valeurs d\'origine 60/25/10/5) : pas d\'écarts, deux façons d\'en définir une', () => {
     const m = load();
-    expect(render()).not.toContain('Écart aux objectifs');
-    expect(render()).toContain('Aucun objectif');
+    expect(render()).not.toContain('Centre = cible');
+    expect(render()).toContain('Aucune : définissez la répartition que vous visez');
+    expect(render()).toContain('id="syn-tgt-profile"');
     expect(m.synTargetsDefined({})).toBe(false);
     expect(m.synTargetsDefined({ Action: 60, ETF: 25, Obligation: 10, Cash: 5 })).toBe(false);
     expect(m.synTargetsDefined({ Action: 70, ETF: 30 })).toBe(true);
     expect(m.synTargetsDefined({ Action: 60, ETF: 25, Obligation: 10, Cash: 5, set: true })).toBe(true);
     S.targets = { Action: 100, set: true };
-    expect(render()).toContain('Écart aux objectifs');
+    expect(render()).toContain('Centre = cible');
+    expect(render()).toContain('<b>Allocation cible</b>');
+  });
+  it('profil investisseur : invitation sans profil ; sinon profil, jauge vous / cible, conseils et avertissement en saisie', () => {
+    const risk = loadClassic('js/features/risk-profile.ts', { exports: ['riskProfileById', 'riskProfileResult', 'riskAllocation', 'riskTargetRisky', 'riskCurrentRisky', 'riskProfileDrift'] });
+    const withRisk = () => loadClassic('js/screens/analysis.ts', { globals: { ...netG(), ...risk }, exports: ['renderAnalysis', '_syn', '_synProf'] });
+    S.user = { name: '' };
+    expect(withRisk().renderAnalysis()).toContain('5 questions pour savoir quelle part de risque vous convient');
+    S.user.risk = { birthYear: 1974, horizon: 3, reaction: 2, loss: 2, id: 'equilibre', at: TODAY };
+    let html = withRisk().renderAnalysis();
+    // section repliable (12/12) : le résumé donne le profil et la part risquée ; la jauge et les liens sont dedans
+    expect(html).toContain('<details class="syn-fold" id="syn-prof-fold"><summary><span><b>Mon profil : Équilibré</b><span class="t-sm"> (ajusté pour votre âge)</span>');
+    expect(html).toContain("100 % d'actifs risqués pour une cible de 50 %</span>");
+    expect(html).toContain('Vous avez <b>100 %</b> d\'actifs risqués pour une cible de <b>50 %</b> : plus de risque que votre cible.');
+    expect(html).toContain('id="syn-basics"');
+    expect(html).toContain('Revoir mon profil');
+    expect(html).not.toContain('À revoir');
+    // profil que l'âge a fait baisser depuis son enregistrement (12/12) : signalé dans le résumé et dans la section
+    S.user.risk = { birthYear: 1983, horizon: 3, reaction: 2, loss: 2, id: 'dynamique', at: '2025-06-01' };
+    const drifted = withRisk().renderAnalysis();
+    expect(drifted).toContain('À revoir : Équilibré conseillé avec votre âge');
+    expect(drifted).toContain('le profil conseillé passe de Dynamique à Équilibré');
+    S.user.risk = { birthYear: 1974, horizon: 3, reaction: 2, loss: 2, id: 'equilibre', at: TODAY };
+    const opened = withRisk(); opened._synProf.open = true;
+    expect(opened.renderAnalysis()).toContain('id="syn-prof-fold" open');
+    const m = withRisk();
+    m._syn.edit = true; m._syn.prefill = { ...risk.riskAllocation('equilibre'), ETF: 60, Cash: 0, 'Fonds euros': 0 };
+    html = m.renderAnalysis();
+    expect(html).toContain('conseillé 35 %');
+    expect(html).toContain("l'allocation conseillée pour votre profil");
+    expect(html).toMatch(/75 % d'actifs risqués, plus que votre profil Équilibré \(50 %\)/);
+  });
+  it('allocation cible en saisie : « Annuler » sort sans question si rien n\'a changé, sinon demande confirmation (16/12/2026)', () => {
+    const confirms = [], renders = [];
+    const g = { ...netG(), SCREEN_BIND: {}, bindDcaProjection: () => {}, saveSettings() {}, saveData() {}, renderScreen: () => renders.push(1),
+      openConfirm: (msg, fn, ok, cancel) => confirms.push({ msg, fn, ok, cancel }) };
+    const m = loadClassic('js/screens/analysis.ts', { globals: g, exports: ['renderAnalysis', '_syn'] });
+    const open = () => { m._syn.edit = true; m._syn.tgt = true; const el = parseHTML(m.renderAnalysis()); g.SCREEN_BIND.analysis(el, 'analysis'); return el; };
+    let el = open();
+    el.querySelector('#syn-tgt-cancel').click();
+    expect(confirms).toHaveLength(0);
+    expect(m._syn.edit).toBe(false);
+    el = open();
+    const row = el.querySelector('[data-tgt-row="Immobilier"]'); if (row) row.toggleAttribute = () => {};   // absent du mini-DOM
+    el.querySelector('#syn-tgt').fire('input');
+    el.querySelector('#syn-tgt-cancel').click();
+    expect(m._syn.edit).toBe(true);
+    expect(confirms[0].msg).toBe('Vous avez commencé une saisie. Abandonner sans enregistrer ?');
+    confirms[0].fn();
+    expect(m._syn.edit).toBe(false);
   });
   it('première saisie : proposée depuis la répartition actuelle, total 100', () => {
     const t = load().synTargetsSuggest({ Actions: 333, 'ETF / Fonds': 333, Cash: 334 }, false);
@@ -232,7 +296,7 @@ describe('Accueil', () => {
     expect(html.includes('Grandes classes')).toBe(false);
     expect(html).toContain('data-wgo="analysis"');
   });
-  it('affiche le patrimoine NET (comptes + immobilier − crédits)', () => {
+  it('affichez le patrimoine NET (comptes + immobilier − crédits)', () => {
     props = [prop()];
     const html = render();
     const net = wealth.wealthBreakdown(S.accounts, props, TODAY).net;
@@ -345,7 +409,7 @@ describe('Comptes : liste lisible', () => {
   it('part du financier légendée par groupe ; le type est porté par la pastille (sous-titre : tests/screens/accounts-sub.test.js)', async () => {
     const { readFileSync } = await import('node:fs');
     const src = readFileSync('src/js/screens/accounts.ts', 'utf8');
-    expect(src).toContain('accTypeBadgeHTML(a.type,40)');
+    expect(src).toContain('accTypeBadgeHTML(a.type,36)');
     expect(src).toContain('% du financier</span>');
   });
 });

@@ -8,7 +8,7 @@ accountRulesProblems().forEach(p => console.warn('[règles de comptes] ' + p));
 taxEnvelopeProblems(ACCOUNT_TYPES).forEach(p => console.warn('[enveloppes fiscales] type inconnu : ' + p));
 // Accueil « À surveiller » (sous garde) : plus de comptes d'un type que permis (ex. deux Livret A)
 if (typeof HOME_WATCH !== 'undefined') HOME_WATCH.accountLimits = () => accTypeLimitProblems(S.accounts)
-  .map(x => ({ level: 'alert', go: 'comptes', text: `${x.count} comptes « ${x.type} »`, sub: x.max === 1 ? 'Un seul autorisé par personne : supprime le doublon ou passe-le en « Compte observateur »' : `Au plus ${x.max} par personne` }));
+  .map(x => ({ level: 'alert', go: 'comptes', text: `${x.count} comptes « ${x.type} »`, sub: x.max === 1 ? 'Un seul autorisé par personne : supprimez le doublon ou passez-le en « Compte observateur »' : `Au plus ${x.max} par personne` }));
 
 // Accueil « À surveiller » (sous garde) : comptes dont le type n'est plus proposé, à reclasser (migration guidée)
 if (typeof HOME_WATCH !== 'undefined') HOME_WATCH.accountTypes = () => accToReclassify(S.accounts)
@@ -153,7 +153,6 @@ document.getElementById('acc-submit').addEventListener('click',async()=>{
   const acc={id,name,type,bank,currency,value:0,change1d:0,holdings:[],cashflows,observer:_accObserver,...(startDate?{startDate}:{}),...(share<100?{share}:{}),...(rate!=null?{rate}:{})};
   if(_accDraft){ acc.value=accTotal(acc); _accDraftResult=acc; closeAccModal(); return; }   // préparé seulement : créé par l'appelant à la validation
   acc.value=accTotal(acc);
-  if(typeof linkedAccCreate==='function'&&await linkedAccCreate(acc)) return;   // compte lié à un service : créé seulement si le service répond (js/screens/linked.js)
   S.accounts.push(acc);
   closeAccModal();
   refreshMain();
@@ -186,6 +185,7 @@ function openAccMenu(accId: string){
   document.getElementById('acc-action-title').textContent=acc.name;
   const obsLbl=document.getElementById('acc-action-obs-lbl');
   if(obsLbl) obsLbl.textContent=acc.observer?'Retirer le mode observateur':'Passer en observateur';
+  if(typeof linkedMenuSync==='function') linkedMenuSync(acc);   // saisie manuelle ↔ automatique (js/screens/linked.ts)
   document.getElementById('acc-action-bg').classList.add('show');
   document.getElementById('acc-action-sheet').classList.add('show');
 }
@@ -262,6 +262,7 @@ function openRenameAcc(accId: string, currentName: string){
   // Un type hors liste (données anciennes) est ajouté comme option pour ne pas être perdu
   fillAccTypeSelect('rename-acc-type',acc?.type||'','rename-acc-currency',false);
   syncAccCurrency('rename-acc-type','rename-acc-currency',false);   // compte existant : sa devise n'est pas modifiée
+  if(typeof feeSchedMount==='function') feeSchedMount(acc);   // tarification du courtier (js/features/fees.ts)
   document.getElementById('rename-acc-bg').classList.add('show');
   document.getElementById('rename-acc-sheet').classList.add('show');
   setTimeout(()=>{inp.focus();inp.select();},330);
@@ -280,6 +281,7 @@ document.getElementById('rename-acc-submit').addEventListener('click',()=>{
   const newType0=readAccType('rename-acc-type',acc.type||ACCOUNT_TYPES[0]);
   const name=document.getElementById('rename-acc-input').value.trim()||accDefaultName(newType0,document.getElementById('rename-acc-bank').value,S.accounts.filter(a=>a.id!==acc.id));
   { const why=accTypeBlockReason(acc,newType0,S.accounts); if(why){toast(why);return;} }   // positions non autorisées, nombre maximal
+  if(typeof feeSchedApply==='function'){ const feeErr=feeSchedApply(acc); if(feeErr){toast(feeErr);return;} }
   acc.name=name;
   // Changer de type ne doit pas rendre interdites des positions déjà saisies (un compte déjà non conforme reste modifiable sans changer de type)
   const newType=readAccType('rename-acc-type',acc.type||ACCOUNT_TYPES[0]);

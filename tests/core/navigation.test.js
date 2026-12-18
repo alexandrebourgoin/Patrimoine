@@ -5,11 +5,11 @@ import { loadClassic } from '../helpers/load-classic.js';
 // Le DOM est simulé : on vérifie la pile, ce qui est redessiné (et ce qui ne l'est pas : conserver le défilement au retour),
 // le sens de la transition et la barre du bas.
 
-const SCREEN_IDS = ['dashboard', 'comptes', 'recherche', 'account', 'stock', 'analysis', 'settings', 'watchstock', 'assistant', 'dca', 'orders', 'stale', 'immo', 'immodetail', 'creditdetail'];
+const SCREEN_IDS = ['dashboard', 'comptes', 'recherche', 'account', 'stock', 'analysis', 'settings', 'watchstock', 'assistant', 'dca', 'orders', 'stale', 'immo', 'immodetail', 'creditdetail', 'profile', 'basics'];
 const RENDERERS = {
   dashboard: 'renderDash', comptes: 'renderComptes', recherche: 'renderRecherche', account: 'renderAccount', stock: 'renderStock', analysis: 'renderAnalysis',
   settings: 'renderSettings', watchstock: 'renderWatchStock', assistant: 'renderAssistant', dca: 'renderDca', orders: 'renderOrders', stale: 'renderStale',
-  immo: 'renderImmo', immodetail: 'renderImmoDetail', creditdetail: 'renderCreditDetail',
+  immo: 'renderImmo', immodetail: 'renderImmoDetail', creditdetail: 'renderCreditDetail', profile: 'renderProfile', basics: 'renderBasics',
 };
 
 function classList(initial = []) {
@@ -72,7 +72,7 @@ describe('refreshMain', () => {
     u.refreshMain();
     expect(u.renderers.renderAnalysis).toHaveBeenCalledTimes(1);
   });
-  it('redessine accueil, comptes et analyse, met à jour les pastilles de la barre, enregistre en dernier', () => {
+  it('redessine accueil, comptes et analyse, met à jour les pastilles de la barre, enregistrez en dernier', () => {
     const t = make();
     t.refreshMain();
     expect(t.calls.filter(c => c[0] === 'render').map(c => c[1])).toEqual(['renderDash', 'renderComptes', 'renderAnalysis']);
@@ -218,7 +218,7 @@ describe('back', () => {
     expect(t.S.screen).toBe('dashboard');
     expect(t.renderers.renderDash).not.toHaveBeenCalled();
   });
-  it('parcours complet : accueil → comptes → compte → titre → retours successifs', () => {
+  it('parcourez complet : accueil → comptes → compte → titre → retours successifs', () => {
     const t = make();
     t.go('comptes', 'forward');
     t.go('account');

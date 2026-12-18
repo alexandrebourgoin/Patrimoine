@@ -17,7 +17,7 @@ describe('choix du type de compte', () => {
     expect(R.accTypeTone('Compte courant')).toBe('courant');
     expect(R.accTypeTone('SCPI')).toBe('');
   });
-  it('sections colorées, nom court et précision, coche sur le type choisi', () => {
+  it('sections colorées, nom court et précision, cochez sur le type choisi', () => {
     const html = T.typePickerHTML("Plan d'Épargne en Actions (PEA)");
     expect([...html.matchAll(/class="tp-head tp-(\w+)"><span class="tp-dot"><\/span>([^<]+)/g)].map(m => [m[1], m[2]]))
       .toEqual([['bourse', 'Bourse et crypto'], ['retraite', 'Assurance-vie et retraite'], ['courant', 'Comptes courants'], ['livret', 'Livrets']]);

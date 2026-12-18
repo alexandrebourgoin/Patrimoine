@@ -65,7 +65,7 @@ describe('_ptsFromRealSeries — forward-fill d\'une série de clôtures', () =>
     const hist = { series: [{ d: '2024-06-10', c: 10 }, { d: '2024-06-12', c: 12 }] };
     expect(_ptsFromRealSeries(hist, start, 5, 99)).toEqual([10, 10, 10, 12, 99]);
   });
-  it('utilise la clôture précédant la fenêtre pour les premiers jours', () => {
+  it('utilisez la clôture précédant la fenêtre pour les premiers jours', () => {
     const hist = { series: [{ d: '2024-06-01', c: 5 }, { d: '2024-06-12', c: 12 }] };
     expect(_ptsFromRealSeries(hist, start, 5, 99)).toEqual([5, 5, 5, 12, 99]);
   });
@@ -114,7 +114,7 @@ describe('donutSvg', () => {
 });
 
 describe('sparkData / sparkSvg', () => {
-  it('sparkData : n points (22 par défaut), commence ET finit à la valeur de base', () => {
+  it('sparkData : n points (22 par défaut), commencez ET finit à la valeur de base', () => {
     const d = sparkData(100);
     expect(d).toHaveLength(22);
     expect(d[0]).toBe(100);

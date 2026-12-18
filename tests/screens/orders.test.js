@@ -41,10 +41,10 @@ describe('Écran Ordres et alertes', () => {
         ...rules, ...txCheck,
         document: dom.document, S, localStorage: storage, createOrderAlertStore, NAV_BADGES,
         SCREEN_BIND: {}, registerModal() {}, toast: m => toasts.push(m), esc: s => String(s),
-        maskedNative: (v, c) => `${v} ${c}`, fmtDate: d => d, _dayKey: () => '2026-11-21', getHistorySeries: () => null,
+        maskedNative: (v, c) => `${v} ${c}`, fmtNative: (v, c) => `${v} ${c}`, fmtDate: d => d, _dayKey: () => '2026-11-21', getHistorySeries: () => null,
         recalcHolding(h) { h.quantity = h.transactions.reduce((q, t) => t.type === 'BUY' ? q + t.qty : q - t.qty, 10); },
         accTotal: () => 0, refreshMain() { calls.refresh++; }, renderScreen: id => calls.render.push(id), renderNav() { calls.nav++; },
-        renderHoldsHTML() {}, openConfirm: (m, cb) => { calls.confirm = { m, cb }; }, back() {},
+        renderHoldsHTML() {}, openConfirm: (m, cb, ok) => { calls.confirm = { m, cb, ok }; }, back() {},
         // Échéances DCA (js/features/dca.ts)
         dcaDueList: () => due, dcaDueCount: () => due.length, dcaDueCardHTML: x => `<DUE ${x.p.id}>`, _dcaToday: () => '2026-11-21',
         openDcaDone: id => { calls.done = id; }, go: k => { calls.go = k; },
@@ -60,7 +60,7 @@ describe('Écran Ordres et alertes', () => {
   const bind = () => { const el = { querySelector: () => null }; api.SCREEN_BIND.orders(el); return el; };
 
   describe('affichage', () => {
-    it('affiche les ordres et les alertes du mode courant uniquement', () => {
+    it('affichez les ordres et les alertes du mode courant uniquement', () => {
       store('real').saveOrders([order()]);
       store('demo').saveOrders([order({ id: 'o2', qty: 7 })]);
       const html = api.renderOrders();
@@ -92,7 +92,7 @@ describe('Écran Ordres et alertes', () => {
       expect(html).toContain('seuil à <b>+10,0 %</b>');
       expect(html).toContain('class="oa-icon" data-adel="x1"');
     });
-    it('signale les alertes déclenchées et les trie en premier', () => {
+    it('signalez les alertes déclenchées et les trie en premier', () => {
       store().saveAlerts([alert({ id: 'x1', price: 500 }), alert({ id: 'x2', price: 90 })]);
       const html = api.renderOrders();
       expect(html).toContain('Alertes de prix <span class="oa-count">2 · 1 déclenchée</span>');
@@ -114,12 +114,12 @@ describe('Écran Ordres et alertes', () => {
 
   describe('échéances DCA', () => {
     it('section absente sans échéance ; présente, en tête, avec les cartes de l\'écran DCA', () => {
-      expect(api.renderOrders().includes('Échéances DCA')).toBe(false);
+      expect(api.renderOrders().includes('<div class="oa-h">Investissements programmés')).toBe(false);
       due = [{ p: { id: 'd1' }, d: ['2026-11-20'] }, { p: { id: 'd2' }, d: ['2026-11-21'] }];
       const html = api.renderOrders();
-      expect(html).toContain('Échéances DCA <span class="oa-count">2</span>');
+      expect(html).toContain('Investissements programmés <span class="oa-count">2</span>');
       expect(html).toContain('<DUE d1><DUE d2>');
-      expect(html.indexOf('Échéances DCA')).toBeLessThan(html.indexOf('Ordres en cours'));
+      expect(html.indexOf('<div class="oa-h">Investissements programmés')).toBeLessThan(html.indexOf('Ordres en cours'));
     });
     it('« C\'est fait » ouvre la validation du DCA ; « Voir les DCA » ouvre le module', () => {
       const el = bind();
@@ -147,29 +147,46 @@ describe('Écran Ordres et alertes', () => {
   });
 
   describe('actions sur la liste', () => {
-    it('annuler un ordre ne retire que celui-là et rafraîchit l\'écran et la pastille', () => {
+    it('annuler un ordre demande confirmation, puis ne retire que celui-là et rafraîchit l\'écran et la pastille', () => {
       store().saveOrders([order(), order({ id: 'o2' })]);
       bind().onclick(clickOn('data-ocancel', 'o1'));
+      expect(store().read().orders.map(o => o.id)).toEqual(['o1', 'o2']);   // rien avant la confirmation
+      expect(calls.confirm.m).toBe("Supprimer cet ordre ? Achat de 2 LVMH à 95 EUR sur PEA. Il sera retiré de la liste ; rien n'est envoyé à votre courtier.");
+      expect(calls.confirm.ok).toBe("Supprimer l'ordre");
+      calls.confirm.cb();
       expect(store().read().orders.map(o => o.id)).toEqual(['o2']);
       expect(calls.render).toEqual(['orders']);
       expect(calls.nav).toBe(1);
+      expect(toasts.at(-1)).toBe('Ordre supprimé');
     });
-    it('supprimer une alerte ne retire que celle-là', () => {
+    it('supprimer une alerte demande confirmation, puis ne retire que celle-là', () => {
       store().saveAlerts([alert(), alert({ id: 'x2', price: 91 })]);
       bind().onclick(clickOn('data-adel', 'x1'));
+      expect(store().read().alerts).toHaveLength(2);
+      expect(calls.confirm.m).toBe('Supprimer cette alerte ? MC : alerte si le cours passe au-dessus de 90.');
+      calls.confirm.cb();
       expect(store().read().alerts.map(a => a.id)).toEqual(['x2']);
       expect(toasts.at(-1)).toBe('Alerte supprimée');
     });
-    it('nettoyer retire seulement les ordres orphelins', () => {
+    it('nettoyer demande confirmation, puis retire seulement les ordres orphelins', () => {
       store().saveOrders([order(), order({ id: 'o2', accId: 'inconnu' })]);
       bind().onclick(clickOn('data-opurge', '1'));
+      expect(store().read().orders).toHaveLength(2);
+      expect(calls.confirm.m).toBe("Supprimer l'ordre dont le compte ou le titre n'existe plus ?");
+      calls.confirm.cb();
       expect(store().read().orders.map(o => o.id)).toEqual(['o1']);
     });
-    it('n\'annule rien si l\'enregistrement échoue (données corrompues)', () => {
+    it('refuser la confirmation ne supprime rien', () => {
+      store().saveOrders([order()]);
+      bind().onclick(clickOn('data-ocancel', 'o1'));
+      expect(store().read().orders).toHaveLength(1);
+      expect(calls.render).toEqual([]);
+    });
+    it('données illisibles : aucune confirmation, rien n\'est écrit', () => {
       storage.setItem('patrimoine-orders-alerts-real', '{broken');
       bind().onclick(clickOn('data-ocancel', 'o1'));
+      expect(calls.confirm).toBe(null);
       expect(storage.getItem('patrimoine-orders-alerts-real')).toBe('{broken');
-      expect(toasts.at(-1).startsWith('Enregistrement impossible')).toBe(true);
       expect(calls.render).toEqual([]);
     });
   });
@@ -179,7 +196,7 @@ describe('Écran Ordres et alertes', () => {
       dom.els['oa-exec-price'] = { value: price };
       dom.els['oa-exec-date'] = { value: '2026-11-21' };
     };
-    it('un achat ajoute le mouvement au compte, retire l\'ordre et rafraîchit', () => {
+    it('un achat ajoute le mouvement au compte, retirez l\'ordre et rafraîchit', () => {
       store().saveOrders([order()]);
       api.openOaExec('o1'); fillExec();
       api.oaExecute();
@@ -264,9 +281,9 @@ describe('Écran Ordres et alertes', () => {
     it('n\'ouvre pas le formulaire sans compte éligible (les comptes observateurs sont exclus)', () => {
       S.accounts[0].observer = true;
       api.openOaOrder();
-      expect(toasts).toEqual(['Aucune position sur laquelle passer un ordre']);
+      expect(toasts).toEqual(['Aucun compte sur lequel passer un ordre']);
     });
-    it('enregistre un nouvel ordre limite dans le mode courant', () => {
+    it('enregistrez un nouvel ordre limite dans le mode courant', () => {
       fillOrderForm();
       dom.handlers['oa-order-submit'].click();
       const saved = store().read().orders;
@@ -289,7 +306,7 @@ describe('Écran Ordres et alertes', () => {
       expect(toasts.at(-1)).toBe('Quantité et prix limite requis');
       expect(store().read().orders).toHaveLength(0);
     });
-    it('modifie un ordre existant sans en créer un second et conserve sa date de création', () => {
+    it('modifiez un ordre existant sans en créer un second et conserve sa date de création', () => {
       store().saveOrders([order()]);
       api.openOaOrder('o1');
       expect(dom.els['oa-order-qty'].value).toBe(2);
@@ -303,7 +320,7 @@ describe('Écran Ordres et alertes', () => {
       expect(saved[0].createdAt).toBe(1700000000000);
       expect(toasts.at(-1)).toBe('Ordre modifié ✓');
     });
-    it('ne remplace pas des données corrompues en enregistrant un ordre', () => {
+    it('ne remplacez pas des données corrompues en enregistrant un ordre', () => {
       storage.setItem('patrimoine-orders-alerts-real', '{broken');
       fillOrderForm();
       dom.handlers['oa-order-submit'].click();
@@ -322,7 +339,7 @@ describe('Écran Ordres et alertes', () => {
     it('sans position ni titre suivi : s\'ouvre quand même, pour chercher un titre', () => {
       S.accounts = []; S.watchlist = [];
       api.openOaAlert();
-      expect(dom.els['oa-alert-tick'].innerHTML).toContain('cherche un titre');
+      expect(dom.els['oa-alert-tick'].innerHTML).toContain('cherchez un titre');
       expect(toasts).toEqual([]);
     });
     it('chaque titre proposé affiche sa devise ; le prix est demandé « en » cette devise', () => {
@@ -353,7 +370,7 @@ describe('Écran Ordres et alertes', () => {
       expect(calls.saved).toBe(1);
       expect(api.renderOrders()).toContain('<span class="oa-tick">NVDA · USD</span>');
     });
-    it('enregistre une alerte avec le nom du titre et le sens choisi', () => {
+    it('enregistrez une alerte avec le nom du titre et le sens choisi', () => {
       fillAlertForm({ dir: 'below' });
       dom.handlers['oa-alert-submit'].click();
       const [a] = store().read().alerts;

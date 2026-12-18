@@ -40,7 +40,7 @@ describe('écrans Crédits', () => {
     expect(html).toContain('Crédit à la consommation, auto ou travaux');
     expect(html).toContain('data-crnew="1"');
   });
-  it('formulaire : enregistre le crédit (virgule décimale), puis liste et total', () => {
+  it('formulaire : enregistrez le crédit (virgule décimale), puis liste et total', () => {
     fill(); dom.handlers['cr-save'].click();
     expect(toasts.at(-1)).toBe('Crédit enregistré ✓');
     const saved = JSON.parse(storage.getItem('patrimoine-credits-real'))[0];
@@ -52,7 +52,7 @@ describe('écrans Crédits', () => {
   });
   it('formulaire : refuse un crédit sans durée', () => {
     fill({ 'cr-years': '' }); dom.handlers['cr-save'].click();
-    expect(toasts.at(-1)).toBe('Indique la durée du crédit');
+    expect(toasts.at(-1)).toBe('Indiquez la durée du crédit');
     expect(storage.getItem('patrimoine-credits-real')).toBeNull();
   });
   it('fiche : échéancier, ma part de la dette quand elle est partielle', () => {

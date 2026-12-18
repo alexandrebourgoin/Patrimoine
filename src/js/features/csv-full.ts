@@ -1,6 +1,6 @@
 // Import / export CSV « Mon Patrimoine » : un seul fichier pour tout ce que l'application gère.
 // Une ligne = un élément, désigné par la colonne « Nature » :
-//   Compte · Achat · Vente · Dividende · Apport · Retrait · Intérêts · Régularisation · Bien · Crédit immobilier · Crédit
+//   Compte · Achat · Vente · Dividende · Apport · Retrait · Intérêts · Régularisation · Cours · Symbole · Bien · Crédit immobilier · Crédit
 // Les colonnes inutiles pour une nature restent vides. Spécification : claude/spec-csv-complet.md (projet).
 //
 // Fonctions PURES : l'état (comptes, biens, crédits) est passé en paramètre, rien n'est écrit ici.
@@ -14,23 +14,30 @@
 interface CsvMessage { line: number; msg: string }
 interface CsvAccountDeclaration {
   account: string; type: string; bank?: string; ccy: string; startDate?: string; share?: number | null; rate?: number | null; observer?: boolean;
+  benchmark?: string; keepType?: boolean;   // indice de comparaison (texte du fichier, lu au plan) ; « garder le type » d'un type retiré
 }
 interface CsvAccountMovement {
   account: string; accType: string; date: string; ccy: string;
 }
 type CsvItem = { line: number } & (
   | ({ nature: 'account' } & CsvAccountDeclaration)
-  | ({ nature: 'buy' | 'sell' | 'div'; ticker: string; name: string; assetType: string; country: string; sector: string; qty: number; price: number } & CsvAccountMovement)
+  | ({ nature: 'buy' | 'sell' | 'div'; ticker: string; name: string; assetType: string; country: string; sector: string; qty: number; price: number; fee?: number; settle?: { ccy: string; amount: number }; swap?: string } & CsvAccountMovement)
   | ({ nature: 'dep' | 'wit' | 'int'; amount: number; note: string } & CsvAccountMovement)
   | ({ nature: 'adj'; amount: number } & CsvAccountMovement)
   | ({ nature: 'property'; name: string; kind: RealEstateProperty['kind']; buyDate: string; price: number; notary: number; works: number; otherFees: number; growth: number; share: number | null })
   | ({ nature: 'ploan'; property: string; label: string; amount: number; rate: number; years: number; payment: number; insurance: number; first: string; debtShare: number | null; infine: boolean; steps?: LoanStep[] })
   | ({ nature: 'credit'; name: string; kind: StoredCredit['kind']; amount: number; rate: number; years: number; signDate: string; first: string; insurance: number; debtShare: number | null })
+  // Cours saisi à la main (price : null = seulement le symbole) et symbole de cotation propre à la position
+  | ({ nature: 'price'; ticker: string; price: number | null; symbol: string } & CsvAccountMovement)
+  // Symbole de cotation choisi pour un titre, valable pour toute l'application (js/features/symbols.ts)
+  | ({ nature: 'symbol'; code: string; symbol: string; crypto: boolean })
 );
+type CsvSymbols = Record<string, { yahoo?: string; cg?: string; label?: string; at?: number }>;
 interface CsvPortfolio {
   accounts: AppAccount[];
   properties: RealEstateProperty[];
   credits: StoredCredit[];
+  symbols?: CsvSymbols;   // symboles choisis (clé « patrimoine-symbols ») : export et contrôle des doublons à l'import
 }
 interface CsvImportContext extends CsvPortfolio {
   today: string;
@@ -48,7 +55,11 @@ const CSVF_COLS = [
   ['typecredit', 'Type de crédit'], ['premiere', 'Première échéance'], ['notaire', 'Frais de notaire'], ['travaux', 'Travaux'],
   ['autresfrais', 'Autres frais'], ['revalo', 'Revalorisation (%/an)'], ['observateur', 'Observateur'], ['note', 'Note'],
   ['paliers', 'Paliers'],   // ajoutée en dernier : les fichiers exportés avant restent lisibles tels quels
+  ['symbole', 'Symbole de cotation'], ['indice', 'Indice de comparaison'], ['gardertype', 'Garder le type'],   // idem (15/12/2026)
 ];
+// Certificat de prévoyance d'un 2e pilier ou d'un libre passage (acc.lpp, js/features/lpp.ts) : sur la ligne Compte, colonnes ajoutées à la fin
+CSVF_COLS.push(['lppdate', 'Date du certificat'], ['lppavoir', 'Avoir de vieillesse'], ['lppcapital', 'Capital projeté'], ['lpprente', 'Rente projetée'], ['lpprachat', 'Rachat possible']);
+interface CsvAccountDeclaration { lpp?: { date: string; avoir?: number | null; capital?: number | null; pension?: number | null; buyIn?: number | null } }
 // Natures : libellé de l'export ← variantes acceptées à l'import (minuscules, sans accent ni espace)
 const CSVF_NATURES: Record<string, [string, string[]]> = {
   account: ['Compte', ['compte', 'account']],
@@ -62,11 +73,36 @@ const CSVF_NATURES: Record<string, [string, string[]]> = {
   property: ['Bien', ['bien', 'immobilier', 'property']],
   ploan: ['Crédit immobilier', ['creditimmobilier', 'creditimmo', 'pretimmobilier', 'mortgage']],
   credit: ['Crédit', ['credit', 'pret', 'loan']],
+  price: ['Cours', ['cours', 'coursmanuel', 'price']],
+  symbol: ['Symbole', ['symbole', 'symbol']],
 };
 const CSVF_ASSET_TYPES = ['Action', 'ETF', 'Obligation', 'Cash', 'Crypto'];
+// PEA jeune et année de naissance du titulaire (js/screens/youth-accounts.ts) : sur la ligne Compte, colonnes ajoutées à la fin
+CSVF_COLS.push(['peajeune', 'PEA jeune'], ['naissance', 'Année de naissance du titulaire']);
+interface CsvAccountDeclaration { peaYoung?: boolean; holderBirthYear?: number }
 // Autres en-têtes acceptés (normalisés) → clé interne
 const CSVF_ALIASES: Record<string, string> = { ticker: 'code', isin: 'code', symbole: 'code', libelle: 'nom', name: 'nom', account: 'compte', banque: 'etab',
   courtier: 'etab', qte: 'quantite', quantity: 'quantite', price: 'prix', cours: 'prix', amount: 'montant', currency: 'devise', type: 'categorie' };
+// Frais, devise et montant de règlement, échange entre cryptos (js/features/fees.ts) : sur les lignes Achat, Vente, Dividende, colonnes ajoutées à la fin
+CSVF_COLS.push(['frais', 'Frais'], ['reglement', 'Devise de règlement'], ['montantregle', 'Montant réglé'], ['echange', 'Échange']);
+function csvfTxCols(t: AppTransaction): Record<string, string> {
+  const n = (v: number) => _cfRound(v, 8).toFixed(8).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',');
+  return { frais: +t.fee! > 0 ? n(+t.fee!) : '', reglement: t.settle ? t.settle.ccy : '', montantregle: t.settle ? n(t.settle.amount) : '', echange: t.swap || '' };
+}
+function csvfTxRead(r: Record<string, string>): { fee?: number; settle?: { ccy: string; amount: number }; swap?: string } {
+  const out: { fee?: number; settle?: { ccy: string; amount: number }; swap?: string } = {};
+  const fee = csvfNum(r.frais);
+  if (fee !== null && (Number.isNaN(fee) || fee < 0)) throw new Error(`Frais illisibles : « ${r.frais} »`);
+  if (fee !== null && fee > 0) out.fee = fee;
+  const sc = String(r.reglement || '').trim().toUpperCase(), sa = csvfNum(r.montantregle);
+  if (sc) {
+    if (typeof FX_RATES !== 'undefined' && !(sc in FX_RATES)) throw new Error(`Devise de règlement non gérée : ${sc}`);
+    if (sa === null || Number.isNaN(sa) || !(sa > 0)) throw new Error(`Montant réglé en ${sc} obligatoire`);
+    out.settle = { ccy: sc, amount: sa };
+  }
+  if (r.echange) out.swap = String(r.echange).trim();
+  return out;
+}
 
 const _cfKey = (s: unknown) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]/g, '');
 const _cfKeyKeepParen = (s: unknown) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
@@ -181,7 +217,7 @@ function csvfParse(table: readonly (readonly string[])[]) {
       if (nature === 'account') {
         items.push({ line, nature, account: need('compte', 'Compte'), type: need('typecompte', 'Type de compte'), bank: r.etab || '',
           ccy: ccy(), startDate: date('date', "Date d'ouverture"), share: pct('part', 'Part'), rate: num('taux', 'Taux', { nonneg: true }),
-          observer: _cfYes(r.observateur) });
+          observer: _cfYes(r.observateur), ...(r.indice ? { benchmark: r.indice } : {}), ...(_cfYes(r.gardertype) ? { keepType: true } : {}) });
       } else if (nature === 'buy' || nature === 'sell' || nature === 'div') {
         let code = need('code', 'Code').toUpperCase();
         const isin = /^[A-Z]{2}[A-Z0-9]{10}$/.test(code) && typeof ISIN_MAP !== 'undefined' ? ISIN_MAP[code] : null;
@@ -190,7 +226,7 @@ function csvfParse(table: readonly (readonly string[])[]) {
         if (r.categorie && !type) throw new Error(`Catégorie de titre inconnue : « ${r.categorie} » (${CSVF_ASSET_TYPES.join(', ')})`);
         items.push({ line, nature, account: need('compte', 'Compte'), accType: r.typecompte || '', date: date('date', 'Date', true), ticker: code,
           name: r.nom || (isin && isin.name) || '', assetType: type || '', country: r.pays || '', sector: r.secteur || '', ccy: ccy(),
-          qty: num('quantite', 'Quantité', { req: true, pos: true }), price: num('prix', nature === 'div' ? 'Dividende par titre (Prix)' : 'Prix', { req: true, pos: true }) });
+          qty: num('quantite', 'Quantité', { req: true, pos: true }), price: num('prix', nature === 'div' ? 'Dividende par titre (Prix)' : 'Prix', { req: true, pos: true }), ...csvfTxRead(r) });
       } else if (nature === 'dep' || nature === 'wit' || nature === 'int') {
         items.push({ line, nature, account: need('compte', 'Compte'), accType: r.typecompte || '', date: date('date', 'Date', true),
           amount: num('montant', 'Montant', { req: true, pos: true }), ccy: ccy(), note: r.note || '' });
@@ -211,6 +247,15 @@ function csvfParse(table: readonly (readonly string[])[]) {
           rate: num('taux', 'Taux', { nonneg: true, def: 0 }), years: num('duree', 'Durée', { req: true, pos: true }),
           payment: num('mensualite', 'Mensualité', { nonneg: true, def: 0 }), insurance: num('assurance', 'Assurance', { nonneg: true, def: 0 }),
           first: date('premiere', 'Première échéance') || date('date', 'Date'), debtShare: pct('part', 'Part'), infine: t === 'infine', ...(steps ? { steps } : {}) });
+      } else if (nature === 'price') {
+        let code = need('code', 'Code').toUpperCase();
+        const isin = /^[A-Z]{2}[A-Z0-9]{10}$/.test(code) && typeof ISIN_MAP !== 'undefined' ? ISIN_MAP[code] : null;
+        if (isin && isin.ticker) code = isin.ticker;
+        const price = num('prix', 'Cours (Prix)', { pos: true }), symbol = r.symbole || '';
+        if (price === null && !symbol) throw new Error('Cours : remplissez Prix (cours saisi à la main) ou Symbole de cotation');
+        items.push({ line, nature, account: need('compte', 'Compte'), accType: r.typecompte || '', ticker: code, price, date: date('date', 'Date'), symbol, ccy: ccy() });
+      } else if (nature === 'symbol') {
+        items.push({ line, nature, code: need('code', 'Code').toUpperCase(), symbol: need('symbole', 'Symbole de cotation'), crypto: _cfKey(r.categorie) === 'crypto' });
       } else if (nature === 'credit') {
         const kinds: Record<string, string> = typeof CREDIT_KINDS !== 'undefined' ? CREDIT_KINDS : {};
         const kind = r.categorie ? (Object.keys(kinds) as StoredCredit['kind'][]).find(k => _cfKey(k) === _cfKey(r.categorie) || _cfKey(kinds[k]) === _cfKey(r.categorie)) : 'other';
@@ -220,7 +265,26 @@ function csvfParse(table: readonly (readonly string[])[]) {
           signDate: date('date', 'Date de signature', true), first: date('premiere', 'Première échéance'),
           insurance: num('assurance', 'Assurance', { nonneg: true, def: 0 }), debtShare: pct('part', 'Part') });
       }
+      if (nature === 'account' && ['lppdate', 'lppavoir', 'lppcapital', 'lpprente', 'lpprachat'].some(k => r[k])) {   // certificat LPP
+        const acc = items[items.length - 1] as Extract<CsvItem, { nature: 'account' }>;
+        try {
+          ['lppavoir', 'lppcapital', 'lpprente', 'lpprachat'].forEach(k => { if (r[k]) r[k] = r[k].replace(/['’]/g, ''); });   // 85'000 (usage suisse)
+          const lpp = { date: date('lppdate', 'Date du certificat', true), avoir: num('lppavoir', 'Avoir de vieillesse', { nonneg: true }),
+            capital: num('lppcapital', 'Capital projeté', { nonneg: true }), pension: num('lpprente', 'Rente projetée', { nonneg: true }),
+            buyIn: num('lpprachat', 'Rachat possible', { nonneg: true }) };
+          if ([lpp.avoir, lpp.capital, lpp.pension, lpp.buyIn].every(v => v === null)) throw new Error('Certificat LPP : au moins un montant');
+          acc.lpp = Object.fromEntries(Object.entries(lpp).filter(([, v]) => v !== null)) as typeof acc.lpp;
+        } catch (e) { items.pop(); throw e; }   // ligne refusée en entier : pas de compte sans son certificat
+      }
     } catch (e) { err((e as Error).message); }
+    if (nature === 'account' && (r.peajeune || r.naissance)) {   // PEA jeune, année de naissance du titulaire
+      const acc = items[items.length - 1];
+      if (acc && acc.line === line && acc.nature === 'account') {
+        const y = Number(String(r.naissance || '').trim()), now = new Date().getFullYear();
+        if (r.naissance && !(Number.isInteger(y) && y > 1900 && y <= now)) { items.pop(); err(`Année de naissance du titulaire illisible : « ${r.naissance} »`); }
+        else { if (_cfYes(r.peajeune)) acc.peaYoung = true; if (r.naissance) acc.holderBirthYear = y; }
+      }
+    }
   });
   return { items, errors };
 }
@@ -237,7 +301,7 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
   const id = st.ids || ((p: string) => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
   const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o));
   const accounts = clone(st.accounts || []), properties = clone(st.properties || []), credits = clone(st.credits || []);
-  const stats = { accounts: 0, tx: 0, flows: 0, adj: 0, properties: 0, loans: 0, credits: 0 };
+  const stats = { accounts: 0, tx: 0, flows: 0, adj: 0, properties: 0, loans: 0, credits: 0, prices: 0, symbols: 0 };
   const newAccounts: AppAccount[] = [];
   const find = (name: string) => accounts.find(a => _cfName(a.name) === _cfName(name));
   const bad = (it: CsvItem, msg: string) => errors.push({ line: it.line, msg });
@@ -251,18 +315,36 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
     if (lim) warn(it, `${lim} (compte créé quand même, signalé dans « À surveiller »)`);
     const acc: AppAccount = { id: id('acc'), name: src.account.trim(), type: src.type, bank: src.bank || '', currency: src.ccy || st.appCcy || 'EUR',
       value: 0, change1d: 0, holdings: [], cashflows: [], observer: !!src.observer,
-      ...(src.startDate ? { startDate: src.startDate } : {}), ...(src.share && src.share < 100 ? { share: src.share } : {}), ...(src.rate != null ? { rate: src.rate } : {}) };
+      ...(src.startDate ? { startDate: src.startDate } : {}), ...(src.share && src.share < 100 ? { share: src.share } : {}), ...(src.rate != null ? { rate: src.rate } : {}),
+      ...(src.keepType ? { keepType: src.type } : {}) };
+    if (src.benchmark) {   // vide = par défaut (selon le type) ; « Aucun » = pas d'indice ; sinon code ou libellé d'un indice proposé
+      const list: Record<string, { label: string } | undefined> = typeof BENCHMARKS !== 'undefined' ? BENCHMARKS : {};
+      const k = _cfKey(src.benchmark), hit = Object.keys(list).find(b => _cfKey(b) === k || _cfKey(list[b]?.label) === k);
+      if (k === 'aucun' || k === 'none') acc.benchmark = '';
+      else if (hit) acc.benchmark = hit;
+      else warn(it, `Indice de comparaison inconnu : « ${src.benchmark} » (${Object.values(list).map(b => b!.label).join(', ')}) : indice par défaut`);
+    }
     accounts.push(acc); newAccounts.push(acc); stats.accounts++;
+    const PEA = "Plan d'Épargne en Actions (PEA)", LJ = 'Livret Jeune';   // comptes jeunes (js/screens/youth-accounts.ts)
+    if (src.peaYoung) { if (src.type === PEA) acc.peaYoung = true; else warn(it, `« PEA jeune » ignoré : le compte « ${acc.name} » n'est pas un PEA`); }
+    if (src.holderBirthYear) { if (src.type === PEA || src.type === LJ) acc.holderBirthYear = src.holderBirthYear; else warn(it, `Année de naissance du titulaire ignorée : seulement pour un PEA ou un Livret Jeune`); }
     return acc;
   };
   items.filter(it => it.nature === 'account').forEach(it => {
     if (find(it.account)) dups.push({ line: it.line, msg: `Compte « ${it.account} » déjà présent : non modifié` });
     else mkAccount(it, it);
   });
+  // Certificat LPP : seulement sur un compte créé par l'import, de type 2e pilier ou libre passage, daté au plus tard aujourd'hui
+  items.filter((it): it is Extract<CsvItem, { nature: 'account' }> => it.nature === 'account' && !!it.lpp).forEach(it => {
+    const a = newAccounts.find(x => _cfName(x.name) === _cfName(it.account)); if (!a || !it.lpp) return;
+    if (typeof isLppType === 'function' && !isLppType(a.type)) return warn(it, `Certificat LPP ignoré : « ${a.type} » n'est ni un 2e pilier ni un libre passage`);
+    if (it.lpp.date > st.today) return warn(it, `Certificat LPP du ${it.lpp.date}, dans le futur : ignoré`);
+    a.lpp = it.lpp;
+  });
   const accOf = (it: CsvItem & CsvAccountMovement) => {
     let a = find(it.account);
     if (!a && it.accType) a = mkAccount(it, { account: it.account, type: it.accType, ccy: '' });
-    if (!a) { if (!errors.some(e => e.line === it.line)) bad(it, `Compte « ${it.account} » inconnu : ajoute une ligne « Compte » ou remplis « Type de compte »`); return null; }
+    if (!a) { if (!errors.some(e => e.line === it.line)) bad(it, `Compte « ${it.account} » inconnu : ajoutez une ligne « Compte » ou remplissez « Type de compte »`); return null; }
     if (a.sync) { bad(it, `Compte « ${a.name} » lié à un service (lecture seule)`); return null; }
     if ((a.wallets || []).length) { bad(it, `Compte « ${a.name} » suivi par une adresse crypto`); return null; }
     return a;
@@ -285,7 +367,8 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
     if (takeDup(key, () => (a.cashflows || []).filter(c => c.date === it.date && c.type === type && r8(c.amount) === r8(it.amount) && (c.ccy || a.currency) === ccy).length))
       return dups.push({ line: it.line, msg: `${CSVF_NATURES[it.nature][0]} déjà présent` });
     if (type === 'DEP' && typeof envelopeDepositError === 'function') {
-      const conv = st.conv || (v => v);
+      // Plafonds en euros : devise de l'appli → EUR (sans effet quand l'appli est en euros)
+      const toApp = st.conv || (v => v), eur = toApp(1, 'EUR') || 1, conv = (v: number, c: string) => toApp(v, c) / eur;
       const e = envelopeDepositError(a, conv(it.amount, ccy), accounts, conv);
       if (e) warn(it, e.replace(/^Apport refusé : /, 'Apport au-delà du ') + ' (importé quand même)');
     }
@@ -336,7 +419,8 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
         transactions: [], value: 0, pnl: 0, pnlPct: 0, _csvNew: true };
       (a.holdings = a.holdings || []).push(h);
     }
-    const tx = { date: it.date, type, qty: it.qty, price: it.price };
+    const tx: AppTransaction = { date: it.date, type, qty: it.qty, price: it.price };
+    if (it.fee) tx.fee = it.fee; if (it.settle) tx.settle = it.settle; if (it.swap) tx.swap = it.swap;
     const chk = typeof txCheckAdd === 'function' ? txCheckAdd(h.transactions, tx) : '';
     if (chk) {
       if (h._csvNew && !h.transactions.length) a.holdings = a.holdings.filter(x => x !== h);
@@ -357,6 +441,38 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
     (a.holdings || []).forEach(h => { delete h._csvNew; });
   });
 
+  // 4 bis. Cours saisis à la main et symboles propres à une position (après les achats : le titre doit être détenu)
+  const dayMs = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), 12);
+  items.filter((it): it is Extract<CsvItem, { nature: 'price' }> => it.nature === 'price').forEach(it => {
+    const a = accOf(it); if (!a) return;
+    const h = (a.holdings || []).find(x => x.ticker === it.ticker);
+    if (!h) return bad(it, `${it.ticker} : titre absent du compte « ${a.name} » (ajoutez d'abord ses achats)`);
+    const date = it.date || st.today, at = dayMs(date);
+    if (date > st.today) return bad(it, `${it.ticker} : cours daté du ${date}, dans le futur`);
+    let changed = false;
+    if (it.price !== null) {
+      if (h.manualPrice === true && r8(h.currentPrice) === r8(it.price)) { /* même cours : rien à faire */ }
+      else if (h.manualPrice === true && (h.manualAt || 0) > at) warn(it, `${it.ticker} : un cours plus récent est déjà saisi, conservé`);
+      else { h.currentPrice = it.price; h.manualPrice = true; h.manualAt = at; changed = true; }
+    }
+    if (it.symbol) {
+      if (!h.yahooSymbol) { h.yahooSymbol = it.symbol; changed = true; }
+      else if (h.yahooSymbol !== it.symbol) warn(it, `${it.ticker} : symbole « ${h.yahooSymbol} » déjà enregistré, conservé`);
+    }
+    if (changed) stats.prices++; else dups.push({ line: it.line, msg: 'Cours déjà présent' });
+  });
+  // Symboles choisis pour un titre (toute l'application) : jamais remplacés
+  const symbols: CsvSymbols = {};
+  items.filter((it): it is Extract<CsvItem, { nature: 'symbol' }> => it.nature === 'symbol').forEach(it => {
+    const entry = it.crypto ? { cg: it.symbol } : { yahoo: it.symbol };
+    const prev = (st.symbols || {})[it.code] || symbols[it.code];
+    if (prev && (prev.yahoo || prev.cg)) {
+      if ((prev.yahoo || prev.cg) === it.symbol) return dups.push({ line: it.line, msg: 'Symbole déjà présent' });
+      return warn(it, `${it.code} : symbole « ${prev.yahoo || prev.cg} » déjà choisi, conservé`);
+    }
+    symbols[it.code] = entry; stats.symbols++;
+  });
+
   // 5. Biens, puis leurs crédits
   const findProp = (name: string) => properties.find(p => _cfName(p.name) === _cfName(name));
   const newProps = new Set();
@@ -369,7 +485,7 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
   });
   items.filter(it => it.nature === 'ploan').forEach(it => {
     const p = findProp(it.property);
-    if (!p) return bad(it, `Bien « ${it.property} » inconnu : ajoute d'abord sa ligne « Bien »`);
+    if (!p) return bad(it, `Bien « ${it.property} » inconnu : ajoutez d'abord sa ligne « Bien »`);
     if (it.infine && typeof loanIsInFine !== 'function') return bad(it, "Prêt in fine : pas encore géré par cette version de l'application");
     if (it.steps && typeof loanIsSteps !== 'function') return bad(it, "Prêt à paliers : pas encore géré par cette version de l'application");
     const loans = typeof immoLoans === 'function' ? immoLoans(p) : (p.loans || []);
@@ -397,7 +513,7 @@ function csvfPlan(parsed: ReturnType<typeof csvfParse>, st: CsvImportContext) {
   });
 
   [errors, warnings, dups].forEach(l => l.sort((x, y) => x.line - y.line));
-  return { accounts, properties, credits, stats, errors, warnings, dups, newAccounts };
+  return { accounts, properties, credits, symbols, stats, errors, warnings, dups, newAccounts };
 }
 
 // ── Export : tout ce que l'application gère, au même format (rechargeable tel quel) ──
@@ -417,14 +533,31 @@ function csvfExport(st: CsvPortfolio) {
     if (a.sync || (a.wallets || []).length) { skipped.push(a.name); return; }
     add({ nature: 'Compte', compte: a.name, typecompte: a.type, etab: a.bank || '', devise: a.currency || '', date: a.startDate || '',
       part: a.share && a.share < 100 ? n(a.share) : '', taux: a.rate != null ? n(a.rate) : '', observateur: a.observer ? 'oui' : '' });
+    if (a.lpp && a.lpp.date) {   // certificat de prévoyance, sur la ligne Compte
+      const r = rows[rows.length - 1], c = (k: string) => CSVF_COLS.findIndex(([x]) => x === k), v = (x?: number | null) => (x == null ? '' : n(x));
+      r[c('lppdate')] = a.lpp.date; r[c('lppavoir')] = v(a.lpp.avoir); r[c('lppcapital')] = v(a.lpp.capital); r[c('lpprente')] = v(a.lpp.pension); r[c('lpprachat')] = v(a.lpp.buyIn);
+    }
     (a.cashflows || []).forEach(c => add({ nature: c.type === 'WIT' ? 'Retrait' : c.type === 'INT' ? 'Intérêts' : 'Apport', compte: a.name, date: c.date, montant: n(c.amount),
       devise: c.ccy || a.currency || '', note: c.note || '' }));
     (a.cashAdjust || []).forEach(x => Object.entries(x.balances || {}).forEach(([ccy, v]) =>
       add({ nature: 'Régularisation', compte: a.name, date: x.date, montant: n(v), devise: ccy })));
+    if (a.peaYoung || a.holderBirthYear) {   // PEA jeune, année de naissance du titulaire : sur la ligne Compte
+      const r = rows.find(x => x[0] === 'Compte' && x[2] === a.name), c = (k: string) => CSVF_COLS.findIndex(([x]) => x === k);
+      if (r) { r[c('peajeune')] = a.peaYoung ? 'oui' : ''; r[c('naissance')] = a.holderBirthYear ? String(a.holderBirthYear) : ''; }
+    }
     (a.holdings || []).forEach(h => (h.transactions || []).forEach(t => add({
       nature: { BUY: 'Achat', SELL: 'Vente', DIV: 'Dividende' }[t.type] || 'Achat', compte: a.name, date: t.date, code: h.ticker, nom: h.name,
       categorie: h.type || '', pays: h.country || '', secteur: h.sector || '', devise: h.currency || '', quantite: n(t.qty), prix: n(t.price) })));
+    // Indice de comparaison et « garder le type » sur la ligne Compte ; cours saisis à la main et symboles propres aux positions
+    const accRow = rows.find(r => r[0] === 'Compte' && r[2] === a.name), col = (k: string) => CSVF_COLS.findIndex(([c]) => c === k);
+    const bench: Record<string, { label: string } | undefined> = typeof BENCHMARKS !== 'undefined' ? BENCHMARKS : {};
+    if (accRow && a.benchmark !== undefined) accRow[col('indice')] = a.benchmark === '' ? 'Aucun' : (bench[a.benchmark]?.label || a.benchmark);
+    if (accRow && a.keepType && a.keepType === a.type) accRow[col('gardertype')] = 'oui';
+    (a.holdings || []).filter(h => (h.manualPrice === true && h.currentPrice > 0) || h.yahooSymbol).forEach(h => add({ nature: 'Cours', compte: a.name, code: h.ticker, nom: h.name,
+      prix: h.manualPrice === true && h.currentPrice > 0 ? n(h.currentPrice) : '', devise: h.currency || '',
+      date: h.manualPrice === true && h.manualAt ? new Date(h.manualAt).toISOString().slice(0, 10) : '', symbole: h.yahooSymbol || '' }));
   });
+  Object.entries(st.symbols || {}).forEach(([code, e]) => { if (e && (e.yahoo || e.cg)) add({ nature: 'Symbole', code, symbole: e.yahoo || e.cg, categorie: e.cg ? 'Crypto' : '', note: e.label || '' }); });
   const kinds: Record<string, string> = typeof IMMO_KINDS !== 'undefined' ? IMMO_KINDS : {};
   (st.properties || []).forEach(p => {
     add({ nature: 'Bien', nom: p.name, categorie: kinds[p.kind] || p.kind, date: p.buyDate, prix: n(p.price), notaire: n(p.notary || 0),
@@ -438,6 +571,13 @@ function csvfExport(st: CsvPortfolio) {
   (st.credits || []).forEach(c => add({ nature: 'Crédit', nom: c.name, categorie: ck[c.kind] || c.kind, montant: n(c.amount), taux: n(c.rate || 0),
     duree: n(c.years), date: c.signDate, premiere: c.first || '', assurance: c.insurance ? n(c.insurance) : '',
     part: c.debtShare && c.debtShare < 100 ? n(c.debtShare) : '' }));
+  // Frais, règlement et échange : colonnes des lignes Achat / Vente / Dividende, dans l'ordre où elles ont été écrites ci-dessus
+  {
+    const txs = (st.accounts || []).filter(a => !(a.sync || (a.wallets || []).length)).flatMap(a => (a.holdings || []).flatMap(h => h.transactions || []));
+    const txRows = rows.filter(r => ['Achat', 'Vente', 'Dividende'].includes(r[0]));
+    const col = (k: string) => CSVF_COLS.findIndex(([c]) => c === k);
+    txRows.forEach((r, i) => { const t = txs[i]; if (t) Object.entries(csvfTxCols(t)).forEach(([k, v]) => { if (v) r[col(k)] = v; }); });
+  }
   const cell = (v: string) => { const s = String(v).replace(/[\r\n]+/g, ' ').replace(/"/g, '’'); return /[;"]/.test(s) ? `"${s}"` : s; };
   const text = [CSVF_COLS.map(([, l]) => l), ...rows].map(r => r.map(cell).join(';')).join('\r\n');
   return { text, skipped, count: rows.length };

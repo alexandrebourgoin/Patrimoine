@@ -55,7 +55,7 @@ describe('branchements', () => {
   it('racheter un titre soldé reprend sa position au lieu de refuser le ticker', () => {
     const pos = readFileSync('src/js/modals/position.ts', 'utf8');
     expect(pos).toContain("if(same && !holdingClosed(same)){toast('Ce ticker existe déjà dans ce compte');return;}");
-    expect(pos).toContain('reopenHolding(acc,same,{date:dateVal,qty,price:pru})');
+    expect(pos).toContain('reopenHolding(acc,same,buy)');   // buy : date, quantité, prix, frais et règlement saisis
   });
   it('rachat : la cotation choisie en ligne (si la recherche de cotation existe) est reprise, sans en dépendre', () => {
     const pos = readFileSync('src/js/modals/position.ts', 'utf8');
@@ -73,9 +73,9 @@ describe('Assistant : les positions soldées ne sont pas des lignes du portefeui
     currency: 'EUR', type: 'Action', pnlPct: 0, transactions: [buy(1)].concat(qty ? [] : [{ date: '2026-02-02', type: 'SELL', qty: 1, price: 12 }]) });
   const pf = hs => ({ currency: 'EUR', targets: {}, watchlist: [], accounts: [{ id: 'a', holdings: hs }] });
   const diversif = recos => recos.find(r => r.title === 'Portefeuille peu diversifié');
-  it('4 lignes détenues + 3 soldées : « Seulement 4 lignes » (et plus 7)', () => {
+  it('4 lignes détenues + 3 soldées : « 4 lignes en portefeuille » (et plus 7)', () => {
     const hs = [line('A', 1), line('B', 1), line('C', 1), line('D', 1), line('X', 0), line('Y', 0), line('Z', 0)];
-    expect(diversif(run(A.holdingClosed)(pf(hs))).detail).toContain('Seulement 4 lignes');
+    expect(diversif(run(A.holdingClosed)(pf(hs))).detail).toContain('4 lignes en portefeuille');
   });
   it('5 lignes détenues + 2 soldées : pas d\'alerte de diversification', () => {
     const hs = [line('A', 1), line('B', 1), line('C', 1), line('D', 1), line('E', 1), line('X', 0), line('Y', 0)];

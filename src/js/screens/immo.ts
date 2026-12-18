@@ -87,8 +87,9 @@ function renderImmo() {
   </div>
   <div class="px" style="padding-bottom:110px">
     <div class="oa-sec"><div class="oa-h">Biens <span class="oa-count">${list.length}</span></div><button class="oa-add" data-imnew="1">+ Bien</button></div>
-    <div class="col gap12">${tiles || '<div class="oa-empty">Aucun bien. Ajoute ta résidence principale ou un bien locatif, avec son crédit.</div>'}</div>
+    <div class="col gap12">${tiles || '<div class="oa-empty">Aucun bien. Ajoutez votre résidence principale ou un bien locatif, avec son crédit.</div>'}</div>
     ${crSectionHTML(today)}
+    ${typeof rvbEntryHTML === 'function' ? rvbEntryHTML() : ''}
   </div>`;
 }
 
@@ -118,7 +119,7 @@ function _imOneLoanHTML(L: PropertyLoan, s: NonNullable<ReturnType<typeof loanSc
     ${_imRow('Fin du prêt', fmtDate(s.end))}
     <div class="tap im-link" data-imamort="${idx}">Tableau d'amortissement →</div>
     ${s.next && !s.inFine && !s.paliers ? `<div class="tap im-link" data-imer="${idx}">Simuler un remboursement anticipé →</div>` : ''}
-    ${s.warn ? `<div class="t-sm" style="color:var(--loss);margin-top:4px">La mensualité saisie est inférieure à la mensualité calculée (${masked(s.pmt)}) : vérifie le taux ou la durée.</div>` : ''}
+    ${s.warn ? `<div class="t-sm" style="color:var(--loss);margin-top:4px">La mensualité saisie est inférieure à la mensualité calculée (${masked(s.pmt)}) : vérifiez le taux ou la durée.</div>` : ''}
   </div>`;
 }
 function _imLoanBlock(T: NonNullable<ReturnType<typeof immoLoan>>) {
@@ -252,7 +253,7 @@ function _imStepRowHTML(st: Partial<LoanStep> | null) {
 }
 function _imStepsHTML(steps: LoanStep[], hidden: boolean) {
   return `<div class="im-steps${hidden ? ' hidden' : ''}" data-steps>
-    <div class="t-sm" style="margin:2px 0 6px">Saisis les paliers dans l'ordre, comme sur le tableau d'amortissement de la banque. <b>Le dernier palier n'est pas à saisir</b> : il dure jusqu'à la fin du crédit et sa mensualité est calculée pour le solder.</div>
+    <div class="t-sm" style="margin:2px 0 6px">Saisissez les paliers dans l'ordre, comme sur le tableau d'amortissement de la banque. <b>Le dernier palier n'est pas à saisir</b> : il dure jusqu'à la fin du crédit et sa mensualité est calculée pour le solder.</div>
     <div data-step-list>${(steps.length ? steps : [null]).map(_imStepRowHTML).join('')}</div>
     <div class="tap im-link" data-step-add style="margin:0 0 10px">+ Ajouter un palier</div></div>`;
 }
@@ -282,12 +283,12 @@ function _imPreview() {
   const el = _imEl('im-prev'); if (!el) return;
   const p = imReadForm();
   if (!p.loans.length) { el.innerHTML = ''; return; }
-  if (!p.buyDate) { el.innerHTML = "Indique la date d'achat pour calculer les échéanciers."; return; }
+  if (!p.buyDate) { el.innerHTML = "Indiquez la date d'achat pour calculer les échéanciers."; return; }
   const parts = immoLoanSchedules(p, _imToday());
   if (parts.length < p.loans.length) {
     el.innerHTML = p.loans.some(L => L.type === 'paliers' && L.years > 0 && !loanStepsPlan(L))
-      ? 'Complète les paliers (durée en mois, mensualité) : ils doivent durer moins que le crédit, le dernier palier est calculé.'
-      : 'Indique la durée de chaque crédit pour calculer les échéanciers.';
+      ? 'Complétez les paliers (durée en mois, mensualité) : ils doivent durer moins que le crédit, le dernier palier est calculé.'
+      : 'Indiquez la durée de chaque crédit pour calculer les échéanciers.';
     return;
   }
   const total = p.price + p.notary + p.works + p.otherFees, borrowed = p.loans.reduce((s, L) => s + L.amount, 0);
@@ -368,13 +369,20 @@ _imEl('im-loans').addEventListener('click', e => {
     _imPreview(); return;
   }
   const del = (e.target as HTMLElement).closest<HTMLSpanElement>('[data-loan-del]'); if (!del) return;
-  del.closest<HTMLDivElement>('[data-loan]')!.remove();
-  [...document.querySelectorAll<HTMLDivElement>('#im-loans [data-loan]')].forEach((b, i) => { b.dataset.loan = String(i); b.querySelector('b')!.textContent = 'Crédit ' + (i + 1); });
-  _imPreview();
+  const block = del.closest<HTMLDivElement>('[data-loan]')!;
+  const drop = () => {
+    block.remove();
+    [...document.querySelectorAll<HTMLDivElement>('#im-loans [data-loan]')].forEach((b, i) => { b.dataset.loan = String(i); b.querySelector('b')!.textContent = 'Crédit ' + (i + 1); });
+    _imPreview();
+  };
+  // Crédit déjà enregistré : confirmation (toute suppression d'une donnée saisie, 15/12/2026) ; ligne ajoutée dans ce formulaire : retirée tout de suite
+  if (!block.dataset.lid) return drop();
+  const label = block.querySelector<HTMLInputElement>('[data-lf="label"]')?.value.trim();
+  openConfirm(`Retirer ${label ? '« ' + label + ' »' : 'ce crédit'} du bien ? Il sera supprimé à l'enregistrement du bien.`, drop, 'Retirer');
 });
 _imEl('im-notary-est').addEventListener('click', () => {
   const price = _imNum('im-price');
-  if (!(price > 0)) { toast("Saisis d'abord le prix d'achat"); return; }
+  if (!(price > 0)) { toast("Saisissez d'abord le prix d'achat"); return; }
   (_imEl('im-notary') as NumericFormField).value = immoNotaryEstimate(price);
   _imPreview();
 });

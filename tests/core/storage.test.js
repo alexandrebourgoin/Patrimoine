@@ -158,7 +158,7 @@ describe('loadData', () => {
 
 describe('migration depuis l\'ancien format (clé unique patrimoine-data)', () => {
   const legacy = { accounts: [{ id: 'old' }], isDemo: false, watchlist: [{ ticker: 'W' }], theme: 'dark', currency: 'USD', sort: 'name' };
-  it('ventile dans les deux clés, supprime l\'ancienne, charge les valeurs', () => {
+  it('ventile dans les deux clés, supprimez l\'ancienne, charge les valeurs', () => {
     const { api, store, S } = fresh();
     store.set('patrimoine-data', JSON.stringify(legacy));
     expect(api.loadData()).toBe('loaded');
@@ -183,7 +183,7 @@ describe('migration depuis l\'ancien format (clé unique patrimoine-data)', () =
     expect(S).toMatchObject({ accounts: [{ id: 'new' }], isDemo: false, lockEnabled: true, lockHash: 'hash-test' });
     expect(store.get('patrimoine-data')).toBe(raw);
   });
-  it('laisse la migration intacte en cas de corruption puis reprend après réparation', () => {
+  it('laissez la migration intacte en cas de corruption puis reprend après réparation', () => {
     const { api, store, S } = fresh();
     store.set('patrimoine-data', JSON.stringify({ ...legacy, accounts: 'illisible' }));
     const before = new Map(store);
@@ -274,7 +274,7 @@ describe('snapshots quotidiens du patrimoine', () => {
     api.snapshotWealth();
     expect(api.loadWealth()[0].v).toBe(1000);
   });
-  it('garde 800 points au maximum, en supprimant les plus anciens', () => {
+  it('gardez 800 points au maximum, en supprimant les plus anciens', () => {
     const { api, S } = fresh();
     S.isDemo = false; S.accounts = [{ value: 1 }];
     api.saveWealth(Array.from({ length: 805 }, (_, i) => ({ d: `2000-01-${String(i).padStart(4, '0')}`, v: i + 1 })));
@@ -320,7 +320,7 @@ describe('reconstructWealthOnDay / backfillWealthHistory', () => {
     expect(api.reconstructWealthOnDay('2024-01-09')).toBe(0);
     expect(api.reconstructWealthOnDay('2024-02-01')).toBe(1000);
   });
-  it('utilise la dernière clôture réelle ≤ ce jour ; avant la 1re clôture, retombe sur le cours courant', () => {
+  it('utilisez la dernière clôture réelle ≤ ce jour ; avant la 1re clôture, retombe sur le cours courant', () => {
     const { api, S } = fresh(); S.accounts = [account()];
     api.saveHistory('T', [{ d: '2024-01-15', c: 50 }, { d: '2024-02-15', c: 60 }]);
     expect(api.reconstructWealthOnDay('2024-02-01')).toBe(500);   // 10 × 50
@@ -331,7 +331,7 @@ describe('reconstructWealthOnDay / backfillWealthHistory', () => {
     const { api, S } = fresh(); S.accounts = [account({ observer: true })];
     expect(api.reconstructWealthOnDay('2024-02-01')).toBe(0);
   });
-  it('backfill : comble les jours passés, jamais le jour courant, ne touche pas aux vrais snapshots, idempotent', () => {
+  it('backfill : comble les jours passés, jamais le jour courant, ne touchez pas aux vrais snapshots, idempotent', () => {
     const { api, store, S } = fresh();
     S.isDemo = false; S.accounts = [account()];
     api.saveWealth([{ d: '2024-06-12', v: 999 }]);

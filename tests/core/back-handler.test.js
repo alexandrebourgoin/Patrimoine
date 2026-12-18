@@ -204,7 +204,7 @@ describe('navigation par le retour', () => {
   });
 });
 
-describe('touche Échap (ordinateur)', () => {
+describe('touchez Échap (ordinateur)', () => {
   it('overlay de verrouillage actif : ignorée (il gère ses propres touches)', () => {
     const t = make({ lockState: { mode: 'unlock' }, modalOpen: true, stack: ['dashboard', 'settings'] });
     t.keydown('Escape');

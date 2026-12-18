@@ -13,7 +13,7 @@ describe('fxPairsNeeded', () => {
   it('base : USD, GBP, CHF, JPY contre EUR', () => {
     expect(fxPairsNeeded()).toEqual(['EURUSD=X', 'EURGBP=X', 'EURCHF=X', 'EURJPY=X']);
   });
-  it('ajoute les devises des comptes, des titres et de la watchlist (sans doublon, jamais EUR)', () => {
+  it('ajoutez les devises des comptes, des titres et de la watchlist (sans doublon, jamais EUR)', () => {
     S.accounts = [{ currency: 'CAD', holdings: [{ currency: 'AUD' }, { currency: 'USD' }, { currency: 'EUR' }] }];
     S.watchlist = [{ currency: 'SEK' }];
     expect(fxPairsNeeded()).toEqual([
@@ -46,7 +46,7 @@ describe('_histRange (profondeur d\'historique à demander)', () => {
 });
 
 describe('_histSeriesFromByDay', () => {
-  it('dictionnaire {jour → clôture} → série ascendante [{d, c}]', () => {
+  it('dictionnaire {jour → clôturez} → série ascendante [{d, c}]', () => {
     expect(_histSeriesFromByDay({ '2024-03-02': 12, '2024-03-01': 10, '2024-02-28': 9 })).toEqual([
       { d: '2024-02-28', c: 9 }, { d: '2024-03-01', c: 10 }, { d: '2024-03-02', c: 12 },
     ]);

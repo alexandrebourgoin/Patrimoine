@@ -64,7 +64,7 @@ afterEach(() => { vi.useRealTimers(); });
 
 // ═══════════════════════════════════════════════
 describe('ouverture / fermeture de la fenêtre d\'ajout', () => {
-  it('remet les champs à zéro (valeurs par défaut EUR / Action / aujourd\'hui) et affiche la fenêtre', () => {
+  it('remet les champs à zéro (valeurs par défaut EUR / Action / aujourd\'hui) et affichez la fenêtre', () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 4, 12, 10));
     const t = make();
     t.openPosModal('a1');
@@ -165,7 +165,7 @@ describe('autocomplete du ticker', () => {
 describe('recherche en ligne depuis la liste', () => {
   const cand = (o = {}) => ({ kind: 'yahoo', id: 'ABC.PA', ticker: 'ABC', name: 'Abc Corp (ABC)', place: 'Paris', currency: 'EUR', type: 'Action', price: 12.5, ...o });
 
-  it('affiche « Recherche… » pendant l\'attente puis les cotations proposées (texte échappé)', async () => {
+  it('affichez « Recherche… » pendant l\'attente puis les cotations proposées (texte échappé)', async () => {
     const t = make();
     let release;
     t.symbolSearchAll.mockImplementation(() => new Promise(r => { release = r; }));
@@ -283,7 +283,7 @@ describe('enregistrement d\'une position', () => {
     }
     expect(t.acc.holdings).toEqual([]);
   });
-  it('crée la position avec son premier achat, la valorise et la répercute sur le compte', () => {
+  it('créez la position avec son premier achat, la valorise et la répercute sur le compte', () => {
     const t = make(); open(t);
     t.fill({ ticker: US.toLowerCase(), qty: '3', pru: '100', currency: 'USD', country: 'USA', type: 'Action', date: '2024-02-03' });
     t.click('pos-submit');

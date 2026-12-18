@@ -15,7 +15,7 @@ const DG_IGNORE = new Set(['changelog-modal-sheet', 'tp-sheet', 'backup-remind-s
 const DG_CHOICE = '.type-btn,[data-cftype],[data-dfreq],[data-dmode]';
 // Ce qui FERME une fenêtre sans enregistrer : son fond, sa croix
 const DG_BACKDROP = '.add-modal-bg,.modal-bg';
-const DG_CLOSE = '[id$="-close"],.oa-x';
+const DG_CLOSE = '[id$="-close"],.oa-x,#oa-exec-cancel,#csv-cancel-btn';   // + boutons « Retour » / « Annuler » qui ferment une fenêtre (16/12/2026)
 let _dgPass = false;   // fermeture confirmée : on laisse passer
 
 const _dgOpen = () => [...document.querySelectorAll<HTMLElement & { _dgWatched?: boolean }>(DG_SHEETS)].filter(s => s.classList.contains('show') && !DG_IGNORE.has(s.id));
@@ -46,7 +46,7 @@ function dirtyGuard(proceed: () => void) {
   const restore = () => { if (cancelBtn) cancelBtn.textContent = cancelTxt; };
   hide(true);
   if (cancelBtn) cancelBtn.textContent = 'Continuer la saisie';
-  openConfirm('Tu as commencé une saisie dans cette fenêtre. Abandonner sans enregistrer ?', () => {
+  openConfirm('Vous avez commencé une saisie dans cette fenêtre. Abandonner sans enregistrer ?', () => {
     restore(); hide(false); dgClean(sheet); proceed();
   }, 'Abandonner', () => { restore(); hide(false); });
   return true;

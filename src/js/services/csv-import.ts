@@ -183,14 +183,15 @@ function _csvFullReadErrors() {
   return out;
 }
 function _csvFullState() {
-  return { accounts: S.accounts, properties: imRead(), credits: crRead(), today: _dayKey(Date.now()), appCcy: S.currency, conv: (v: number, c: string) => toRefCcy(v, c) };
+  return { accounts: S.accounts, properties: imRead(), credits: crRead(), today: _dayKey(Date.now()), appCcy: S.currency, conv: (v: number, c: string) => toRefCcy(v, c),
+    symbols: typeof symbolsAll === 'function' ? symbolsAll() : {} };
 }
 function openFullImport(table: string[][]) {
   const parsed = csvfParse(table);
   const st = _csvFullState();
   const readErr = _csvFullReadErrors();
   if (readErr.length && parsed.items.some(it => ['property', 'ploan', 'credit'].includes(it.nature)))
-    return toast(`Import impossible : ${readErr.join(' et ')} sur cet appareil. Restaure une sauvegarde d'abord.`);
+    return toast(`Import impossible : ${readErr.join(' et ')} sur cet appareil. Restaurez une sauvegarde d'abord.`);
   const plan = csvfPlan(parsed, st);
   _csvFull = { plan, table };   // table : pour recalculer le plan sur l'état du moment de l'import (voir _csvApplyFull)
   const S_ = plan.stats, total = Object.values(S_).reduce((a, b) => a + b, 0);
@@ -205,6 +206,8 @@ function openFullImport(table: string[][]) {
       ${chip(S_.tx, S_.tx > 1 ? 'achats, ventes, dividendes' : 'achat, vente ou dividende', 'var(--gain)')}
       ${chip(S_.flows, S_.flows > 1 ? 'apports et retraits' : 'apport ou retrait', '#F59E0B')}
       ${chip(S_.adj, S_.adj > 1 ? 'régularisations' : 'régularisation', 'var(--text2)')}
+      ${chip(S_.prices, S_.prices > 1 ? 'cours saisis à la main' : 'cours saisi à la main', 'var(--text2)')}
+      ${chip(S_.symbols, S_.symbols > 1 ? 'symboles de cotation' : 'symbole de cotation', 'var(--text2)')}
       ${chip(S_.properties, S_.properties > 1 ? 'biens' : 'bien', '#10B981')}
       ${chip(S_.loans, S_.loans > 1 ? 'crédits immobiliers' : 'crédit immobilier', 'var(--loss)')}
       ${chip(S_.credits, S_.credits > 1 ? 'autres crédits' : 'autre crédit', 'var(--loss)')}
@@ -230,13 +233,15 @@ function _csvApplyFull() {
     if (!_csvFull) return;   // aperçu fermé entre-temps
     const table = _csvFull.table, fresh = csvfPlan(csvfParse(table), _csvFullState());
     const sig = (p: ReturnType<typeof csvfPlan>) => JSON.stringify([p.stats, p.errors.length, p.warnings.length, p.dups.length]);
-    if (sig(fresh) !== sig(shown)) { toast("Les données ont changé pendant l'aperçu : vérifie à nouveau"); openFullImport(table); return; }
+    if (sig(fresh) !== sig(shown)) { toast("Les données ont changé pendant l'aperçu : vérifiez à nouveau"); openFullImport(table); return; }
     const oldProps = imRead();
     if ((S_.properties || S_.loans) && !imSave(fresh.properties)) return;
     // Écriture en deux temps (biens puis crédits) : si la seconde échoue, on remet les biens comme avant, pas d'import à moitié fait
     if (S_.credits && !crSave(fresh.credits)) { if (S_.properties || S_.loans) imSave(oldProps); return; }
     fresh.accounts.forEach(a => { (a.holdings || []).forEach(h => recalcHolding(h)); a.value = accTotal(a); });
     S.accounts = fresh.accounts;
+    // Symboles choisis (clé « patrimoine-symbols », hors comptes) : seulement ceux qui manquaient
+    if (typeof symbolSet === 'function') Object.entries(fresh.symbols || {}).forEach(([code, e]) => { try { symbolSet(code, e); } catch (_) { /* symbole vide : ignoré */ } });
     saveData();
     _csvFull = null;
     closeCsvModal();
@@ -254,7 +259,7 @@ function _csvApplyFull() {
 function exportCsvFull() {
   const readErr = _csvFullReadErrors();
   if (readErr.length) { toast(`Export impossible : ${readErr.join(' et ')}`); return; }
-  const out = csvfExport({ accounts: S.accounts, properties: imRead(), credits: crRead() });
+  const out = csvfExport({ accounts: S.accounts, properties: imRead(), credits: crRead(), symbols: typeof symbolsAll === 'function' ? symbolsAll() : {} });
   const blob = new Blob(['\uFEFF' + out.text], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = `mon-patrimoine-${_dayKey(Date.now())}${S.isDemo ? '-demo' : ''}.csv`;
@@ -477,7 +482,7 @@ function confirmImport() {
   const notices = [];
   const badDates = _csvPendingRows.filter(r => r.invalidDate).length;
   if (badDates) notices.push(badDates === 1 ? 'Une ligne avec une date invalide sera ignorée.' : `${badDates} lignes avec une date invalide seront ignorées.`);
-  if (rejected.length) notices.push(`${rejected.length} titre${rejected.length>1?'s':''} à vérifier (règles du compte) : ${summary}. Ils sont importés quand même et signalés dans « À surveiller » : corrige ensuite leur type ou leur pays.`);
+  if (rejected.length) notices.push(`${rejected.length} titre${rejected.length>1?'s':''} à vérifier (règles du compte) : ${summary}. Ils sont importés quand même et signalés dans « À surveiller » : corrigez ensuite leur type ou leur pays.`);
   if (notices.length) { _csvShow(false); openConfirm(notices.join(' '), run, 'Importer', () => _csvShow(true)); }
   else run();
 }

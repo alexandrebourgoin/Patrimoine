@@ -3,7 +3,7 @@ import '../../src/utils.ts';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Blocs d'affichage de la performance sur l'écran du compte, avec les VRAIS modules de calcul.
-const bench = loadClassic('js/features/benchmark.ts', { exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchSeries', 'benchRet', 'benchCovers', '_benchTried'] });
+const bench = loadClassic('js/features/benchmark.ts', { exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchFx', 'benchSeries', 'benchRet', 'benchCovers', '_benchTried'] });
 
 const perf = loadClassic('js/features/account-perf.ts', { globals: { PU: globalThis.PU }, exports: ['accFlows', 'accPerfInfo', 'accPerfSummary', 'accPerfPct', 'accValueOnDay'] });
 
@@ -60,7 +60,7 @@ describe('écran du compte : performance, poches, indice', () => {
       const html = api.accPerfCardHTML(held(), perf, sum);
       expect(html).toContain('Performance YTD');
       expect(html).toContain('<div style="font-size:26px;font-weight:800" class="t-num">—</div>');
-      expect(html).toContain('récupère l\'historique des titres');
+      expect(html).toContain('récupérez l\'historique des titres');
       expect(html).toContain('data-pm="all"');
     });
     it('YTD sans base de calcul : la carte et sa bascule restent, avec « — » (on peut revenir à l\'historique)', () => {
@@ -104,7 +104,8 @@ describe('écran du compte : performance, poches, indice', () => {
   describe('comparaison à l\'indice', () => {
     const pea = () => acc({ type: "Plan d'Épargne en Actions (PEA)" });
     const render = a => { const { perf, sum } = api.accPerfNow(a); return api.accBenchHTML(a, perf, sum); };
-    it('sans indice : simple puce « Comparer à un indice »', () => expect(render(acc())).toContain('Comparer à un indice'));
+    it('sans indice : simple puce « Comparer à un indice »', () => expect(render(acc({ holdings: [{ id: 'h' }] }))).toContain('Comparer à un indice'));
+    it('compte sans aucun titre et sans indice : pas de puce (12/12)', () => expect(render(acc())).toBe(''));
     it('indice par défaut selon le type de compte (PEA → CAC 40), chargement annoncé tant que la série manque', () => {
       const html = render(pea());
       expect(html).toContain('Indice : CAC 40');
@@ -125,7 +126,7 @@ describe('écran du compte : performance, poches, indice', () => {
     });
     it('compte sans apport : invitation à en ajouter', () => {
       const a = pea(); a.cashflows = [];
-      expect(render(a)).toContain('Ajoute un apport pour comparer');
+      expect(render(a)).toContain('Ajoutez un apport pour comparer');
     });
     it('série qui ne remonte pas jusqu\'au début : mention « disponible depuis le … seulement »', () => {
       bench._benchTried['CAC40|2024-01-01'] = true;

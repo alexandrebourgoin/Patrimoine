@@ -19,8 +19,8 @@ describe('autres crédits : validation', () => {
       expect(CR.creditValid(c(bad))).toBe(false);
   });
   it('messages du formulaire', () => {
-    expect(CR.creditFormError(c({ amount: 0 }))).toBe('Indique le montant emprunté');
-    expect(CR.creditFormError(c({ years: 0 }))).toBe('Indique la durée du crédit');
+    expect(CR.creditFormError(c({ amount: 0 }))).toBe('Indiquez le montant emprunté');
+    expect(CR.creditFormError(c({ years: 0 }))).toBe('Indiquez la durée du crédit');
     expect(CR.creditFormError(c({ signDate: '' }))).toBe('La date de signature est obligatoire');
     expect(CR.creditFormError(c({ first: '2025-01-01' }))).toBe('La première échéance doit suivre la signature');
     expect(CR.creditFormError(c({ debtShare: 0 }))).toBe('La part de dette doit être comprise entre 1 et 100 %');

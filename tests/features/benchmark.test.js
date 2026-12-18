@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
 const B = loadClassic('js/features/benchmark.ts', {
-  exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchSeries', 'benchRet', 'benchCovers', 'benchRange'],
+  exports: ['BENCHMARKS', 'accBenchmarkKey', 'benchNeedsFx', 'benchFx', 'benchSeries', 'benchRet', 'benchCovers', 'benchRange'],
 });
 const s = (...pts) => pts.map(([d, c]) => ({ d, c }));
 
@@ -20,12 +20,28 @@ describe('accBenchmarkKey', () => {
   it('« PEA » ne se confond pas avec un mot qui le contient', () => expect(B.accBenchmarkKey({ type: 'Peaufinage' })).toBe(''));
 });
 
-describe('benchNeedsFx', () => {
-  it('un indice en USD doit être converti quand la devise appli est l\'euro, pas les autres cas', () => {
+describe('benchNeedsFx', 'benchFx', () => {
+  it('conversion dès que l\'indice n\'est pas dans la devise de l\'appli', () => {
     expect(B.benchNeedsFx('SPX', 'EUR')).toBe(true);
     expect(B.benchNeedsFx('SPX', 'USD')).toBe(false);
     expect(B.benchNeedsFx('CAC40', 'EUR')).toBe(false);
+    expect(B.benchNeedsFx('CAC40', 'USD')).toBe(true);   // auparavant non converti
     expect(B.benchNeedsFx('INCONNU', 'EUR')).toBe(false);
+  });
+});
+
+describe('benchFx : paire de change selon la devise de l\'appli (12/12, CHF)', () => {
+  it('EUR/USD existant pour un indice en dollars vu en euros ; paire directe sinon ; rien si même devise', () => {
+    expect(B.benchFx('SPX', 'EUR')).toEqual({ id: 'IDX:EURUSD', sym: 'EURUSD=X', div: true });
+    expect(B.benchFx('SPX', 'CHF')).toEqual({ id: 'IDX:USDCHF', sym: 'USDCHF=X', div: false });
+    expect(B.benchFx('CAC40', 'CHF')).toEqual({ id: 'IDX:EURCHF', sym: 'EURCHF=X', div: false });
+    expect(B.benchFx('CAC40', 'USD')).toEqual({ id: 'IDX:EURUSD', sym: 'EURUSD=X', div: false });
+    expect(B.benchFx('SPX', 'USD')).toBe(null);
+    expect(B.benchNeedsFx('CAC40', 'CHF')).toBe(true);
+  });
+  it('paire directe : le cours est multiplié par le taux', () => {
+    const r = B.benchSeries({ series: s(['2024-01-01', 100], ['2024-01-02', 110]) }, { series: s(['2024-01-01', 0.9], ['2024-01-02', 1]) }, true, false);
+    expect(r.series.map(p => p.c)).toEqual([90, 110]);
   });
 });
 

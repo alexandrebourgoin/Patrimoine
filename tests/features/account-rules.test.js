@@ -71,7 +71,7 @@ describe('types d\'actifs autorisés', () => {
     expect(R.assetTypeError({ type: 'PEA-PME' }, 'Action', 'Japon')).toBe('PEA : actions européennes uniquement');
   });
   it('pays manquant ou « Inconnu » : demande de le préciser (jamais accepté en silence)', () => {
-    for (const c of ['', '  ', undefined, null, 'Inconnu', 'inconnu']) expect(R.assetTypeError({ type: PEA }, 'Action', c), String(c)).toBe('PEA : indique le pays (France ou UE)');
+    for (const c of ['', '  ', undefined, null, 'Inconnu', 'inconnu']) expect(R.assetTypeError({ type: PEA }, 'Action', c), String(c)).toBe('PEA : indiquez le pays (France ou UE)');
   });
   it('le pays n\'est pas contrôlé hors PEA ni pour un ETF de PEA', () => {
     expect(ok(CTO, 'Action', 'États-Unis')).toBe(true);
@@ -115,7 +115,7 @@ describe('accTypeViolations : changer de type', () => {
 
 describe('accCurrencyForType : devise selon le type', () => {
   const avail = ['EUR', 'USD', 'CHF', 'GBP'];
-  it('création : impose et verrouille la devise d\'un PEA', () => expect(R.accCurrencyForType(PEA, 'USD', avail, true)).toEqual({ value: 'EUR', locked: true, reason: 'Devise imposée par le type de compte' }));
+  it('création : impose et verrouillez la devise d\'un PEA', () => expect(R.accCurrencyForType(PEA, 'USD', avail, true)).toEqual({ value: 'EUR', locked: true, reason: 'Devise imposée par le type de compte' }));
   it('création : propose seulement la devise par défaut d\'un compte-titres (modifiable)', () => expect(R.accCurrencyForType(CTO, 'USD', avail, true)).toEqual({ value: 'EUR', locked: false, reason: '' }));
   it('création : Pilier 3a en francs suisses', () => expect(R.accCurrencyForType('Pilier 3a', 'EUR', avail, true)).toMatchObject({ value: 'CHF', locked: true }));
   it('création : type libre ou hors table → devise inchangée, rien de verrouillé', () => {

@@ -13,12 +13,18 @@ function burgerBtnHTML() {
   return `<div id="js-burger-btn" class="top-btn tap" title="Menu${_n?` — ${_n} point${_n>1?'s':''} important${_n>1?'s':''} dans l'assistant`:''}" style="position:relative"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>${_n?`<span class="assistant-badge">${_n>9?'9+':_n}</span>`:''}</div>`;
 }
 
+// Bouton « ? » : ouvre le guide sur la rubrique de l'écran affiché (écouteur délégué plus bas ; js/screens/guide.ts)
+function helpBtnHTML() {
+  return `<button type="button" class="top-btn tap help-btn" aria-label="Aide sur cet écran" title="Aide">?</button>`;
+}
+
 // title : nom de l'écran principal (navLabel) ; l'Accueil garde « Mon patrimoine », nom de l'application.
 function renderTopBar(extraBtns='', title='Mon patrimoine') {
   return `<div class="top-bar">
     <div class="top-bar-title">${title}</div>
     <div class="row gap8">
       ${extraBtns}
+      ${helpBtnHTML()}
       ${burgerBtnHTML()}
     </div>
   </div>`;
@@ -28,14 +34,14 @@ function renderTopBar(extraBtns='', title='Mon patrimoine') {
 // barre du bas, comme aux écrans principaux : nom du module (navLabel) + burger, pas de « Retour » (le retour Android reste).
 // subtitle : texte déjà échappé, facultatif.
 function moduleBarHTML(key: string, subtitle='') {
-  return `<div class="top-bar"><div class="top-bar-title">${navLabel(key)}</div><div class="row gap8">${burgerBtnHTML()}</div></div>${subtitle ? `<div class="module-sub">${subtitle}</div>` : ''}`;
+  return `<div class="top-bar"><div class="top-bar-title">${navLabel(key)}</div><div class="row gap8">${helpBtnHTML()}${burgerBtnHTML()}</div></div>${subtitle ? `<div class="module-sub">${subtitle}</div>` : ''}`;
 }
 
 // ── BARRE « RETOUR » commune aux écrans de détail (compte, fiche titre, fiche d'un bien…) : lien retour à gauche, menu burger à droite ──
 // label : texte déjà échappé par l'appelant (ex. esc(acc.name)).
 const _SVG_BACK = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>`;
 function backBarHTML(label='Retour') {
-  return `<div class="back-bar"><div class="back tap" id="js-back">${_SVG_BACK} ${label}</div>${burgerBtnHTML()}</div>`;
+  return `<div class="back-bar"><div class="back tap" id="js-back">${_SVG_BACK} ${label}</div><div class="row gap8">${helpBtnHTML()}${burgerBtnHTML()}</div></div>`;
 }
 
 // ═══════════════════════════════════════════════
@@ -45,6 +51,7 @@ const _NAV_PATH: Record<string, string> = {
   dashboard: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
   comptes:   'M4 10v7h3v-7H4zm6 0v7h3v-7h-3zM2 22h19v-3H2v3zm14-12v7h3v-7h-3zM11.5 1L2 6v2h19V6l-9.5-5z',
   recherche: 'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+  profile:   'M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z',
   analysis:  'M11 2v20C5.93 21.5 2 17.21 2 12s3.93-9.5 9-10zm2.03 0v8.99H22c-.47-4.74-4.24-8.52-8.97-8.99zm0 11.01V22c4.74-.47 8.5-4.25 8.97-8.99h-8.97z',
   assistant: 'M12 2l1.6 4.4L18 8l-4.4 1.6L12 14l-1.6-4.4L6 8l4.4-1.6L12 2zm6 10l.9 2.5L21.5 15.5l-2.6.95L18 19l-.9-2.55L14.5 15.5l2.6-1L18 12zM6 14l.75 2.05L8.8 16.8l-2.05.75L6 19.6l-.75-2.05L3.2 16.8l2.05-.75L6 14z',
   settings:  'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94L14.4 2.81c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41L9.25 5.35c-.59.24-1.13.56-1.62.94L5.24 5.33c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.63-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
@@ -58,16 +65,18 @@ const _NAV_PATH: Record<string, string> = {
   eyeoff:    'M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46A11.804 11.804 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z',
 };
 // kind: 'screen' (ouvre un écran) | 'action' (exécute sans changer d'écran)
-// label : LIBELLÉ UNIQUE du module (navLabel) : barre du bas, menu ET titre de l'écran. Le changer ici le change partout.
-const NAV_CATALOG: Record<string, { label: string; kind: 'screen' | 'action' }> = {
+// label : LIBELLÉ UNIQUE du module (navLabel) : menu ET titre de l'écran. Le changer ici le change partout.
+// short : libellé raccourci pour la barre du bas quand le libellé est trop long (navShort)
+const NAV_CATALOG: Record<string, { label: string; short?: string; kind: 'screen' | 'action' }> = {
   dashboard: { label:'Accueil',    kind:'screen' },
   comptes:   { label:'Comptes',    kind:'screen' },
   recherche: { label:'Recherche',  kind:'screen' },
   analysis:  { label:'Synthèse',   kind:'screen' },
-  dca:       { label:'DCA',        kind:'screen' },
+  dca:       { label:'Investissement programmé', short:'Invest. prog.', kind:'screen' },   // ex-« DCA », terme peu parlant
   orders:    { label:'Ordres',     kind:'screen' },
   immo:      { label:'Immo & crédits', kind:'screen' },   // biens, leurs crédits et les autres crédits (un seul module)
   stale:     { label:'Non synchro', kind:'screen' },
+  profile:   { label:'Profil', kind:'screen' },   // informations personnelles et profil investisseur (js/screens/profile.ts)
   assistant: { label:'Assistant',  kind:'screen' },
   settings:  { label:'Réglages',   kind:'screen' },
   refresh:   { label:'Actualiser', kind:'action' },
@@ -98,6 +107,10 @@ function navLabel(key: string) {
   if (key==='privacy') return S.privacy ? 'Afficher' : 'Masquer';
   return NAV_CATALOG[key].label;
 }
+// Libellé de la barre du bas : raccourci s'il existe
+function navShort(key: string) {
+  return key === 'privacy' ? navLabel(key) : (NAV_CATALOG[key].short || NAV_CATALOG[key].label);
+}
 // Raccourcis effectivement affichés (l'assistant disparaît s'il est désactivé dans Réglages)
 function activeNavItems() {
   return S.navItems.filter(k => NAV_CATALOG[k] && !(k==='assistant' && !S.assistantEnabled));
@@ -119,7 +132,7 @@ function renderNav() {
   nav.classList.toggle('hidden', !navVisibleFor(S.screen));
   nav.innerHTML = items.map(k => {
     const n = navBadgeCount(k);
-    return `<div class="nav-btn${k===navActiveFor(S.screen)?' on':''}" data-nav="${k}">${navIconSvg(k)}<span>${navLabel(k)}</span>${n?`<span class="nav-badge">${n>9?'9+':n}</span>`:''}<div class="nav-pip"></div></div>`;
+    return `<div class="nav-btn${k===navActiveFor(S.screen)?' on':''}" data-nav="${k}">${navIconSvg(k)}<span>${navShort(k)}</span>${n?`<span class="nav-badge">${n>9?'9+':n}</span>`:''}<div class="nav-pip"></div></div>`;
   }).join('');
 }
 function togglePrivacy() {
@@ -170,16 +183,17 @@ function renderDrawer() {
       <div class="dr-sec">Actions</div>
       ${['privacy','refresh', ...(S.assistantEnabled?['assistant']:[]), 'settings'].map(k=>drawerRow(k)).join('')}
       <div class="dr-sec">Écrans</div>
-      ${[...NAV_SCREENS, 'dca', 'orders', 'stale', 'immo'].map(k=>drawerRow(k)).join('')}
+      ${[...NAV_SCREENS, 'dca', 'orders', 'stale', 'immo', 'profile'].map(k=>drawerRow(k)).join('')}
       <div class="dr-sep"></div>
       <div class="dr-row" id="js-drawer-edit"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span class="dr-lbl">Personnaliser la barre du bas</span></div>
-      ${typeof drawerBackupRow === 'function' ? drawerBackupRow() : ''}`;
+      ${typeof drawerBackupRow === 'function' ? drawerBackupRow() : ''}
+      ${typeof openGuide === 'function' ? `<div class="dr-row" id="js-drawer-guide"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/></svg><span class="dr-lbl">Guide de l'application</span></div>` : ''}`;
   } else {
     const sel = S.navItems.filter(k => NAV_CATALOG[k]);
     const rest = Object.keys(NAV_CATALOG).filter(k => !sel.includes(k));
     const full = sel.length >= NAV_MAX;
     d.innerHTML = `<div class="dr-head"><div class="dr-title">Barre du bas</div>${close}</div>
-      <div class="dr-hint">Choisis entre ${NAV_MIN} et ${NAV_MAX} raccourcis et réordonne-les (${sel.length}/${NAV_MAX}).</div>
+      <div class="dr-hint">Choisissez entre ${NAV_MIN} et ${NAV_MAX} raccourcis et réordonnez-les (${sel.length}/${NAV_MAX}).</div>
       <div class="dr-sec">Affichés</div>
       ${sel.map((k,i)=>`<div class="dr-row" style="cursor:default">${navIconSvg(k,20)}<span class="dr-lbl">${NAV_CATALOG[k].label}</span>
         <div class="dr-btn${i===0?' off':''}" data-dmove="${k}" data-dir="-1">↑</div>
@@ -220,6 +234,7 @@ document.getElementById('drawer')!.addEventListener('click', e => {
   if ((e.target as Element).closest<HTMLElement>('#js-drawer-close')) { closeDrawer(); return; }
   if ((e.target as Element).closest<HTMLElement>('#js-drawer-edit'))  { _drawerEdit = true;  renderDrawer(); return; }
   if ((e.target as Element).closest<HTMLElement>('#js-drawer-backup')) { closeDrawer(); runBackup(); return; }   // js/features/backup.js
+  if ((e.target as Element).closest<HTMLElement>('#js-drawer-guide'))  { closeDrawer(); openGuide(); return; }   // js/screens/guide.ts
   if ((e.target as Element).closest<HTMLElement>('#js-drawer-back'))  { _drawerEdit = false; renderDrawer(); return; }
   if ((e.target as Element).closest<HTMLElement>('#js-drawer-reset')) { saveNavItems(NAV_DEFAULT.slice()); return; }
   const mv = (e.target as Element).closest<HTMLElement>('[data-dmove]');
@@ -244,7 +259,11 @@ document.getElementById('drawer')!.addEventListener('click', e => {
   }
 });
 // Ouverture depuis le bouton ☰ (présent dans la barre du haut de chaque écran principal)
-document.addEventListener('click', e => { if ((e.target as Element).closest<HTMLElement>('#js-burger-btn')) openDrawer(); });
+document.addEventListener('click', e => {
+  const t = e.target as Element;
+  if (t.closest<HTMLElement>('#js-burger-btn')) openDrawer();
+  else if (t.closest<HTMLElement>('.help-btn') && typeof openGuide === 'function') openGuide();   // « ? » : guide de l'écran affiché
+});
 
 // ═══════════════════════════════════════════════
 // BOTTOM NAV

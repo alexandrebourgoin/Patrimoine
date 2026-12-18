@@ -28,9 +28,19 @@ interface WealthAccount {
 type WealthAllocation = Record<string, number>;
 
 
+// Vue « Foyer » (js/features/household.ts) : comptes joints, biens et crédits partagés comptés à 100 %, pour l'AFFICHAGE seulement.
+// withFullShares(fn) l'active le temps d'un calcul SYNCHRONE puis la retire : les snapshots de l'historique, les performances
+// et tout calcul fait hors de fn restent à MA part.
+let _wealthFull = false;
+function withFullShares<T>(fn: () => T): T {
+  const prev = _wealthFull; _wealthFull = true;
+  try { return fn(); } finally { _wealthFull = prev; }
+}
+
 // Part détenue d'un compte (0 à 1) : acc.share en % (compte joint à 50 %…), 100 % par défaut. Les montants du compte restent à 100 %.
 // Un type qui ne peut pas être détenu à plusieurs (PEA, livrets…) compte toujours à 100 % (accJointAllowed : account-rules.ts)
 function accShare(acc: Pick<WealthAccount, 'type' | 'share'>) {
+  if (_wealthFull) return 1;
   if (typeof accJointAllowed === 'function' && !accJointAllowed(acc.type)) return 1;
   const s = Number(acc.share); return s > 0 && s <= 100 ? s / 100 : 1;
 }
@@ -51,9 +61,9 @@ function wealthBreakdown(accounts: readonly WealthAccount[], properties: readonl
   // Toujours MA PART : comptes × part détenue, biens × part de propriété, crédits × part de dette (E04, E05)
   const financial = financialWealth(accounts);
   const list = wealthProperties(properties, today);
-  const property = list.reduce((s, x) => s + x.c.myValue, 0);
-  const debt = list.reduce((s, x) => s + x.c.myDebt, 0);
-  const otherDebt = credits.length ? creditTotals(credits, today).myRemaining : 0;
+  const property = list.reduce((s, x) => s + (_wealthFull ? x.c.value : x.c.myValue), 0);
+  const debt = list.reduce((s, x) => s + (_wealthFull ? x.c.debt : x.c.myDebt), 0);
+  const otherDebt = credits.length ? creditTotals(credits, today)[_wealthFull ? 'remaining' : 'myRemaining'] : 0;
   return { financial, property, debt, otherDebt, count: list.length, credits: credits.length, gross: financial + property, net: financial + property - debt - otherDebt };
 }
 
@@ -66,6 +76,8 @@ function accPocket(acc: Pick<WealthAccount, 'type'>) {
   if (/crypto/.test(t)) return 'Crypto';
   if (/scpi|immo/.test(t)) return 'Immobilier';
   if (/métaux|metaux/.test(t)) return 'Autres';
+  // 2e pilier suisse et libre passage : avoir de retraite bloqué, ni liquidité ni placement en Bourse (js/features/lpp.ts)
+  if (/\blpp\b|2e pilier|libre passage/.test(t)) return 'Prévoyance';
   if (/pea|titres|assurance|retraite|\bper\b|épargne salariale|pee|perco|pilier/.test(t)) return 'Bourse';
   return 'Autres';
 }
@@ -85,7 +97,7 @@ const _wAdd = (o: WealthAllocation, k: string, v: number) => { o[k] = (o[k] || 0
 
 // Toutes les répartitions du patrimoine, en devise appli. cashOf(compte) = liquidités non investies du compte.
 //   byPocket / byAsset / byAccType : incluent la valeur nette de l'immobilier saisi (une seule fois) ; tot = patrimoine net
-//   byRaw / totRaw : titres et liquidités SEULEMENT, par type brut (Action, ETF, Obligation, Cash…) : base des objectifs d'allocation
+//   byRaw / totRaw : titres et liquidités SEULEMENT, par type brut (Action, ETF, Obligation, Cash…) : base de l'allocation cible
 //   byGeo / bySec : titres seulement
 //   byCcy : titres (devise du titre) et liquidités (devise du compte), sans l'immobilier : exposition aux devises
 function analysisData<A extends WealthAccount>(
@@ -102,8 +114,8 @@ function analysisData<A extends WealthAccount>(
     _wAdd(byPocket, pk, (a.value || 0) * k - fe);
     if (fe) _wAdd(byPocket, 'Fonds euros', fe);
     _wAdd(byAccType, a.type || 'Autre', (a.value || 0) * k);
-    const cash = cashOf(a) * k;
-    if (cash) { _wAdd(byAsset, 'Cash', cash); _wAdd(byRaw, 'Cash', cash); _wAdd(byCcy, a.currency || appCcy, cash); }
+    const cash = cashOf(a) * k, cashKey = pk === 'Prévoyance' ? 'Prévoyance' : 'Cash';   // l'avoir LPP n'est pas du cash disponible
+    if (cash) { _wAdd(byAsset, cashKey, cash); _wAdd(byRaw, cashKey, cash); _wAdd(byCcy, a.currency || appCcy, cash); }
     (a.holdings || []).forEach(h => {
       const hv = Number(h.valueRef ?? h.value) * k;
       const crypto = h.type === 'Crypto' || pk === 'Crypto';

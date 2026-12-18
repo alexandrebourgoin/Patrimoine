@@ -9,7 +9,7 @@ const hold = (over = {}) => ({ id: 'h1', ticker: 'MC', name: 'LVMH', type: 'Acti
 const acc = (over = {}) => ({ id: 'a1', name: 'PEA', holdings: [hold()], ...over });
 
 describe('oaHeldQty', () => {
-  it('utilise quantity quand elle est tenue à jour', () => expect(R.oaHeldQty(hold({ quantity: 7 }))).toBe(7));
+  it('utilisez quantity quand elle est tenue à jour', () => expect(R.oaHeldQty(hold({ quantity: 7 }))).toBe(7));
   it('sinon rejoue les mouvements (achats +, ventes −, dividendes ignorés)', () => {
     const h = { transactions: [{ type: 'BUY', qty: 5 }, { type: 'SELL', qty: 2 }, { type: 'DIV', qty: 99 }] };
     expect(R.oaHeldQty(h)).toBe(3);
@@ -17,7 +17,7 @@ describe('oaHeldQty', () => {
 });
 
 describe('oaFindTarget / oaOrderableAccounts', () => {
-  it('retrouve compte et position, même si les identifiants sont de types différents', () => {
+  it('retrouvez compte et position, même si les identifiants sont de types différents', () => {
     const r = R.oaFindTarget([acc({ id: 1, holdings: [hold({ id: 2 })] })], { accId: '1', holdId: '2' });
     expect(r.h.ticker).toBe('MC');
   });
@@ -75,7 +75,7 @@ describe('oaPriceHint', () => {
   it('achat : cours actuel ≤ limite → atteint', () => expect(R.oaPriceHint(buy, 95, null, null)).toEqual({ hit: true, source: 'current', price: 95 }));
   it('vente : cours actuel ≥ limite → atteint', () => expect(R.oaPriceHint(sell, 105, null, null).hit).toBe(true));
   it('cours actuel du mauvais côté et pas d\'historique → pas atteint', () => expect(R.oaPriceHint(buy, 100, null, null)).toEqual({ hit: false }));
-  it('cherche dans les clôtures depuis la création de l\'ordre, et renvoie la plus récente', () => {
+  it('cherchez dans les clôtures depuis la création de l\'ordre, et renvoie la plus récente', () => {
     expect(R.oaPriceHint(buy, 100, series, '2026-11-05')).toEqual({ hit: true, source: 'close', price: 94, day: '2026-11-10', currency: 'EUR' });
   });
   it('ignore les clôtures antérieures à la création', () => {

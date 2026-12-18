@@ -63,7 +63,7 @@ function accPerfCardHTML(acc: AppAccount, perf: ReturnType<typeof accPerfInfo>, 
   const modeBtn = (k: string, l: string) => `<span data-pm="${k}" class="tap" style="padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;cursor:pointer;${mode === k ? 'background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.18)' : 'color:var(--text2)'}">${l}</span>`;
   const sub = mode === 'all'
     ? `Depuis le ${fmtDate(sum.t0)}${sum.annual != null ? ' · ' + fmtPct(sum.annual) + ' / an' : ''}`
-    : (cur ? `Depuis le 1er janvier${sum.approx ? ' · approximatif (historique de cours incomplet)' : ''}` : 'Cours au 31 décembre inconnus : récupère l\'historique des titres (⟲ sur la fiche titre) ou consulte la performance historique');
+    : (cur ? `Depuis le 1er janvier${sum.approx ? ' · approximatif (historique de cours incomplet)' : ''}` : 'Cours au 31 décembre inconnus : récupérez l\'historique des titres (⟲ sur la fiche titre) ou consultez la performance historique');
   return `<div style="margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--card2)">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
       <div class="t-label">Performance ${mode === 'all' ? 'historique' : 'YTD'}</div>
@@ -90,38 +90,45 @@ function accCashDetailHTML(acc: AppAccount, perf: ReturnType<typeof accPerfInfo>
 }
 // Enveloppe fiscale (E11) : jalon de durée (PEA 5 ans, assurance-vie 8 ans) et plafond de versements. Règles pures : js/features/tax-envelope.ts
 function accEnvelopeHTML(acc: AppAccount) {
-  const info = taxEnvelopeInfo(acc, { today: _dayKey(Date.now()), conv: (v: number, c: string) => toRefCcy(v, c), accounts: S.accounts });
+  const info = taxEnvelopeInfo(acc, { today: _dayKey(Date.now()), conv: envConvEur, accounts: S.accounts });   // plafonds en euros
   if (!info) return '';
   const m = info!.milestone, c = info.ceiling;
   let h = '';
   if (m) {
-    const when = !m.date ? `Saisis la date d'ouverture du compte pour suivre les ${m.years} ans`
+    const when = !m.date ? `Saisissez la date d'ouverture du compte pour suivre les ${m.years} ans`
       : m.reached ? `✓ ${m.years} ans atteints le ${fmtDate(m.date)}`
       : `${m.years} ans le ${fmtDate(m.date)} · encore ${m.daysLeft > 60 ? Math.round(m.daysLeft / 30.44) + ' mois' : m.daysLeft + ' j'}`;
     h += `<div style="font-size:14px;font-weight:800;margin-top:4px${m.reached ? ';color:var(--gain)' : ''}">${when}</div>`
-      + (m.date && m.auto ? `<div class="t-sm">Compté depuis le 1er versement connu (${fmtDate(m.start)}) : précise la date d'ouverture dans « Modifier ».</div>` : '')
+      + (m.date && m.auto ? `<div class="t-sm">Compté depuis le 1er versement connu (${fmtDate(m.start)}) : précisez la date d'ouverture dans « Modifier ».</div>` : '')
       + `<div class="t-sm" style="margin-top:4px">${esc(m.text)}</div>`;
   }
   if (c) {
-    h += `<div class="t-sm" style="margin-top:8px;display:flex;justify-content:space-between;gap:8px"><span>${c.basis === 'balance' ? 'Plafond' : 'Versements <b class="t-num">' + masked(c.used) + '</b> /'} ${masked(c.amount)}</span><span>${c.basis === 'balance' ? (c.left > 0.005 ? `Encore <b class="t-num">${masked(c.left)}</b> à verser` : '<b>Plus de versement possible</b>') : c.over ? '<b style="color:var(--loss)">Plafond dépassé</b>' : `Reste <b class="t-num">${masked(c.left)}</b>`}</span></div>
+    h += `<div class="t-sm" style="margin-top:8px;display:flex;justify-content:space-between;gap:8px"><span>${c.basis === 'balance' ? 'Plafond' : 'Versements <b class="t-num">' + maskedEur(c.used) + '</b> /'} ${maskedEur(c.amount)}</span><span>${c.basis === 'balance' ? (c.left > 0.005 ? `Encore <b class="t-num">${maskedEur(c.left)}</b> à verser` : '<b>Plus de versement possible</b>') : c.over ? '<b style="color:var(--loss)">Plafond dépassé</b>' : `Reste <b class="t-num">${maskedEur(c.left)}</b>`}</span></div>
     <div style="height:6px;border-radius:3px;background:rgba(127,127,127,.18);margin-top:4px;overflow:hidden"><div style="height:100%;width:${c.pct.toFixed(1)}%;background:${c.over ? 'var(--loss)' : 'var(--accent)'}"></div></div>`
       + (c.sharedNote ? `<div class="t-sm" style="margin-top:4px">${esc(c.sharedNote)}</div>` : '');
   }
   if (info.note) h += `<div class="t-sm" style="margin-top:6px">${esc(info.note)}</div>`;
-  return `<div id="js-acc-env" style="margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--card2)"><div class="t-label">Enveloppe fiscale · ${esc(info!.short)}</div>${h}</div>`;
+  return `<div id="js-acc-env" style="margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--card2)"><div class="t-label">Enveloppe fiscale · ${esc(info!.short)}</div>${h}${typeof accYouthHTML === 'function' ? accYouthHTML(acc) : ''}</div>`;
 }
 // Accueil « À surveiller » : jalon fiscal (PEA 5 ans, assurance-vie 8 ans) dans les 90 jours
 HOME_WATCH.taxEnvelope = () => taxMilestonesSoon(S.accounts, { today: _dayKey(Date.now()), conv: (v: number, c: string) => toRefCcy(v, c) }, 90)
   .map(({ acc, info }) => ({ level: 'info', when: info!.milestone!.date!, go: 'account', accountId: acc.id,
     text: `${info!.short} « ${acc.name} » : ${info!.milestone!.years} ans le ${fmtDate(info!.milestone!.date!)}`, sub: 'Fiscalité allégée à partir de cette date' }));
+// Série de l'indice dans la devise de l'appli (EUR, USD ou CHF), d'après l'historique local (js/features/benchmark.ts)
+function _accBenchSeries(key: string) {
+  const fx = benchFx(key, S.currency);
+  return benchSeries(getHistorySeries('IDX:' + key), fx ? getHistorySeries(fx.id) : null, !!fx, fx ? fx.div : true);
+}
 // Comparaison à l'indice : tableau Période / Compte / Indice / Écart, depuis la même date de début que le compte
 function accBenchHTML(acc: AppAccount, perf: ReturnType<typeof accPerfInfo>, sum: ReturnType<typeof accPerfSummary>) {
   const key = accBenchmarkKey(acc), b = BENCHMARKS[key];
+  // Compte sans aucun titre (3a en liquidités, 2e pilier…) : rien à comparer tant qu'aucun indice n'est choisi
+  if (!b && !(acc.holdings || []).length) return '';
   const chip = `<span id="js-bm-btn" class="tap" style="padding:3px 10px;border-radius:20px;border:1px solid var(--border);font-size:11px;font-weight:700;color:var(--text2);cursor:pointer">${b ? 'Indice : ' + esc(b!.label) : 'Comparer à un indice'}</span>`;
   if (!b) return `<div class="t-sm" style="margin-top:8px">${chip}</div>`;
-  if (!perf || !sum) return `<div class="t-sm" style="margin-top:8px">${chip} · Ajoute un apport pour comparer</div>`;
-  const needsFx = benchNeedsFx(key, S.currency), t0 = sum.t0;
-  const ser = benchSeries(getHistorySeries('IDX:' + key), getHistorySeries('IDX:EURUSD'), needsFx);
+  if (!perf || !sum) return `<div class="t-sm" style="margin-top:8px">${chip} · Ajoutez un apport pour comparer</div>`;
+  const t0 = sum.t0;
+  const ser = _accBenchSeries(key);
   const covers = !!ser && benchCovers(ser.series, t0);
   const wait = (txt: string) => `<div class="t-sm" style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">${chip}<span>${txt}</span></div>`;
   if (!covers && !_benchTried[key + '|' + t0]) return wait("chargement de l'indice…");   // le chargement est lancé par le binding de l'écran
@@ -148,8 +155,10 @@ function accBenchHTML(acc: AppAccount, perf: ReturnType<typeof accPerfInfo>, sum
 
 // Type retiré de la liste (migration guidée) : bandeau avec conseil, « Choisir un type » (fiche Modifier) ou « Garder ce type »
 function accRetiredTypeHTML(acc: AppAccount) {
-  if (!accToReclassify([acc]).length) return '';
-  return `<div class="acc-retired" style="margin-top:10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px">
+  // Carte « Versements 3a » (js/screens/pillar3a.ts) juste au-dessus ; avec le bloc « Détails du compte » (feat/ecran-compte), c'est lui qui l'affiche
+  const p3 = typeof pillar3aCardHTML === 'function' && typeof (globalThis as Record<string, unknown>).accDetailsHTML !== 'function' ? pillar3aCardHTML(acc) : '';
+  if (!accToReclassify([acc]).length) return p3;
+  return p3 + `<div class="acc-retired" style="margin-top:10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px">
     <div style="font-size:13px;font-weight:700">Le type « ${esc(acc.type)} » n'est plus proposé</div>
     <div class="t-sm" style="margin-top:4px">${esc(accRetiredHint(acc.type))} La valeur du compte et ses mouvements ne changent pas.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
@@ -174,6 +183,7 @@ function renderAccount() {
   const tracked=cfs.length>0||!!adj;           // liquidités suivies (apports saisis ou régularisation)
   const {perf,sum}=accPerfNow(acc);
   const netCf=accFlows(acc,(v,c)=>toRefCcy(v,c)).reduce((s,f)=>s+f.amt,0);   // apports − retraits, devise appli
+  const noHold=!(acc.holdings||[]).length;     // aucun titre : ni recherche ni tri (12/12)
   return `${backBarHTML()}
   <div class="acc-hero">
     <div class="row gap10" style="margin-bottom:6px;align-items:center">
@@ -184,39 +194,29 @@ function renderAccount() {
       </div>
     </div>
     <div class="acc-hero-val t-num" id="js-acc-val">${accHeroValHTML(acc)}</div>
-    ${isSavingsAccount(acc)?`<div class="t-sm" style="margin-top:4px;color:var(--loss)">Ce ${esc(acc.type)} contient des titres saisis auparavant : supprime-les pour passer à l'affichage livret (solde, taux, versements).</div>`:''}
+    ${isSavingsAccount(acc)?`<div class="t-sm" style="margin-top:4px;color:var(--loss)">Ce ${esc(acc.type)} contient des titres saisis auparavant : supprimez-les pour passer à l'affichage livret (solde, taux, versements).</div>`:''}
     ${linkedChipHTML(acc)}
-    ${tracked?`<div class="t-sm" style="margin-top:2px">${accNative(acc,secVal)} de titres · ${accNative(acc,cash)} de liquidités</div>`:''}${accCashDetailHTML(acc,perf)}
+    ${accTopCardsHTML(acc,secVal,cash,tracked)}
     ${accPerfCardHTML(acc,perf,sum)}
-    ${accBenchHTML(acc,perf,sum)}
+    ${accActionsHTML(acc)}
     ${typeof walletCardHTML==='function'?walletCardHTML(acc):''}
-    ${accEnvelopeHTML(acc)}
     ${accRetiredTypeHTML(acc)}
-    ${tracked?`<div class="row gap8" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);align-items:center">
-      <div style="flex:1">
-        <div class="t-label">Apport net</div>
-        <div style="font-size:14px;font-weight:800" class="${netCf>=0?'t-gain':'t-loss'} t-num">${netCf>=0?'+':''}${accNative(acc,netCf)}</div>
-      </div>
-      <div style="flex:1">
-        <div class="t-label">Liquidités</div>
-        <div style="font-size:14px;font-weight:800" class="${cash>=0?'':'t-loss'} t-num">${masked(cash)}</div>
-      </div>
-      <div id="js-cf-btn" class="tap" style="${_CHIP}">Apports / Retraits</div>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><div id="js-ca-btn" class="tap" style="${_CHIP}">Régulariser les liquidités</div>${adj?`<span class="t-sm">régularisé le ${fmtDate(adj.date)}</span>`:''}</div>
-    ${cash<0?`<div class="t-sm" style="margin-top:6px;color:var(--loss)">Liquidités négatives : vos achats dépassent les apports saisis — il manque probablement un apport, ou régularise les liquidités.</div>`:''}`:'<div id="js-cf-btn" class="tap" style="display:inline-block;margin-top:10px;padding:6px 14px;border-radius:20px;border:1px solid var(--border);font-size:11px;font-weight:700;color:var(--text2);cursor:pointer">+ Apport / Retrait</div>'}
+    ${tracked&&cash<0?`<div class="t-sm" style="margin-top:8px;color:var(--loss)">Liquidités négatives : vos achats dépassent les apports saisis. Il manque probablement un apport, ou régularisez les liquidités.</div>`:''}
+    ${accDetailsHTML(accTypeScreenRule(acc.type).split==='av'
+      ? accEnvelopeHTML(acc)+accTypeBlocksHTML(acc)+accBenchHTML(acc,perf,sum)+(tracked?accFlowsCardHTML(acc,perf,netCf,adj):'')
+      : accBenchHTML(acc,perf,sum)+accEnvelopeHTML(acc)+accOptionalCardHTML('pillar3aCardHTML',acc)+accTypeBlocksHTML(acc)+(tracked?accFlowsCardHTML(acc,perf,netCf,adj):''))}
   </div>
-  <div class="search-wrap">
+  ${noHold?'':`<div class="search-wrap">
     <div class="search-box">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
       <input type="text" id="js-search" placeholder="Rechercher une valeur…" value="${esc(S.search)}" autocomplete="off" spellcheck="false">
       ${S.search?`<div class="search-clear" id="js-clr">✕</div>`:''}
     </div>
   </div>
-  <div class="sort-row">${pills}</div>
+  <div class="sort-row">${pills}</div>`}
   <div class="ptr-bar" id="js-ptr">↓ Tirez pour actualiser</div>
   <div class="row" style="padding:12px 20px 6px;justify-content:space-between;align-items:center">
-    <div class="t-section">Portefeuille</div>
+    <div class="t-section">${accHoldingsTitle(acc.type)}</div>
     <div class="row gap8" style="align-items:center">
       <div id="js-hcnt" style="font-size:12px;font-weight:600;color:var(--text2)"></div>
       <div class="hold-add-btn" id="js-add-hold" title="Ajouter une position">
@@ -285,7 +285,7 @@ function renderHoldsHTML(acc: AppAccount) {
   const hs=getFilteredHoldings(acc);
   const orders=pendingOrdersByHolding(acc);   // indicateur d'ordre en cours sur la ligne
   if(cnt) cnt.textContent=`${hs.length} valeur${hs.length!==1?'s':''}`;
-  if(!hs.length){el.innerHTML=`<div style="text-align:center;padding:30px 20px;color:var(--text2);font-size:14px">Aucun résultat</div>`;renderMovesHTML(acc);return;}
+  if(!hs.length){el.innerHTML=`<div style="text-align:center;padding:30px 20px;color:var(--text2);font-size:14px">${(acc.holdings||[]).length?'Aucun résultat':'Aucun titre sur ce compte. Le bouton + en ajoute un.'}</div>`;renderMovesHTML(acc);return;}
   el.innerHTML=`<div style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);margin:0 20px;overflow:hidden">`+
     hs.map(h=>{
       const weight  = acc.value > 0 ? ((h.valueRef ?? h.value) / acc.value * 100).toFixed(1) : '0';
@@ -304,12 +304,13 @@ function renderHoldsHTML(acc: AppAccount) {
           <div class="hold-item-bot">
             <div class="t-sm" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap${stale?';color:var(--loss);font-weight:700':''}"${stale?` title="Cours non synchronisé (${esc(priceAgeLabel(h.quoteAt))})"`:''}>${h.quantity} × ${fmtNative(h.currentPrice, h.currency||'EUR')} · ${esc(h.type)}${stale?' · ⚠ cours obsolète':''}</div>
             ${pendingOrderChipHTML(orders[String(h.id)], h.currency)}
-            <div style="font-size:12px;font-weight:700;flex-shrink:0" class="${pctClass(h.pnlPct)}">${fmtPct(h.pnlPct)}</div>
+            ${typeof pnlRowPctHTML==='function'?pnlRowPctHTML(acc,h):`<div style="font-size:12px;font-weight:700;flex-shrink:0" class="${pctClass(h.pnlPct)}">${fmtPct(h.pnlPct)}</div>`}
           </div>
         </div>
       </div>`;
     }).join('')+
   `</div>`;
+  if(typeof pnlHoldsToggleMount==='function') pnlHoldsToggleMount(el,acc);   // +/- values en devise du titre ou du compte (js/features/pnl-ccy.ts)
   // Toucher une ligne ouvre la fiche du titre, où se trouvent toutes les actions : favori ⭐, mouvement, modifier, supprimer
   el.querySelectorAll<HTMLDivElement & { dataset: { hid: string } }>('.hold-item').forEach(item=>{
     item.addEventListener('click',()=>{ S.holdingId=item.dataset.hid; go('stock'); });
@@ -378,7 +379,7 @@ function renderMovesHTML(acc: AppAccount) {
   if(cnt) cnt.textContent=`${all.length} mouvement${all.length!==1?'s':''}`;
   if(!all.length){
     el.innerHTML=`<div style="text-align:center;padding:26px 20px;color:var(--text2);font-size:13px">
-      ${S.search?'Aucun mouvement pour cette recherche':isSavingsAccount(acc)?'Aucun mouvement — ajoute un versement ou les intérêts reçus':'Aucun mouvement — ajoutez un apport ou passez un ordre'}
+      ${S.search?'Aucun mouvement pour cette recherche':isSavingsAccount(acc)?'Aucun mouvement — ajoutez un versement ou les intérêts reçus':'Aucun mouvement — ajoutez un apport ou passez un ordre'}
     </div>`;
     return;
   }
@@ -501,10 +502,12 @@ SCREEN_BIND.account = function (el, id) {
     if (!acc) return;
     const savings=savingsView(acc);
     if(acc) { if(savings) renderMovesHTML(acc); else renderHoldsHTML(acc); }
+    bindAccDetails(el); bindAccTypeBlocks(el,acc);   // bloc « Détails du compte » (js/screens/account-details.ts)
     bindLinkedAccount(el,acc);   // compte lié à un service : lecture seule (js/screens/linked.js)
 
     el.querySelector<HTMLDivElement>('#js-add-hold')?.addEventListener('click',()=>openPosModal(acc.id));
     if(typeof bindWalletCard==='function') bindWalletCard(el,acc);   // adresses crypto suivies (js/screens/wallet.js)
+    if(typeof bindLppCard==='function') bindLppCard(el,acc);   // certificat de prévoyance d'un 2e pilier (js/screens/lpp.ts)
 
     // Cashflows button
     el.querySelector<HTMLDivElement>('#js-cf-btn')?.addEventListener('click',()=>openCfModal(acc.id));
@@ -518,7 +521,7 @@ SCREEN_BIND.account = function (el, id) {
     if(acc && !savings && !S.isDemo){
       const {sum}=accPerfNow(acc), key=accBenchmarkKey(acc);
       if(sum && BENCHMARKS[key]){
-        const ser=benchSeries(getHistorySeries('IDX:'+key),getHistorySeries('IDX:EURUSD'),benchNeedsFx(key,S.currency));
+        const ser=_accBenchSeries(key);
         if(!ser||!benchCovers(ser.series,sum.t0)) loadBenchmark(key,sum.t0);
       }
     }

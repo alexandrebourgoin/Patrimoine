@@ -52,7 +52,7 @@ it('initialise les comptes de démonstration à la première ouverture', () => {
   expect(JSON.parse(store.get('patrimoine-settings')).currency).toBe('EUR');
 });
 
-it('signale un stockage inaccessible sans initialiser la démonstration', () => {
+it('signalez un stockage inaccessible sans initialiser la démonstration', () => {
   const store = {
     get() { throw new DOMException('Accès refusé', 'SecurityError'); },
     set: vi.fn(),

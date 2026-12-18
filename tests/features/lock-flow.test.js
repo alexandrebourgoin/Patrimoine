@@ -72,7 +72,7 @@ describe('état du verrou', () => {
     expect(make().cryptoOk()).toBe(true);
     expect(make({ secure: false }).cryptoOk()).toBe(false);
   });
-  it('lockApp : sans verrou configuré, ne verrouille rien ; déjà verrouillé, ne se relance pas', async () => {
+  it('lockApp : sans verrou configuré, ne verrouillez rien ; déjà verrouillé, ne se relance pas', async () => {
     const t = make();
     t.lockApp();
     expect(t.isLocked()).toBe(false);
@@ -390,7 +390,7 @@ describe('biométrie', () => {
     expect(await make({ publicKeyCredential: { isUserVerifyingPlatformAuthenticatorAvailable: async () => { throw new Error('x'); } } }).bioAvailable()).toBe(false);
   });
 
-  it('bioRegister : crée une clé de plateforme avec vérification utilisateur obligatoire et renvoie l\'id en base64url', async () => {
+  it('bioRegister : créez une clé de plateforme avec vérification utilisateur obligatoire et renvoie l\'id en base64url', async () => {
     const create = vi.fn(async () => ({ rawId: new Uint8Array([0xfb, 0xff, 0xfe]).buffer }));
     const t = make({ credentials: { create } });
     expect(await t.bioRegister()).toBe('-__-');
@@ -551,7 +551,7 @@ describe('secours « code oublié » (lockResetCode)', () => {
     expect(loud.S.lockHash).toBe(h2);
   });
 
-  it('« Choisir mon code » : efface le code affiché et ouvre directement la saisie d\'un nouveau code', async () => {
+  it('« Choisir mon code » : efface le code affiché et ouvrez directement la saisie d\'un nouveau code', async () => {
     const t = await armed({ S: bioS, bioOk: true, credentials: { get: async () => ({}) } });
     await t.lockResetCode(); await t.hold.confirmP;
     t.els['newcode-change'].handlers.click();
@@ -603,7 +603,7 @@ describe('re-verrouillage au retour d\'arrière-plan', () => {
     hide(t, true); hide(t, false);
     expect(t.isLocked()).toBe(false);
   });
-  it('retour sans passage préalable en arrière-plan : ne verrouille pas', async () => {
+  it('retour sans passage préalable en arrière-plan : ne verrouillez pas', async () => {
     const t = await armed({ S: { lockDelay: 0 } });
     hide(t, false);
     expect(t.isLocked()).toBe(false);

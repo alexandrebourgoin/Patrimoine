@@ -17,7 +17,7 @@ describe('barre « Retour » des écrans secondaires', () => {
     expect(html).toContain('Retour');
     expect(html).toContain('id="js-burger-btn"');
   });
-  it('accepte un libellé de retour (nom du compte, « Retour aux biens »)', () => {
+  it('acceptez un libellé de retour (nom du compte, « Retour aux biens »)', () => {
     expect(shell.backBarHTML('Retour aux biens')).toContain('Retour aux biens');
   });
   it('même bouton burger que la barre du haut, pastille de l\'assistant comprise', () => {

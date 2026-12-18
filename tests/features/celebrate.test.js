@@ -92,7 +92,7 @@ describe('checkMilestone : effets', () => {
     expect(calls).toEqual({ toast: [], haptic: [], saved: 0 });
   });
 
-  it('premier lancement : enregistre le palier actuel sans confettis ni message', () => {
+  it('premier lancement : enregistrez le palier actuel sans confettis ni message', () => {
     const { api, S, document, calls } = load({ net: 137000 });
     api.checkMilestone();
     expect(S).toMatchObject({ milestone: 100000, milestoneCcy: 'EUR' });

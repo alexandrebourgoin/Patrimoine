@@ -106,7 +106,7 @@ describe('restauration', () => {
     expect(() => bk.restoreBackup(dst, { data })).toThrow('quota');
     expect(dst.dump()).toEqual(before);
   });
-  it('remplace les données existantes, garde caches et secrets de l\'appareil', () => {
+  it('remplacez les données existantes, gardez caches et secrets de l\'appareil', () => {
     const file = bk.buildBackup(fakeStorage({ 'patrimoine-accounts': '{"accounts":[{"id":"old"}]}', 'patrimoine-settings': '{"theme":"light"}' }), NOW);
     const dst = device();
     bk.restoreBackup(dst, file);
@@ -156,7 +156,7 @@ describe('date de dernière sauvegarde et rappel à 10 jours', () => {
   });
 });
 
-describe('garde-fou : chaque clé de stockage du code est sauvegardée ou exclue explicitement', () => {
+describe('gardez-fou : chaque clé de stockage du code est sauvegardée ou exclue explicitement', () => {
   const files = (function walk(d) {
     return readdirSync(d).flatMap(n => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : /\.[jt]s$/.test(p) ? [p] : []; });
   })('src/js').concat(['src/mon-patrimoine.ts']);

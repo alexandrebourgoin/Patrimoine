@@ -28,7 +28,7 @@ describe('adresse saisie', () => {
     expect(W.walletAddressError('abandon '.repeat(12).trim(), 'btc')).toContain('phrase de récupération');
     expect(W.walletAddressError('0x' + 'a'.repeat(64), 'eth')).toContain('clé PRIVÉE');
     expect(W.walletAddressError('zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs', 'btc')).toContain('xpub');
-    expect(W.walletAddressError('', 'btc')).toBe('Colle une adresse publique');
+    expect(W.walletAddressError('', 'btc')).toBe('Collez une adresse publique');
   });
   it('doublons : Ethereum et bc1 sans tenir compte de la casse', () => {
     expect(W.walletSameAddress(ETH, ETH.toLowerCase())).toBe(true);
@@ -220,7 +220,7 @@ describe('synchronisation d\'un compte (réseau simulé)', () => {
     const M2 = mk(vi.fn(routes((u, b) => u.includes('blockscout') || u.includes('ethereum-rpc') || u.includes('cloudflare-eth') ? { status: 429 } : net(u, b))));
     const r = await M2.walletSyncAccount(acc, { today: TODAY });
     expect(r.ok).toBe(false);
-    expect(r.error).toBe('Ethereum 0xd8dA…6045 : trop de requêtes, réessaie dans une minute');
+    expect(r.error).toBe('Ethereum 0xd8dA…6045 : trop de requêtes, réessayez dans une minute');
     expect(JSON.stringify(acc.holdings)).toBe(before);
     expect(acc.walletSync.at).toBe(at);
   });
@@ -256,5 +256,56 @@ describe('synchronisation d\'un compte (réseau simulé)', () => {
   });
   it('sans adresse : rien à faire', async () => {
     expect(await mk(vi.fn()).walletSyncAccount({ holdings: [] })).toEqual({ ok: false, skipped: true });
+  });
+});
+
+// Lecture « tous réseaux » par le proxy des cours (?api=evm, Ankr) puis repli réseau par réseau
+describe('adresse 0x : tous les réseaux EVM par le proxy des cours', () => {
+  const ETH0 = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045';
+  const ankr = { jsonrpc: '2.0', id: 1, result: { totalBalanceUsd: '0', assets: [
+    { blockchain: 'eth', tokenName: 'Ethereum', tokenSymbol: 'ETH', tokenType: 'NATIVE', balance: '0.4', tokenPrice: '3000' },
+    { blockchain: 'linea', tokenName: 'Ethereum', tokenSymbol: 'ETH', tokenType: 'NATIVE', balance: '0.1', tokenPrice: '3000' },
+    { blockchain: 'avalanche', tokenName: 'Avalanche', tokenSymbol: 'AVAX', tokenType: 'NATIVE', balance: '2', tokenPrice: '30' },
+    { blockchain: 'arbitrum', tokenName: 'USD Coin', tokenSymbol: 'USDC', tokenType: 'ERC20', contractAddress: '0xAF88d065e77c8cC2239327C5EDb3A432268e5831', balance: '30', tokenPrice: '1' },
+    { blockchain: 'base', tokenName: 'Spam', tokenSymbol: 'SPAM', tokenType: 'ERC20', contractAddress: '0x1', balance: '1000', tokenPrice: '0' },
+    { blockchain: 'scroll', tokenName: 'Ethereum', tokenSymbol: 'ETH', tokenType: 'NATIVE', balance: '0', tokenPrice: '3000' },
+  ] } };
+  const mk = fetch => load({ fetch, PROXY_URL: 'https://proxy.test/', AbortSignal: { timeout: () => undefined }, recalcHolding: recalc, accTotal: a => a.holdings.reduce((s, h) => s + h.value, 0), CG_IDS: {}, SECURITIES_DB: {} });
+  const ok = j => ({ ok: true, status: 200, json: async () => j });
+  it('lecture Ankr : ETH additionné entre réseaux (Linea compris), monnaies natives et jetons, clés communes avec la lecture réseau par réseau', () => {
+    const M = loadClassic('js/services/wallet.ts', { exports: ['walletParseAnkr', 'walletNetLabel'] });
+    const p = M.walletParseAnkr(ankr);
+    expect(p.assets.map(a => [a.key, a.net, a.qty, a.price])).toEqual([['eth', 'eth', 0.4, 3000], ['eth', 'linea', 0.1, 3000], ['avax', 'avalanche', 2, 30], ['arb:0xaf88d065e77c8cc2239327c5edb3a432268e5831', 'arb', 30, 1]]);
+    expect(p.found).toEqual(['eth', 'linea', 'avalanche', 'arb']);
+    expect(M.walletNetLabel('linea')).toBe('Linea'); expect(M.walletNetLabel('arb')).toBe('Arbitrum'); expect(M.walletNetLabel('zksync_era')).toBe('zkSync Era');
+    expect(M.walletNetLabel('nouveau_reseau')).toBe('Nouveau reseau');
+    expect(() => M.walletParseAnkr({ error: { message: 'x' } })).toThrow();
+  });
+  it('proxy configuré : un seul appel, positions et valeur par réseau pour l aperçu', async () => {
+    const f = vi.fn(async url => (String(url).startsWith('https://proxy.test/?api=evm&call=balances&address=' + ETH0) ? ok(ankr) : { ok: false, status: 500, json: async () => ({}) }));
+    const acc = { id: 'w', holdings: [], wallets: [{ chain: 'evm', address: ETH0 }] };
+    const r = await mk(f).walletSyncAccount(acc, { today: TODAY });
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(r.ok).toBe(true); expect(r.multi).toBe(true);
+    expect(acc.holdings.map(h => [h.ticker, h.quantity])).toEqual([['ETH', 0.5], ['AVAX', 2], ['USDC', 30]]);
+    expect(r.byNet.map(n => [n.label, Math.round(n.usd)])).toEqual([['Ethereum', 1200], ['Linea', 300], ['Avalanche', 60], ['Arbitrum', 30]]);
+    expect(acc.wallets[0].found).toEqual(['eth', 'linea', 'avalanche', 'arb']);
+    expect(acc.holdings.every(h => h.quoteAt > 0)).toBe(true);   // cours lu avec le solde : pas de « cours obsolète »
+  });
+  it('proxy sans clé (501) : lecture réseau par réseau, comme avant', async () => {
+    const f = vi.fn(async (url, init) => {
+      const u = String(url);
+      if (u.includes('api=evm')) return { ok: false, status: 501, json: async () => ({}) };
+      if (u.includes('blockscout') || u.includes('explorer.optimism')) return { ok: false, status: 404, json: async () => ({}) };
+      const body = init && init.body ? JSON.parse(init.body) : null;
+      if (Array.isArray(body)) return ok(body.map(x => ({ jsonrpc: '2.0', id: x.id, result: x.id === 0 && u.includes('base') ? '0x' + (10n ** 18n).toString(16) : '0x0' })));
+      if (u.includes('simple/price')) return ok({ ethereum: { usd: 3000 } });
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+    const acc = { id: 'w', holdings: [], wallets: [{ chain: 'evm', address: ETH0 }] };
+    const r = await mk(f).walletSyncAccount(acc, { today: TODAY });
+    expect(r.ok).toBe(true); expect(r.multi).toBe(false);
+    expect(acc.holdings.map(h => [h.ticker, h.quantity])).toEqual([['ETH', 1]]);
+    expect(acc.wallets[0].found).toEqual(['base']);
   });
 });

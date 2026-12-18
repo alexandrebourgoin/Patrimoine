@@ -4,10 +4,21 @@
 
 interface LimitOrder {
   accId: string | number;
-  holdId: string | number;
+  holdId?: string | number;   // position visée ; absent pour un titre pas encore détenu (sec)
+  sec?: OrderSecurity;
   type: 'BUY' | 'SELL';
   qty: number;
   limit: number;
+}
+
+// Titre pas encore détenu visé par un ordre d'achat : la position est créée à l'exécution
+interface OrderSecurity {
+  ticker: string;
+  name?: string;
+  ccy?: string;
+  type?: string;
+  country?: string;
+  sector?: string;
 }
 
 interface PriceAlert {
@@ -51,7 +62,7 @@ type OrderPriceHint =
   | { hit: true; source: 'current'; price: number }
   | { hit: true; source: 'close'; price: number; day: string; currency?: string };
 
-type OrderTarget = Pick<LimitOrder, 'accId' | 'holdId'>;
+type OrderTarget = Pick<LimitOrder, 'accId' | 'holdId' | 'sec'>;
 type OrderQuantity = Pick<LimitOrder, 'type' | 'qty'>;
 type OrderEntry = Pick<LimitOrder, 'type' | 'qty' | 'limit'> & { hasTarget: boolean; held: number };
 
@@ -63,16 +74,32 @@ function oaHeldQty(h: Pick<OrderHolding, 'quantity' | 'transactions'>) {
   return (h.transactions || []).reduce((q, t) => t.type === 'BUY' ? q + t.qty : t.type === 'SELL' ? q - t.qty : q, 0);
 }
 
-// Compte et position visés par un ordre, ou null si l'un des deux a disparu
-function oaFindTarget<A extends OrderAccount>(accounts: readonly A[], order: OrderTarget): { acc: A; h: A["holdings"][number] } | null {
+// Compte et position visés par un ordre, ou null si l'un des deux a disparu.
+// Titre pas encore détenu (order.sec) : la position du compte qui porte ce ticker si elle existe (achat saisi entre-temps),
+// sinon une position « à créer » (oaIsNewHolding), sans mouvement, au dernier cours connu (watchlist).
+function oaFindTarget<A extends OrderAccount>(accounts: readonly A[], order: OrderTarget, watchlist: readonly WatchPrice[] = []): { acc: A; h: A["holdings"][number] } | null {
   const acc = accounts.find(a => String(a.id) === String(order.accId));
-  const h = acc ? acc.holdings.find(x => String(x.id) === String(order.holdId)) : null;
-  return acc && h ? { acc, h } : null;
+  if (!acc) return null;
+  if (order.holdId != null && order.holdId !== '') {
+    const h = acc.holdings.find(x => String(x.id) === String(order.holdId));
+    return h ? { acc, h } : null;
+  }
+  const sec = order.sec;
+  if (!sec || !sec.ticker) return null;
+  const held = acc.holdings.find(x => x.ticker === sec.ticker && x.type !== 'Cash');
+  if (held) return { acc, h: held };
+  const q = oaQuote(accounts, watchlist, sec.ticker);
+  const h = { id: '', ticker: sec.ticker, name: sec.name || sec.ticker, type: sec.type || 'Action', country: sec.country || '', sector: sec.sector || '',
+    currency: sec.ccy || (q && q.ccy) || 'EUR', currentPrice: q ? q.p : 0, quantity: 0, transactions: [], _new: true };
+  return { acc, h: h as unknown as A["holdings"][number] };
 }
+// Position « à créer » renvoyée par oaFindTarget pour un titre pas encore détenu
+function oaIsNewHolding(h: unknown) { return !!h && (h as { _new?: boolean })._new === true; }
 
-// Comptes sur lesquels on peut passer un ordre : ni observateur, ni limités à du cash
-function oaOrderableAccounts(accounts: readonly OrderAccount[]) {
-  return accounts.filter(a => !a.observer && a.holdings.some(h => h.type !== 'Cash'));
+// Comptes sur lesquels on peut passer un ordre : ni observateur, ni limités à du cash.
+// anySecurity : achat d'un titre pas encore détenu, tout compte non observateur convient (le type du compte est vérifié à l'enregistrement)
+function oaOrderableAccounts<A extends OrderAccount>(accounts: readonly A[], anySecurity = false): A[] {
+  return accounts.filter(a => !a.observer && (anySecurity || a.holdings.some(h => h.type !== 'Cash')));
 }
 
 // Dernier cours connu d'un ticker : position d'un compte d'abord, sinon liste de suivi. → {p, ccy, name} | null
@@ -91,7 +118,7 @@ function oaAlertTriggered(alert: Pick<PriceAlert, 'dir' | 'price'>, quote: { p: 
 
 // Valeur de la pastille : ordres dont le compte et le titre existent + alertes déclenchées
 function oaBadgeCount(accounts: readonly OrderAccount[], watchlist: readonly WatchPrice[], data: { orders: readonly OrderTarget[]; alerts: readonly PriceAlert[] }) {
-  const orders = data.orders.filter(o => oaFindTarget(accounts, o)).length;
+  const orders = data.orders.filter(o => oaFindTarget(accounts, o, watchlist)).length;
   const alerts = data.alerts.filter(a => oaAlertTriggered(a, oaQuote(accounts, watchlist, a.ticker))).length;
   return orders + alerts;
 }

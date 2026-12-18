@@ -38,7 +38,7 @@ describe('cashAdjustRows', () => {
 });
 
 describe('cashAdjustBalances', () => {
-  it('arrondit au centime, accepte la virgule, un champ vide vaut 0', () => {
+  it('arrondit au centime, acceptez la virgule, un champ vide vaut 0', () => {
     expect(C.cashAdjustBalances([{ ccy: 'EUR', val: '12,345' }, { ccy: 'USD', val: '' }, { ccy: 'CHF', val: ' -5 ' }]).balances).toEqual({ EUR: 12.35, USD: 0, CHF: -5 });
   });
   it('un texte illisible est une erreur nommant la devise (jamais ignoré)', () => {
@@ -54,18 +54,18 @@ describe('cashAdjustDateError', () => {
   });
   it('futur, vide, mal formé, impossible', () => {
     expect(C.cashAdjustDateError('2026-11-25', '2026-11-24')).toBe('La date ne peut pas être dans le futur');
-    for (const bad of ['', undefined, '24/11/2026', '2026-13-01']) expect(C.cashAdjustDateError(bad, '2026-11-24')).toBe('Indique une date valide');
+    for (const bad of ['', undefined, '24/11/2026', '2026-13-01']) expect(C.cashAdjustDateError(bad, '2026-11-24')).toBe('Indiquez une date valide');
   });
 });
 
 describe('cashAdjustApply / cashAdjustRemove', () => {
   const a = (date, id = date) => ({ id, date, balances: {} });
-  it('ajoute et trie par date', () => expect(C.cashAdjustApply([a('2024-05-01'), a('2024-01-01')], a('2024-03-01')).map(x => x.date)).toEqual(['2024-01-01', '2024-03-01', '2024-05-01']));
+  it('ajoutez et triez par date', () => expect(C.cashAdjustApply([a('2024-05-01'), a('2024-01-01')], a('2024-03-01')).map(x => x.date)).toEqual(['2024-01-01', '2024-03-01', '2024-05-01']));
   it('une régularisation à la même date est remplacée (une seule par date)', () => {
     const r = C.cashAdjustApply([a('2024-01-01', 'old')], a('2024-01-01', 'new'));
     expect(r.map(x => x.id)).toEqual(['new']);
   });
-  it('liste absente : crée la liste ; la liste d\'origine n\'est pas modifiée', () => {
+  it('liste absente : créez la liste ; la liste d\'origine n\'est pas modifiée', () => {
     expect(C.cashAdjustApply(undefined, a('2024-01-01'))).toHaveLength(1);
     const src = [a('2024-02-01')]; C.cashAdjustApply(src, a('2024-01-01'));
     expect(src).toHaveLength(1);

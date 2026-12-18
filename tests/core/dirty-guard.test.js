@@ -23,7 +23,7 @@ function setup({ confirmOpen = false } = {}) {
     globals: { document, window: undefined, MutationObserver: undefined,
       openConfirm: (msg, ok, label, cancel) => { calls.confirm = { msg, ok, label, cancel, cancelText: byId['confirm-cancel'].textContent }; },
       closeConfirm: () => { calls.closeConfirm++; } },
-    exports: ['dirtyGuard', 'dgMark', 'dgDirtySheet', 'dgClean'],
+    exports: ['dirtyGuard', 'dgMark', 'dgDirtySheet', 'dgClean', 'DG_CLOSE'],
   });
   return { api, sheet, bg, other, cancel, calls };
 }
@@ -39,13 +39,13 @@ describe('saisie en cours', () => {
     t.api.dgMark(t.sheet);
     expect(t.api.dgDirtySheet()).toBe(t.sheet);
     expect(t.api.dirtyGuard(proceed)).toBe(true);
-    expect(t.calls.confirm.msg).toBe('Tu as commencé une saisie dans cette fenêtre. Abandonner sans enregistrer ?');
+    expect(t.calls.confirm.msg).toBe('Vous avez commencé une saisie dans cette fenêtre. Abandonner sans enregistrer ?');
     expect(t.calls.confirm.label).toBe('Abandonner');
     expect(t.calls.confirm.cancelText).toBe('Continuer la saisie');
     expect(t.sheet.style.visibility).toBe('hidden'); expect(t.bg.style.visibility).toBe('hidden');
     expect(proceed).not.toHaveBeenCalled();
   });
-  it('« Continuer la saisie » : la fenêtre revient, toujours modifiée ; « Abandonner » : ferme et la remet intacte', () => {
+  it('« Continuer la saisie » : la fenêtre revient, toujours modifiée ; « Abandonner » : fermez et la remet intacte', () => {
     const t = setup(); const proceed = vi.fn();
     t.api.dgMark(t.sheet); t.api.dirtyGuard(proceed);
     t.calls.confirm.cancel();
@@ -55,6 +55,10 @@ describe('saisie en cours', () => {
     expect(proceed).toHaveBeenCalledTimes(1);
     expect(t.api.dgDirtySheet()).toBeNull();
     expect(t.cancel.textContent).toBe('Annuler');
+  });
+  it('les boutons « Retour » / « Annuler » qui ferment une fenêtre passent aussi par la confirmation (16/12/2026)', () => {
+    const t = setup();
+    expect(t.api.DG_CLOSE.split(',')).toEqual(expect.arrayContaining(['[id$="-close"]', '.oa-x', '#oa-exec-cancel', '#csv-cancel-btn']));
   });
   it('fenêtres en lecture seule (nouveautés…) jamais marquées', () => {
     const t = setup();
@@ -69,7 +73,7 @@ describe('saisie en cours', () => {
     expect(t.api.dirtyGuard(proceed)).toBe(false);
     expect(t.calls.confirm).toBeNull();
   });
-  it('retour / Échap pendant la confirmation : ferme seulement la confirmation', () => {
+  it('retour / Échap pendant la confirmation : fermez seulement la confirmation', () => {
     const t = setup({ confirmOpen: true }); const proceed = vi.fn();
     t.api.dgMark(t.sheet);
     expect(t.api.dirtyGuard(proceed)).toBe(true);

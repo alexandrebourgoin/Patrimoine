@@ -26,7 +26,7 @@ describe('createImmoStore', () => {
     expect(demo.key).toBe('patrimoine-immo-demo');
   });
 
-  it('enregistre puis relit, y compris le crédit', () => {
+  it('enregistrez puis relit, y compris le crédit', () => {
     const s = createImmoStore(storage, 'real');
     s.save([prop({ loan: { amount: 90000, rate: 3.5, years: 20, payment: 560, first: '' } })]);
     expect(s.read()[0].loan.amount).toBe(90000);
@@ -86,7 +86,7 @@ describe('createImmoStore', () => {
       expect(() => s.importLegacy({ confirmMode: 1 })).toThrow(/Confirmation/);
       expect(s.read()).toEqual([]);
     });
-    it('importLegacy copie dans le mode demandé et garde l\'ancienne clé', () => {
+    it('importLegacy copie dans le mode demandé et gardez l\'ancienne clé', () => {
       const s = createImmoStore(storage, 'demo');
       expect(s.importLegacy({ confirmMode: true })).toBe(1);
       expect(s.read()).toHaveLength(1);

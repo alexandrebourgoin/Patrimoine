@@ -10,7 +10,7 @@ const C = loadClassic('js/features/transaction-check.ts', {
 const tx = (date, type, qty, price = 10) => ({ date, type, qty, price });
 
 describe('PU.sortTx : ordre chronologique', () => {
-  it('trie par date', () => {
+  it('triez par date', () => {
     expect(sortTx([tx('2026-02-01', 'BUY', 1), tx('2026-01-01', 'BUY', 2)]).map(t => t.date)).toEqual(['2026-01-01', '2026-02-01']);
   });
   it('à date égale, achats et dividendes avant les ventes, même saisis après', () => {
@@ -21,7 +21,7 @@ describe('PU.sortTx : ordre chronologique', () => {
     const out = sortTx([tx('2026-01-01', 'BUY', 1), tx('2026-01-01', 'BUY', 2), tx('2026-01-01', 'BUY', 3)]);
     expect(out.map(t => t.qty)).toEqual([1, 2, 3]);
   });
-  it('ne modifie pas la liste d\'origine', () => {
+  it('ne modifiez pas la liste d\'origine', () => {
     const src = [tx('2026-02-01', 'BUY', 1), tx('2026-01-01', 'BUY', 2)];
     sortTx(src);
     expect(src[0].date).toBe('2026-02-01');
@@ -90,7 +90,7 @@ describe('txCheckEdit', () => {
   it('transformer l\'achat en vente est refusé', () => {
     expect(C.txCheckEdit(list, 0, tx('2026-01-01', 'SELL', 10))).toMatch(/^Modification impossible/);
   });
-  it('ne modifie pas la liste d\'origine', () => {
+  it('ne modifiez pas la liste d\'origine', () => {
     C.txCheckEdit(list, 0, tx('2026-01-01', 'BUY', 1));
     expect(list[0].qty).toBe(10);
   });

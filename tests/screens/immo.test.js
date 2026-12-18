@@ -41,7 +41,7 @@ describe('Écrans Immobilier', () => {
         ...calc, ...amort, createImmoStore, document: dom.document, S, localStorage: storage, SCREEN_BIND: {}, registerModal() {},
         toast: m => toasts.push(m), esc: s => String(s), masked: v => v.toFixed(2), fmtDate: d => d, _dayKey: () => '2026-11-22',
         renderScreen: id => calls.render.push(id), go: id => calls.go.push(id), back() { calls.back++; },
-        openConfirm: (m, cb) => { calls.confirm = { m, cb }; },
+        openConfirm: (m, cb, ok) => { calls.confirm = { m, cb, ok }; },
         // Autres crédits (js/screens/credits.ts, js/features/credits.ts)
         crRead: () => [], creditTotals: () => ({ myRemaining: 0, myMonthly: 0, remaining: 0 }), crSectionHTML: () => '<AUTRES-CREDITS/>',
         openCreditForm: () => { calls.crnew = true; },
@@ -63,6 +63,33 @@ describe('Écrans Immobilier', () => {
       querySelectorAll: sel => (sel === '[data-step]' ? (L.steps || []).map(st => ({ querySelector: q => ({ value: st[/data-sf="(\w+)"/.exec(q)[1]] ?? '' }) })) : []) }));
   };
   const save = () => dom.handlers['im-save'].click();
+
+  describe('retirer un crédit du formulaire', () => {
+    // Bloc de crédit simulé : data-lid rempli = crédit déjà enregistré
+    const block = (lid, label = 'Prêt principal') => {
+      const b = { dataset: { lid, loan: '0' }, removed: false, remove() { this.removed = true; },
+        querySelector: sel => (sel === '[data-lf="label"]' ? { value: label } : sel === 'b' ? { textContent: '' } : null) };
+      return b;
+    };
+    const clickDel = b => dom.handlers['im-loans'].click({ target: { closest: sel => (sel === '[data-loan-del]' ? { closest: () => b } : null) } });
+    it('crédit déjà enregistré : confirmation avant de le retirer', () => {
+      api.openImmoForm();
+      const b = block('L1');
+      clickDel(b);
+      expect(b.removed).toBe(false);
+      expect(calls.confirm.m).toBe("Retirer « Prêt principal » du bien ? Il sera supprimé à l'enregistrement du bien.");
+      expect(calls.confirm.ok).toBe('Retirer');
+      calls.confirm.cb();
+      expect(b.removed).toBe(true);
+    });
+    it('crédit ajouté dans ce formulaire : retiré sans question', () => {
+      api.openImmoForm();
+      const b = block('');
+      clickDel(b);
+      expect(b.removed).toBe(true);
+      expect(calls.confirm).toBe(null);
+    });
+  });
 
   describe('liste', () => {
     it('module « Immo & crédits » : immobilier net, valeur, crédits, mensualités ; chaque bien avec ses crédits ; puis les autres crédits', () => {
@@ -127,7 +154,7 @@ describe('Écrans Immobilier', () => {
   });
 
   describe('fiche', () => {
-    it('affiche prix, notaire, autres frais (sous le notaire), coût total, valeur estimée et patrimoine net', () => {
+    it('affichez prix, notaire, autres frais (sous le notaire), coût total, valeur estimée et patrimoine net', () => {
       store().save([prop({ price: 455000, notary: 36400, otherFees: 600 })]);
       S.immoId = 'im1';
       const html = api.renderImmoDetail();
@@ -200,7 +227,7 @@ describe('Écrans Immobilier', () => {
   });
 
   describe('formulaire', () => {
-    it('enregistre un nouveau bien dans le mode courant et rafraîchit la liste', () => {
+    it('enregistrez un nouveau bien dans le mode courant et rafraîchit la liste', () => {
       fillForm({ 'im-other': '600' });
       save();
       const [p] = store().read();
@@ -214,7 +241,7 @@ describe('Écrans Immobilier', () => {
       fillForm({ 'im-name': '' }); save();
       expect(store().read()[0].name).toBe('Résidence secondaire');
     });
-    it('enregistre le crédit saisi (virgule décimale acceptée), au format « loans »', () => {
+    it('enregistrez le crédit saisi (virgule décimale acceptée), au format « loans »', () => {
       fillForm({ loans: [{ label: 'Prêt principal', amount: '90000', rate: '3,5', years: '20', insurance: '25' }] }); save();
       const p = store().read()[0];
       expect(p.loans).toHaveLength(1);
@@ -262,7 +289,7 @@ describe('Écrans Immobilier', () => {
     it('prêt à paliers sans palier saisi : refusé avec un message', () => {
       fillForm({ loans: [{ amount: '100000', rate: '3', years: '20', type: 'paliers', steps: [] }] }); save();
       expect(store().read()).toEqual([]);
-      expect(toasts.at(-1)).toBe('Indique au moins un palier (durée et mensualité)');
+      expect(toasts.at(-1)).toBe('Indiquez au moins un palier (durée et mensualité)');
     });
     it('« Modifier » un prêt à paliers : type présélectionné, paliers remplis et visibles', () => {
       store().save([prop({ loans: [{ id: 'l1', amount: 100000, rate: 3, years: 20, type: 'paliers', steps: [{ months: 60, payment: 400 }] }] })]);
@@ -299,9 +326,9 @@ describe('Écrans Immobilier', () => {
     });
     it.each([
       ['sans date', { 'im-date': '' }, "La date d'achat est obligatoire"],
-      ['sans prix', { 'im-price': '' }, "Indique le prix d'achat"],
-      ['autres frais négatifs', { 'im-other': '-5' }, 'Autres frais : indique un montant positif ou nul'],
-      ['crédit sans durée', { loans: [{ amount: '1000' }] }, 'Indique la durée du crédit'],
+      ['sans prix', { 'im-price': '' }, "Indiquez le prix d'achat"],
+      ['autres frais négatifs', { 'im-other': '-5' }, 'Autres frais : indiquez un montant positif ou nul'],
+      ['crédit sans durée', { loans: [{ amount: '1000' }] }, 'Indiquez la durée du crédit'],
     ])('refuse : %s', (_, v, msg) => {
       fillForm(v); save();
       expect(toasts.at(-1)).toBe(msg);
@@ -339,17 +366,17 @@ describe('Écrans Immobilier', () => {
       api.openImmoForm('absent');
       expect(toasts.at(-1)).toBe('Bien introuvable');
     });
-    it('ne remplace pas des données corrompues', () => {
+    it('ne remplacez pas des données corrompues', () => {
       storage.setItem('patrimoine-immo-real', '[broken');
       fillForm(); save();
       expect(storage.getItem('patrimoine-immo-real')).toBe('[broken');
       expect(toasts.at(-1).startsWith('Enregistrement impossible')).toBe(true);
     });
-    it('« Estimer à 8 % » remplit les frais de notaire, et demande d\'abord le prix', () => {
+    it('« Estimer à 8 % » remplit les frais de notaire, et demandez d\'abord le prix', () => {
       api.openImmoForm();
       dom.els['im-price'].value = '';
       dom.handlers['im-notary-est'].click();
-      expect(toasts.at(-1)).toBe("Saisis d'abord le prix d'achat");
+      expect(toasts.at(-1)).toBe("Saisissez d'abord le prix d'achat");
       dom.els['im-price'].value = '455000';
       dom.handlers['im-notary-est'].click();
       expect(dom.els['im-notary'].value).toBe(36400);

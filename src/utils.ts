@@ -85,20 +85,30 @@ function createPortfolioUtils() {
     return net;
   }
 
+  // Effet d'un mouvement sur les liquidités : { ccy, amount } signé (négatif = sortie), null s'il n'en a pas.
+  // Sans règlement saisi : devise du titre, quantité × prix, frais compris (achat : + frais ; vente, dividende : − frais).
+  // Avec règlement (tx.settle) : montant réellement débité ou crédité dans la poche choisie, frais compris.
+  // Un échange entre cryptos (tx.swap) ne touche pas les liquidités.
+  function txCashEffect(tx: AppTransaction, holdCcy?: string): { ccy: string; amount: number } | null {
+    if (!tx || tx.swap) return null;
+    const sign = tx.type === 'BUY' ? -1 : (tx.type === 'SELL' || tx.type === 'DIV') ? 1 : 0;
+    if (!sign) return null;
+    if (tx.settle && tx.settle.ccy && +tx.settle.amount > 0) return { ccy: tx.settle.ccy, amount: sign * +tx.settle.amount };
+    const gross = (+tx.qty || 0) * (+tx.price || 0), fee = +tx.fee! > 0 ? +tx.fee! : 0;
+    return { ccy: holdCcy || 'EUR', amount: sign * gross - fee };
+  }
+
   // Montant net sorti de la trésorerie pour investir : achats − ventes − dividendes
-  // encaissés. Chaque transaction est dans la devise native du titre.
+  // encaissés, frais compris, dans la devise où chaque mouvement a été réglé.
   function accInvestedNet(acc: CashPocketAccount, fxRates: Readonly<Record<string, number>>, appCcy = 'EUR', upTo?: string, after?: string) {
     let net = 0;
     (acc.holdings || []).forEach(h => {
-      let n = 0;
       (h.transactions || []).forEach(tx => {
         if (upTo && tx.date > upTo) return;
         if (after && tx.date <= after) return;
-        const amt = (+tx.qty || 0) * (+tx.price || 0);
-        if (tx.type === 'BUY') n += amt;
-        else if (tx.type === 'SELL' || tx.type === 'DIV') n -= amt;
+        const e = txCashEffect(tx, h.currency);
+        if (e) net -= toRefCcy(e.amount, e.ccy, fxRates, appCcy);
       });
-      net += toRefCcy(n, h.currency, fxRates, appCcy);
     });
     return net;
   }
@@ -135,9 +145,8 @@ function createPortfolioUtils() {
     (acc.holdings || []).forEach(h => (h.transactions || []).forEach(tx => {
       if (upTo && tx.date > upTo) return;
       if (after && tx.date <= after) return;
-      const amt = (+tx.qty || 0) * (+tx.price || 0);
-      if (tx.type === 'BUY') add(h.currency || 'EUR', -amt);
-      else if (tx.type === 'SELL' || tx.type === 'DIV') add(h.currency || 'EUR', amt);
+      const e = txCashEffect(tx, h.currency || 'EUR');
+      if (e) add(e.ccy, e.amount);
     }));
     return pk;
   }
@@ -157,12 +166,13 @@ function createPortfolioUtils() {
   function computeRealizedPnL(h: Pick<AppHolding, 'transactions'>) {
     let runQty = 0, runCost = 0, realized = 0;
     sortTx(h.transactions).forEach(tx => {
+      const fee = +tx.fee! > 0 ? +tx.fee! : 0;   // frais dans la devise du titre : ajoutés au prix de revient, retirés du produit de vente
       if (tx.type === 'BUY') {
-        runCost += tx.qty * tx.price;
+        runCost += tx.qty * tx.price + fee;
         runQty  += tx.qty;
       } else if (tx.type === 'SELL' && runQty > 0) {
         const avgCost = runCost / runQty;
-        realized += (tx.price - avgCost) * tx.qty;
+        realized += (tx.price - avgCost) * tx.qty - fee;
         const remQty = Math.max(0, runQty - tx.qty);
         runCost = avgCost * remQty;
         runQty  = remQty;
@@ -197,7 +207,7 @@ function createPortfolioUtils() {
     let qty = 0, costBasis = 0;
     sortTx(h.transactions).forEach(tx => {
       if (tx.type === 'BUY') {
-        costBasis += tx.qty * tx.price;
+        costBasis += tx.qty * tx.price + (+tx.fee! > 0 ? +tx.fee! : 0);   // PRU frais compris
         qty       += tx.qty;
       } else if (tx.type === 'SELL' && qty > 0) {
         const avg = costBasis / qty;
@@ -229,7 +239,7 @@ function createPortfolioUtils() {
     const appFx = fxRates[appCcy] || 1;
     const ALL = [
       { ccy: 'USD', sym: '$' }, { ccy: 'EUR', sym: '€' },
-      { ccy: 'GBP', sym: '£' }, { ccy: 'CHF', sym: 'Fr' }, { ccy: 'JPY', sym: '¥' },
+      { ccy: 'GBP', sym: '£' }, { ccy: 'CHF', sym: 'CHF' }, { ccy: 'JPY', sym: '¥' },
     ];
     // Seules les devises dont le taux est disponible, fini et > 0 sont retenues (sinon « 1 EUR = 1.0000 $ » affiché à tort)
     const top2 = ALL.filter(p => p.ccy !== appCcy && Number.isFinite(fxRates[p.ccy]) && fxRates[p.ccy] > 0).slice(0, 2);
@@ -241,7 +251,7 @@ function createPortfolioUtils() {
 
   return {
     mkTx, fmtPct, pctSign, pctClass, fmtDate, initials, fmtNative, fmtCur, esc, dayKey,
-    toRefCcy, accSum, cfCcy, accCashflowNet, accInvestedNet, accCashAnchor, accCashByCcy, accCash, accTotal,
+    toRefCcy, accSum, cfCcy, accCashflowNet, accInvestedNet, txCashEffect, accCashAnchor, accCashByCcy, accCash, accTotal,
     computeRealizedPnL, recalcHolding, timeSince, fxSubText, sortTx, oversells,
   };
 }

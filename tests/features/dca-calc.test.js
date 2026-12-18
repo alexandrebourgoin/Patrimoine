@@ -27,7 +27,7 @@ describe('répartition : pourcentages', () => {
     const w = D.dcaNormalizeWeights([33.333, 33.333, 33.334]);
     expect(sum(w)).toBe(100);
   });
-  it('accepte un total à 0,01 près, refuse au-delà', () => {
+  it('acceptez un total à 0,01 près, refuse au-delà', () => {
     expect(() => D.dcaNormalizeWeights([50, 49.995])).not.toThrow();
     expect(() => D.dcaNormalizeWeights([50, 49.98])).toThrow('Le total doit faire 100 %');
     expect(() => D.dcaNormalizeWeights([60, 60])).toThrow('Le total doit faire 100 %');
@@ -69,7 +69,7 @@ describe('ISIN', () => {
     for (const bad of ['MC', 'ie00b4l5y983', 'IE00B4L5Y98', 'IE00B4L5Y98X', '', null]) expect(D.dcaIsIsin(bad), String(bad)).toBe(false);
   });
   const lines = () => [{ ticker: 'IE00B4L5Y983', name: 'x', weight: 50, color: '#1' }, { ticker: 'MC', name: 'LVMH', weight: 50, color: '#2' }];
-  it('dcaResolveLine remplace la ligne, marque résolu, garde nom / symbole / devise', () => {
+  it('dcaResolveLine remplace la ligne, marque résolu, gardez nom / symbole / devise', () => {
     const r = D.dcaResolveLine(lines(), 0, { ticker: 'iwda', name: 'iShares', yahooSymbol: 'IWDA.AS', currency: 'EUR' });
     expect(r[0]).toMatchObject({ ticker: 'IWDA', name: 'iShares', resolved: true, yahooSymbol: 'IWDA.AS', currency: 'EUR', weight: 50 });
     expect(r[1].ticker).toBe('MC');
@@ -190,17 +190,17 @@ describe('validation du formulaire d\'un DCA', () => {
   const accounts = [{ id: 'a1' }, { id: 'a2' }];
   it('DCA valide', () => expect(D.dcaProgramError(prog(), accounts)).toBeNull());
   it.each([
-    ['sans nom', { name: ' ' }, 'Donne un nom au DCA'],
-    ['fréquence inconnue', { freq: 'year' }, 'Choisis une fréquence'],
+    ['sans nom', { name: ' ' }, "Donnez un nom à l'investissement programmé"],
+    ['fréquence inconnue', { freq: 'year' }, 'Choisissez une fréquence'],
     ['jour du mois 32', { day: 32 }, 'Jour du mois entre 1 et 31'],
-    ['jour de semaine 8', { freq: 'week', day: 8 }, 'Choisis le jour de la semaine'],
-    ['date vide', { from: '' }, 'Indique une date de début valide'],
-    ['sans titre', { lines: [] }, 'Ajoute au moins un titre'],
-    ['titre vide', { lines: [{ ticker: '', accId: 'a1', amount: 10 }] }, 'Choisis le titre de chaque ligne'],
+    ['jour de semaine 8', { freq: 'week', day: 8 }, 'Choisissez le jour de la semaine'],
+    ['date vide', { from: '' }, 'Indiquez une date de début valide'],
+    ['sans titre', { lines: [] }, 'Ajoutez au moins un titre'],
+    ['titre vide', { lines: [{ ticker: '', accId: 'a1', amount: 10 }] }, 'Choisissez le titre de chaque ligne'],
     ['doublon sur le même compte', { lines: [{ ticker: 'MC', accId: 'a1', amount: 10 }, { ticker: 'MC', accId: 'a1', amount: 5 }] }, 'Un titre apparaît deux fois sur le même compte'],
-    ['compte manquant', { lines: [{ ticker: 'MC', accId: '', amount: 10 }] }, 'Choisis le compte de chaque ligne'],
-    ['compte supprimé', { lines: [{ ticker: 'MC', accId: 'zz', amount: 10 }] }, 'Choisis le compte de chaque ligne'],
-    ['montant nul', { lines: [{ ticker: 'MC', accId: 'a1', amount: 0 }] }, 'Indique un montant pour chaque ligne'],
+    ['compte manquant', { lines: [{ ticker: 'MC', accId: '', amount: 10 }] }, 'Choisissez le compte de chaque ligne'],
+    ['compte supprimé', { lines: [{ ticker: 'MC', accId: 'zz', amount: 10 }] }, 'Choisissez le compte de chaque ligne'],
+    ['montant nul', { lines: [{ ticker: 'MC', accId: 'a1', amount: 0 }] }, 'Indiquez un montant pour chaque ligne'],
   ])('refuse : %s', (_, over, msg) => expect(D.dcaProgramError(prog(over), accounts)).toBe(msg));
   it('le même titre sur deux comptes différents est accepté', () => {
     expect(D.dcaProgramError(prog({ lines: [{ ticker: 'MC', accId: 'a1', amount: 10 }, { ticker: 'MC', accId: 'a2', amount: 5 }] }), accounts)).toBeNull();
@@ -215,18 +215,18 @@ describe('dcaDataError : données enregistrées (v2)', () => {
   it('données complètes valides', () => expect(D.dcaDataError({ v: 2, programs: [prog({ pauses: [{ from: '2026-03-01', to: '2026-04-01' }], until: '2027-01-01' })], goals: [goal()], projection: { rl: 2, rr: 7 } })).toBeNull());
   it.each([
     ['chaîne', 'x', 'format inattendu'], ['tableau', [], 'format inattendu'],
-    ['DCA non liste', { programs: 'x' }, 'liste des DCA attendue'], ['objectifs non liste', { goals: {} }, 'liste des objectifs attendue'],
-    ['DCA nul', { programs: [null] }, 'DCA n°1 invalide'],
-    ['sans identifiant', { programs: [prog({ id: '' })] }, 'DCA n°1 : identifiant invalide'],
-    ['fréquence inconnue', { programs: [prog({ freq: 'x' })] }, 'DCA n°1 : fréquence invalide'],
-    ['jour de semaine 9', { programs: [prog({ freq: 'week', day: 9 })] }, 'DCA n°1 : jour invalide'],
-    ['date impossible', { programs: [prog({ from: '2026-02-31' })] }, 'DCA n°1 : date de début invalide'],
-    ['fin impossible', { programs: [prog({ until: 'x' })] }, 'DCA n°1 : date de fin invalide'],
-    ['sans titre', { programs: [prog({ lines: [] })] }, 'DCA n°1 : aucun titre'],
-    ['montant négatif', { programs: [prog({ lines: [{ ticker: 'MC', amount: -1 }] })] }, 'DCA n°1 : ligne invalide'],
-    ['pause abîmée', { programs: [prog({ pauses: [{ from: 'x' }] })] }, 'DCA n°1 : pause invalide'],
-    ['échéances abîmées', { programs: [prog({ done: [] })] }, 'DCA n°1 : échéances invalides'],
-    ['second DCA invalide', { programs: [prog(), prog({ id: 'p2', freq: 'x' })] }, 'DCA n°2 : fréquence invalide'],
+    ['DCA non liste', { programs: 'x' }, 'liste des investissements programmés attendue'], ['objectifs non liste', { goals: {} }, 'liste des objectifs attendue'],
+    ['DCA nul', { programs: [null] }, 'Investissement programmé n°1 invalide'],
+    ['sans identifiant', { programs: [prog({ id: '' })] }, 'Investissement programmé n°1 : identifiant invalide'],
+    ['fréquence inconnue', { programs: [prog({ freq: 'x' })] }, 'Investissement programmé n°1 : fréquence invalide'],
+    ['jour de semaine 9', { programs: [prog({ freq: 'week', day: 9 })] }, 'Investissement programmé n°1 : jour invalide'],
+    ['date impossible', { programs: [prog({ from: '2026-02-31' })] }, 'Investissement programmé n°1 : date de début invalide'],
+    ['fin impossible', { programs: [prog({ until: 'x' })] }, 'Investissement programmé n°1 : date de fin invalide'],
+    ['sans titre', { programs: [prog({ lines: [] })] }, 'Investissement programmé n°1 : aucun titre'],
+    ['montant négatif', { programs: [prog({ lines: [{ ticker: 'MC', amount: -1 }] })] }, 'Investissement programmé n°1 : ligne invalide'],
+    ['pause abîmée', { programs: [prog({ pauses: [{ from: 'x' }] })] }, 'Investissement programmé n°1 : pause invalide'],
+    ['échéances abîmées', { programs: [prog({ done: [] })] }, 'Investissement programmé n°1 : échéances invalides'],
+    ['second DCA invalide', { programs: [prog(), prog({ id: 'p2', freq: 'x' })] }, 'Investissement programmé n°2 : fréquence invalide'],
     ['objectif sans nom', { goals: [goal({ name: undefined })] }, 'objectif n°1 : identifiant ou nom invalide'],
     ['objectif cible nulle', { goals: [goal({ target: 0 })] }, 'objectif n°1 : montant cible invalide'],
     ['projection nulle', { projection: null }, 'hypothèses de projection invalides'],
@@ -242,9 +242,9 @@ describe('validation des objectifs', () => {
   const goal = { name: 'Apport', target: 1000, date: '2030-01-01' };
   it('objectif valide et erreurs', () => {
     expect(D.dcaGoalError(goal)).toBeNull();
-    expect(D.dcaGoalError({ ...goal, name: '' })).toBe("Donne un nom à l'objectif");
-    expect(D.dcaGoalError({ ...goal, target: NaN })).toBe('Indique un montant cible');
-    expect(D.dcaGoalError({ ...goal, date: '' })).toBe('Indique une date cible valide');
+    expect(D.dcaGoalError({ ...goal, name: '' })).toBe("Donnez un nom à l'objectif");
+    expect(D.dcaGoalError({ ...goal, target: NaN })).toBe('Indiquez un montant cible');
+    expect(D.dcaGoalError({ ...goal, date: '' })).toBe('Indiquez une date cible valide');
   });
 });
 
@@ -313,6 +313,11 @@ describe('projection du patrimoine', () => {
   it('base : comptes non observateurs ; liquidités = cash non investi + positions Cash ; le reste = autres actifs', () => {
     const base = D.dcaProjectionBase(accs, a => (a === accs[0] ? 300 : 0));
     expect(base).toEqual({ total: 1400, liquid: 400, risk: 1000 });
+  });
+  it('base : un compte joint compte pour ma part, liquidités comprises (12/12)', () => {
+    const J = loadClassic('js/features/dca-calc.ts', { globals: { accShare: a => (a.share ? a.share / 100 : 1) }, exports: ['dcaProjectionBase'] });
+    const base = J.dcaProjectionBase([{ value: 1000, share: 50, holdings: [{ type: 'Cash', value: 200 }] }, { value: 400, holdings: [] }], () => 100);
+    expect(base).toEqual({ total: 900, liquid: 250, risk: 650 });   // (100 + 200) × 50 % + 100
   });
   it('base : valeur non finie refusée', () => {
     expect(() => D.dcaProjectionBase([{ value: Infinity, holdings: [] }], () => 0)).toThrow('Valorisation financière invalide');

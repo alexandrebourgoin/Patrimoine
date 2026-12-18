@@ -62,9 +62,10 @@ describe('PEA + PEA-PME : 225 000 € communs', () => {
 
 describe('fenêtre Apport / Retrait', () => {
   const cf = readFileSync('src/js/modals/cashflow.ts', 'utf8');
-  it('refuse l\'apport et affiche la place restante', () => {
-    expect(cf).toContain("envelopeDepositError(chk,toRefCcy(amount,ccy),accs,(v,c)=>toRefCcy(v,c))");   // chk / accs : sans le mouvement en cours de modification
-    expect(cf).toContain('envelopeDepositRoom(acc,S.accounts,(v,c)=>toRefCcy(v,c))');
+  it('refuse l\'apport et affichez la place restante', () => {
+    // chk / accs : sans le mouvement en cours de modification ; plafonds en euros quelle que soit la devise de l'appli
+    expect(cf).toContain("envelopeDepositError(chk,envConvEur(amount,ccy),accs,envConvEur)");
+    expect(cf).toContain('envelopeDepositRoom(acc,S.accounts,envConvEur)');
     expect(cf).toContain('Un retrait ne libère pas de place.');
   });
 });

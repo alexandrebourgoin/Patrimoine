@@ -35,7 +35,7 @@ function make({ S: s = {}, matchMedia, clipboard, vibrate, burgers = [], logEl =
 const flush = () => new Promise(r => setTimeout(r, 0));
 
 describe('toast', () => {
-  it('affiche le message et lance le minuteur de masquage (durée adaptée à la longueur)', () => {
+  it('affichez le message et lancez le minuteur de masquage (durée adaptée à la longueur)', () => {
     const t = make(); t.toast('Compte créé ✓');
     expect(t.toastEl.textContent).toBe('Compte créé ✓');
     expect(t.toastEl.classList.contains('show')).toBe(true);
@@ -159,7 +159,7 @@ describe('haptic', () => {
   });
 });
 
-describe('copie dans le presse-papiers', () => {
+describe('copiez dans le presse-papiers', () => {
   it('API disponible : texte copié puis message, sans repli', async () => {
     const written = []; const t = make({ clipboard: { writeText: async s => { written.push(s); } } });
     t._copyText('abc'); await flush();
