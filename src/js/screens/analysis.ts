@@ -201,16 +201,23 @@ function barList(obj: WealthAllocation) {
     </div>`;
   }).join('');
 }
+// Section repliable (demande de Julien, 12/12), comme l'allocation cible et la projection : repliée, le résumé donne les deux
+// premières lignes de la vue choisie (Pays, Secteurs ou Devises) ; dépliée : les boutons, les barres et la note.
+// hors sauvegarde : section ouverte ou non (session), comme les autres sections repliables
+const _synExpo = { open: false };
 function synExpoHTML(d: ReturnType<typeof analysisNow>) {
   const v = _syn.expo;
   const data = v === 'Devises' ? Object.fromEntries(Object.entries(d.byCcy || {}).map(([k, x]) => [_SYN_CCY[k] ? `${_SYN_CCY[k]} (${k})` : k, x])) : v === 'Secteurs' ? d.bySec : d.byGeo;
   const note = v === 'Devises' ? 'Titres dans leur devise de cotation, liquidités dans la devise du compte. Immobilier exclu.' : "Titres seulement : les liquidités n'ont ni pays ni secteur, les cryptos sont regroupées.";
-  return `<div class="syn-card">
-    <div class="syn-label">Exposition</div>
+  const pos = Object.entries(data || {}).filter(([, x]) => x > 0).sort((a, b) => b[1] - a[1]);
+  const tot = pos.reduce((s, [, x]) => s + x, 0);
+  const sub = tot > 0 ? `${esc(v)} : ${pos.slice(0, 2).map(([n, x]) => `${esc(n)} ${Math.round(x / tot * 100)} %`).join(' · ')}` : 'Aucun titre';
+  return `<details class="syn-fold" id="syn-expo-fold"${_synExpo.open ? ' open' : ''}><summary><span><b>Exposition</b><br><span class="t-sm">${sub}</span></span></summary>
+    <div class="syn-fold-body">
     ${_synChips('expo', ['Pays', 'Secteurs', 'Devises'])}
     ${barList(data)}
     <div class="t-sm">${note}</div>
-  </div>`;
+    </div></details>`;
 }
 
 function _synChips(group: 'map' | 'expo', labels: string[]) {
@@ -281,6 +288,7 @@ SCREEN_BIND.analysis = function (el, id) {
     el.querySelectorAll<HTMLDivElement>('[data-syn-acc]').forEach(b => b.addEventListener('click', () => { S.accountId = b.dataset.synAcc!; go('account'); }));
     if (typeof bindFire === 'function') bindFire(el, rer);   // indépendance financière (js/screens/fire.ts)
     el.querySelector<HTMLDetailsElement>('#syn-proj')?.addEventListener('toggle', e => { _syn.proj = (e.target as HTMLDetailsElement).open; });
+    el.querySelector<HTMLDetailsElement>('#syn-expo-fold')?.addEventListener('toggle', e => { _synExpo.open = (e.target as HTMLDetailsElement).open; });
     el.querySelector<HTMLDetailsElement>('#syn-tgt-fold')?.addEventListener('toggle', e => { _syn.tgt = (e.target as HTMLDetailsElement).open; if (!(e.target as HTMLDetailsElement).open && _syn.edit) { _syn.edit = false; rer(); } });
     el.querySelector<HTMLButtonElement>('#syn-tgt-edit')?.addEventListener('click', () => { _syn.edit = true; _syn.tgt = true; rer(); });
     el.querySelector<HTMLButtonElement>('#syn-tgt-cancel')?.addEventListener('click', () => { _syn.edit = false; rer(); });

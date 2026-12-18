@@ -85,6 +85,20 @@ describe('Analyse', () => {
     expect(html).toContain('data-syn-map="Comptes"');
     expect(html).toContain('data-syn-expo="Devises"');
   });
+  it('exposition repliable (12/12) : fermée par défaut, résumé des deux premières lignes, ouverte si demandé', () => {
+    let m = loadClassic('js/screens/analysis.ts', { globals: netG(), exports: ['synExpoHTML', '_syn', '_synExpo'] });
+    const d = { byGeo: { France: 60, USA: 30, Japon: 10 }, bySec: {}, byCcy: { EUR: 70, USD: 30 } };
+    let h = m.synExpoHTML(d);
+    expect(h).toContain('<details class="syn-fold" id="syn-expo-fold"><summary>');
+    expect(h).toContain('Pays : France 60 % · USA 30 %');
+    expect(h).toContain('data-syn-expo="Secteurs"');   // boutons et barres dans la partie dépliée
+    m._syn.expo = 'Devises';
+    expect(m.synExpoHTML(d)).toContain('Devises : Euro (EUR) 70 % · Dollar US (USD) 30 %');
+    m._syn.expo = 'Secteurs';
+    expect(m.synExpoHTML(d)).toContain('Aucun titre');
+    m._synExpo.open = true;
+    expect(m.synExpoHTML(d)).toContain('id="syn-expo-fold" open');
+  });
   it('patrimoine net négatif : la synthèse reste affichée, l\'immobilier négatif est signalé sous la carte', () => {
     props = [prop({ loan: { amount: 300000, rate: 2, years: 20, payment: 0, first: '' } })];
     const html = render();
