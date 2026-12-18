@@ -35,3 +35,43 @@ describe('proxy des cours : comptes liés (eToro)', () => {
     expect(r.headers.get('Access-Control-Allow-Headers')).toMatch(/x-user-key/);
   });
 });
+
+describe('proxy des cours : Kraken (signé sur l appareil) et adresses EVM', () => {
+  const post = (q, body, headers = {}) => new Request('https://prix.dev/?' + q, { method: 'POST', headers, body });
+  it('Kraken balance : POST relayé avec API-Key, API-Sign et le nonce seul ; jamais de clé privée attendue', async () => {
+    const seen = [];
+    vi.stubGlobal('fetch', async (url, o) => { seen.push([url, o]); return new Response('{"error":[],"result":{}}', { status: 200 }); });
+    const r = await worker.fetch(post('api=kraken&call=balance', 'nonce=1733840000000000', { 'api-key': 'PUB', 'api-sign': 'SIG' }));
+    expect(r.status).toBe(200);
+    expect(seen[0][0]).toBe('https://api.kraken.com/0/private/BalanceEx');
+    expect(seen[0][1]).toEqual({ method: 'POST', body: 'nonce=1733840000000000', headers: { 'api-key': 'PUB', 'api-sign': 'SIG', 'Content-Type': 'application/x-www-form-urlencoded' } });
+  });
+  it('Kraken : autre corps, GET sur un appel POST, paires invalides refusés sans appel ; ticker relayé', async () => {
+    const seen = [];
+    vi.stubGlobal('fetch', async url => { seen.push(url); return new Response('{}', { status: 200 }); });
+    expect((await worker.fetch(post('api=kraken&call=balance', 'nonce=1&ordertype=limit'))).status).toBe(400);
+    expect((await worker.fetch(req('api=kraken&call=balance'))).status).toBe(405);
+    expect((await worker.fetch(req('api=kraken&call=ticker&pairs=../x'))).status).toBe(400);
+    expect(seen).toEqual([]);
+    await worker.fetch(req('api=kraken&call=ticker&pairs=XBTUSD,ETHUSD,bad!'));
+    expect(seen[0]).toBe('https://api.kraken.com/0/public/Ticker?pair=XBTUSD,ETHUSD');
+  });
+  it('EVM : sans clé Ankr dans le worker → 501 (l appli lit réseau par réseau) ; avec clé → un appel multi-réseaux', async () => {
+    const seen = [];
+    vi.stubGlobal('fetch', async (url, o) => { seen.push([url, o]); return new Response('{"result":{"assets":[]}}', { status: 200 }); });
+    const a = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045';
+    expect((await worker.fetch(req('api=evm&call=balances&address=' + a))).status).toBe(501);
+    expect((await worker.fetch(req('api=evm&call=balances&address=0x12'), { ANKR_KEY: 'K' })).status).toBe(400);
+    expect(seen).toEqual([]);
+    const r = await worker.fetch(req('api=evm&call=balances&address=' + a), { ANKR_KEY: 'K' });
+    expect(r.status).toBe(200);
+    expect(seen[0][0]).toBe('https://rpc.ankr.com/multichain/K');
+    expect(JSON.parse(seen[0][1].body)).toMatchObject({ method: 'ankr_getAccountBalance', params: { walletAddress: a, onlyWhitelisted: true } });
+  });
+  it('pré-vol CORS : POST et en-têtes Kraken autorisés', async () => {
+    const r = await worker.fetch(req('api=kraken&call=balance', {}, 'OPTIONS'));
+    expect(r.headers.get('Access-Control-Allow-Methods')).toContain('POST');
+    expect(r.headers.get('Access-Control-Allow-Headers')).toMatch(/api-sign/);
+    expect(r.headers.get('Access-Control-Allow-Headers')).toMatch(/content-type/);
+  });
+});

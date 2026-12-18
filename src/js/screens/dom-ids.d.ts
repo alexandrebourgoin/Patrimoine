@@ -8,7 +8,7 @@ interface NumericFormInput extends HTMLInputElement {
 interface Document {
   getElementById(id: 'eh-price'): NumericFormInput;
   getElementById(id: 'acc-action-bg' | 'acc-action-del' | 'acc-action-obs' | 'acc-action-obs-lbl' | 'acc-action-order' | 'acc-action-rename'): HTMLDivElement;
-  getElementById(id: 'acc-action-sheet' | 'acc-action-title' | 'acc-link-api' | 'acc-link-recap' | 'acc-modal-bg' | 'acc-modal-close'): HTMLDivElement;
+  getElementById(id: 'acc-action-sheet' | 'acc-action-title' | 'acc-link-api' | 'acc-modal-bg' | 'acc-modal-close'): HTMLDivElement;
   getElementById(id: 'acc-modal-sheet' | 'acc-obs-tog' | 'bm-bg' | 'bm-sheet' | 'ca-bg' | 'ca-body'): HTMLDivElement;
   getElementById(id: 'ca-sheet' | 'cf-cap' | 'cf-dep-btn' | 'cf-edit-cancel' | 'cf-int-btn' | 'cf-list'): HTMLDivElement;
   getElementById(id: 'cf-modal-bg' | 'cf-modal-close' | 'cf-modal-sheet' | 'cf-title' | 'changelog-modal-bg' | 'changelog-modal-sheet'): HTMLDivElement;
@@ -18,8 +18,8 @@ interface Document {
   getElementById(id: 'er-cmp-box' | 'er-ira-val-row' | 'er-mode-row' | 'er-out' | 'er-sheet' | 'er-title'): HTMLDivElement;
   getElementById(id: 'fx-modal-bg' | 'fx-modal-sheet' | 'im-bg' | 'im-close' | 'im-loans' | 'im-prev'): HTMLDivElement;
   getElementById(id: 'im-sheet' | 'im-title' | 'js-changelog-body' | 'js-changelog-close' | 'js-changelog-version' | 'js-fx-modal-body'): HTMLDivElement;
-  getElementById(id: 'js-fx-modal-refresh' | 'ls-back' | 'ls-bg' | 'ls-close' | 'ls-del' | 'ls-help'): HTMLDivElement;
-  getElementById(id: 'ls-key' | 'ls-key-label' | 'ls-list' | 'ls-sheet' | 'ls-status' | 'ls-sync'): HTMLDivElement;
+  getElementById(id: 'js-fx-modal-refresh' | 'ls-bg' | 'ls-close'): HTMLDivElement;
+  getElementById(id: 'ls-key' | 'ls-list' | 'ls-sheet' | 'ls-status'): HTMLDivElement;
   getElementById(id: 'ls-title' | 'modal-bg' | 'modal-close' | 'modal-sheet' | 'oa-alert-bg' | 'oa-alert-close'): HTMLDivElement;
   getElementById(id: 'oa-alert-dir-btns' | 'oa-alert-plabel' | 'oa-alert-res' | 'oa-alert-sheet' | 'oa-exec-bg' | 'oa-exec-body'): HTMLDivElement;
   getElementById(id: 'oa-exec-sheet' | 'oa-order-bg' | 'oa-order-close' | 'oa-order-sheet' | 'oa-order-title' | 'oa-order-type-btns'): HTMLDivElement;
@@ -33,7 +33,7 @@ interface Document {
   getElementById(id: 'cr-sign' | 'csv-file' | 'edit-tx-date' | 'edit-tx-price' | 'edit-tx-qty' | 'eh-country'): HTMLInputElement;
   getElementById(id: 'eh-name' | 'eh-ticker' | 'er-amount' | 'er-fees' | 'er-ira-val'): HTMLInputElement;
   getElementById(id: 'er-ret' | 'im-date' | 'im-growth' | 'im-name' | 'im-notary' | 'im-share'): HTMLInputElement;
-  getElementById(id: 'ls-key-input' | 'modal-date' | 'modal-price' | 'modal-qty' | 'oa-alert-price' | 'oa-alert-q'): HTMLInputElement;
+  getElementById(id: 'modal-date' | 'modal-price' | 'modal-qty' | 'oa-alert-price' | 'oa-alert-q'): HTMLInputElement;
   getElementById(id: 'oa-order-limit' | 'oa-order-qty' | 'pos-country' | 'pos-date' | 'pos-name' | 'pos-pru'): HTMLInputElement;
   getElementById(id: 'pos-qty' | 'pos-ticker' | 'rename-acc-bank' | 'rename-acc-input' | 'rename-acc-share' | 'rename-acc-start'): HTMLInputElement;
   getElementById(id: 'rename-acc-type-rate' | 'sym-manual' | 'sym-q' | 'wal-addr' | 'wal-name' | 'watch-change'): HTMLInputElement;
@@ -42,11 +42,17 @@ interface Document {
   getElementById(id: 'eh-type' | 'er-insbasis' | 'er-ira' | 'er-mode' | 'er-regime' | 'im-kind'): HTMLSelectElement;
   getElementById(id: 'oa-alert-tick' | 'oa-order-acc' | 'oa-order-hold' | 'pos-currency' | 'pos-sector' | 'pos-type'): HTMLSelectElement;
   getElementById(id: 'rename-acc-currency' | 'wal-chain'): HTMLSelectElement;
-  getElementById(id: 'acc-link-del' | 'acc-link-edit' | 'er-all' | 'im-notary-est' | 'ls-help-link' | 'modal-name'): HTMLSpanElement;
+  getElementById(id: 'er-all' | 'im-notary-est' | 'modal-name'): HTMLSpanElement;
   getElementById(id: 'modal-ticker' | 'sym-manual-ccy'): HTMLSpanElement;
   getElementById(id: 'acc-submit' | 'bm-ok' | 'cf-submit' | 'confirm-cancel' | 'confirm-ok' | 'cr-save'): HTMLButtonElement;
   getElementById(id: 'edit-tx-submit' | 'eh-delete' | 'eh-submit' | 'im-loan-add' | 'im-save' | 'js-changelog-ok'): HTMLButtonElement;
   getElementById(id: 'ls-ok' | 'modal-submit' | 'oa-alert-go' | 'oa-alert-submit' | 'oa-order-submit' | 'pos-submit'): HTMLButtonElement;
   getElementById(id: 'rename-acc-submit' | 'sym-go' | 'sym-manual-ok' | 'wal-submit' | 'watch-submit'): HTMLButtonElement;
   getElementById(id: 'im-kind-main'): HTMLElement;
+  // Comptes automatiques (fenêtre « Relier le compte », adresse publique, menu du compte)
+  getElementById(id: 'acc-action-auto' | 'ls-err' | 'ls-fields' | 'ls-preview' | 'ls-pv-list' | 'ls-pv-sub'): HTMLDivElement;
+  getElementById(id: 'ls-pv-total' | 'ls-pv-warn' | 'ls-transit' | 'wal-preview'): HTMLDivElement;
+  getElementById(id: 'ls-steps'): HTMLOListElement;
+  getElementById(id: 'ls-name'): HTMLInputElement;
+  getElementById(id: 'ls-back' | 'ls-create' | 'ls-del' | 'ls-sync' | 'ls-unlink' | 'wal-back'): HTMLButtonElement;
 }

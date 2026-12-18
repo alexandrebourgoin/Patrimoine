@@ -585,7 +585,7 @@ body.storage-error > #startup-error{display:block;max-width:32rem;margin:10vh au
 .acc-synced .hold-add-btn,.acc-synced .hold-del-btn{display:none!important}
 
 /* Compte lié : lien / récap de la création et étapes de la fenêtre « Mise à jour automatique » */
-#acc-link-api.hidden,#acc-link-recap.hidden,#ls-list.hidden,#ls-key.hidden,#ls-status.hidden,#ls-help.hidden,#ls-back.hidden,#ls-sync.hidden,#ls-del.hidden{display:none!important}
+#acc-link-api.hidden,#ls-list.hidden,#ls-key.hidden,#ls-preview.hidden,#ls-status.hidden,#ls-steps.hidden,#ls-back.hidden,#ls-sync.hidden,#ls-del.hidden,#ls-unlink.hidden,#wal-back.hidden,#wal-preview.hidden{display:none!important}
 .top-btn{width:36px;height:36px;border-radius:8px;background:var(--card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--text2);flex-shrink:0;cursor:pointer;transition:background .12s}
 .top-btn:active{background:var(--card2)}
 .assistant-badge{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--loss);color:#fff;font-size:10px;font-weight:800;line-height:16px;text-align:center;box-shadow:0 0 0 2px var(--bg);box-sizing:border-box}
@@ -717,6 +717,28 @@ body.storage-error > #startup-error{display:block;max-width:32rem;margin:10vh au
 .acc-action-icon svg{width:18px;height:18px}
 .acc-action-label{font-size:15px;font-weight:600}
 .acc-action-sublabel{font-size:12px;color:var(--text2);margin-top:1px}
+/* Comptes reliés (js/screens/linked.ts, js/screens/wallet.ts) : lien discret, choix de la source, identifiants, aperçu */
+.acc-link-api{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:6px;border:0;background:transparent;font-family:inherit;font-size:13px;font-weight:600;color:var(--text3);cursor:pointer}
+.ls-back{display:block;border:0;background:transparent;padding:0;min-height:36px;font-family:inherit;font-size:13px;font-weight:600;color:var(--text2);cursor:pointer}
+.ls-sec{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--text2);margin:10px 0 8px}
+.ls-svc{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:10px 12px;margin-bottom:8px;border-radius:14px;border:1px solid var(--border);background:transparent;color:var(--text);font-family:inherit;text-align:left;cursor:pointer}
+.ls-svc:active{background:var(--card2)}
+.ls-logo{width:36px;height:36px;border-radius:10px;background:var(--card2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex-shrink:0}
+.ls-svc-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:15px}
+.ls-chev{font-size:20px;color:var(--text2)}
+.ls-later{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}.ls-later span{padding:6px 10px;border-radius:10px;border:1px solid var(--border);font-size:12px;color:var(--text2)}
+.ls-link{display:block;width:100%;min-height:44px;margin-top:6px;border:0;background:transparent;font-family:inherit;font-size:13px;font-weight:700;color:var(--text2);cursor:pointer}
+.ls-note{font-size:13px;line-height:1.45;padding:10px 12px;border-radius:12px;background:var(--card2);margin-bottom:12px}
+.ls-steps{margin:0 0 14px;padding:12px 14px 12px 32px;border-radius:12px;background:var(--card2);font-size:13px;line-height:1.5}.ls-steps li{margin-bottom:4px}
+.ls-err{color:var(--loss);min-height:18px;margin:-2px 0 8px}
+.ls-privacy{padding:10px 12px;border-radius:12px;border:1px solid var(--border);margin-bottom:12px;line-height:1.45}
+.ls-ok-line{font-size:13px;font-weight:700;color:var(--gain);margin-bottom:8px}
+.ls-pv-total{font-size:30px;font-weight:800;letter-spacing:-.5px}
+.ls-pv-row,.wal-pv-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--border);font-size:13px}
+.ls-pv-row b.t-num,.wal-pv-row b.t-num{white-space:nowrap}
+.ls-pv-box{border:1px solid var(--border);border-radius:14px;padding:4px 14px 10px;margin-bottom:10px}
+.wal-pv-head{display:flex;justify-content:space-between;gap:10px;padding:10px 0 6px;font-size:13px}
+.wal-pv-foot{padding-top:8px;border-top:1px solid var(--border)}
 /* ─── RENAME SHEET ─── */
 .rename-sheet{position:fixed;bottom:0;left:50%;transform:translateX(-50%) translateY(110%);width:100%;max-width:480px;background:var(--surface);border-radius:20px 20px 0 0;padding-bottom:max(8px,env(safe-area-inset-bottom));z-index:320;transition:transform .32s cubic-bezier(.4,0,.2,1)}
 .rename-sheet.show{transform:translateX(-50%) translateY(0)}

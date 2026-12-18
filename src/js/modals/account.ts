@@ -153,7 +153,6 @@ document.getElementById('acc-submit').addEventListener('click',async()=>{
   const acc={id,name,type,bank,currency,value:0,change1d:0,holdings:[],cashflows,observer:_accObserver,...(startDate?{startDate}:{}),...(share<100?{share}:{}),...(rate!=null?{rate}:{})};
   if(_accDraft){ acc.value=accTotal(acc); _accDraftResult=acc; closeAccModal(); return; }   // préparé seulement : créé par l'appelant à la validation
   acc.value=accTotal(acc);
-  if(typeof linkedAccCreate==='function'&&await linkedAccCreate(acc)) return;   // compte lié à un service : créé seulement si le service répond (js/screens/linked.js)
   S.accounts.push(acc);
   closeAccModal();
   refreshMain();
@@ -186,6 +185,7 @@ function openAccMenu(accId: string){
   document.getElementById('acc-action-title').textContent=acc.name;
   const obsLbl=document.getElementById('acc-action-obs-lbl');
   if(obsLbl) obsLbl.textContent=acc.observer?'Retirer le mode observateur':'Passer en observateur';
+  if(typeof linkedMenuSync==='function') linkedMenuSync(acc);   // saisie manuelle ↔ automatique (js/screens/linked.ts)
   document.getElementById('acc-action-bg').classList.add('show');
   document.getElementById('acc-action-sheet').classList.add('show');
 }

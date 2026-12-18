@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadClassic } from '../helpers/load-classic.js';
 
 // Carte « Adresses publiques », fenêtre d'ajout et synchronisation (js/screens/wallet.ts)
-const svc = loadClassic('js/services/wallet.ts', { exports: ['WALLET_CHAINS', 'WALLET_EVM_NETS', 'WALLET_STALE_MS', 'walletIsEvm', 'walletDetectChain', 'walletAddressError', 'walletSameAddress', 'walletShort', 'walletApply'] });
+const svc = loadClassic('js/services/wallet.ts', { exports: ['WALLET_CHAINS', 'WALLET_EVM_NETS', 'WALLET_STALE_MS', 'walletNetLabel', 'walletIsEvm', 'walletDetectChain', 'walletAddressError', 'walletSameAddress', 'walletShort', 'walletApply'] });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function setup({ accounts, sync, prices } = {}) {
@@ -15,9 +15,11 @@ function setup({ accounts, sync, prices } = {}) {
   const api = loadClassic('js/screens/wallet.ts', {
     globals: { ...svc, S, esc, document: { getElementById: el, body: null }, timeSince: () => 'il y a 2 min', toast: m => calls.toasts.push(m),
       refreshMain: () => calls.refresh++, renderScreen: () => calls.render++, openConfirm: (m, cb) => { calls.confirm = { m, cb }; },
-      walletSyncAccount, recalcHolding: () => {}, accTotal: () => 0, registerModal: () => {},
+      walletSyncAccount, recalcHolding: () => {}, accTotal: () => 0, registerModal: () => {}, saveData: () => { calls.saved = (calls.saved || 0) + 1; },
+      go: (s) => { calls.go = s; }, closeAccModal: () => { calls.closeAcc = (calls.closeAcc || 0) + 1; }, maskedNative: (v, c) => v + ' ' + c, fmtNative: (v, c) => v + ' ' + c,
+      dirtyGuard: () => false, openLinkedSheet: o => { calls.ls = o; },
       ...(prices ? { fetchLivePrices: prices } : {}) },
-    exports: ['walletCardHTML', 'walletEnabled', 'openWalletSheet', 'submitWalletSheet', 'walletSyncAll', ...(prices ? ['fetchLivePrices'] : [])],
+    exports: ['walletCardHTML', 'walletEnabled', 'openWalletSheet', 'closeWalletSheet', 'submitWalletSheet', 'walletSyncAll', ...(prices ? ['fetchLivePrices'] : [])],
   });
   return { api, S, el, calls, walletSyncAccount };
 }
@@ -100,28 +102,82 @@ describe('fenêtre « Suivre une adresse »', () => {
   });
 });
 
-describe('créer un compte à partir d\'une adresse (« Mise à jour automatique » → « Adresse crypto »)', () => {
+describe('créer un compte à partir d\'une adresse (« Relier le compte » → « Adresse publique »)', () => {
   const fill = (t, addr, chain) => { t.el('wal-addr').value = addr; t.el('wal-chain').value = chain; };
-  it('compte créé SEULEMENT si l\'adresse est lue ; nom repris de la création de compte, modifiable', async () => {
-    const t = setup({ accounts: [] });
+  const byNet = [{ net: 'eth', label: 'Ethereum', usd: 1371, symbols: ['ETH', 'USDC'] }, { net: 'base', label: 'Base', usd: 898, symbols: ['ETH'] }];
+  it('deux temps : « Lire l\'adresse » montre les réseaux trouvés et le total, puis « Créer le compte » ; rien avant', async () => {
+    const t = setup({ accounts: [], sync: () => ({ ok: true, added: 2, byNet, multi: true }) });
     t.S.screen = 'comptes';
     t.api.openWalletSheet(null, { name: 'Ledger', bank: '' });
     expect(t.el('wal-name').value).toBe('Ledger');
-    expect(t.el('wal-submit').textContent).toBe('Créer le compte et lire les soldes');
+    expect(t.el('wal-submit').textContent).toBe("Lire l'adresse");
     fill(t, '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', 'evm');
     await t.api.submitWalletSheet();
+    expect(t.S.accounts).toHaveLength(0);                                  // rien n'est créé à la lecture
+    expect(t.el('wal-preview').classList.contains('hidden')).toBe(false);
+    expect(t.el('wal-preview').innerHTML).toContain('Trouvée sur 2 réseaux');
+    expect(t.el('wal-preview').innerHTML).toContain('Base');
+    expect(t.el('wal-preview').innerHTML).toContain('une trentaine de réseaux EVM');
+    expect(t.el('wal-submit').textContent).toBe('Créer le compte · 2269 USD');
+    t.el('wal-name').value = ' Mon Ledger ';
+    await t.api.submitWalletSheet();
     expect(t.S.accounts).toHaveLength(1);
-    expect(t.S.accounts[0]).toMatchObject({ name: 'Ledger', type: 'Crypto / Exchange', bank: 'Portefeuille personnel', currency: 'USD', wallets: [{ chain: 'evm', address: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045' }] });
-    expect(t.calls.toasts.at(-1)).toBe("Compte « Ledger » créé · 1 actif ajouté depuis l'adresse ✓");
+    expect(t.S.accounts[0]).toMatchObject({ name: 'Mon Ledger', type: 'Crypto / Exchange', bank: 'Portefeuille personnel', currency: 'USD', wallets: [{ chain: 'evm', address: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045' }] });
+    expect(t.calls.go).toBe('account');
+    expect(t.calls.toasts.at(-1)).toBe('Compte « Mon Ledger » créé ✓');
   });
-  it('lecture impossible ou fenêtre fermée : aucun compte créé', async () => {
+  it('adresse modifiée après la lecture : l\'aperçu disparaît, il faut relire', async () => {
+    const t = setup({ accounts: [], sync: () => ({ ok: true, byNet }) });
+    t.api.openWalletSheet(null, { name: 'L' });
+    fill(t, '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', 'evm');
+    await t.api.submitWalletSheet();
+    t.el('wal-addr').handlers.input();
+    expect(t.el('wal-submit').textContent).toBe("Lire l'adresse");
+    expect(t.el('wal-preview').classList.contains('hidden')).toBe(true);
+  });
+  it('lecture impossible ou fenêtre fermée pendant la lecture : aucun compte, aucun aperçu', async () => {
     const t = setup({ accounts: [], sync: () => ({ ok: false, error: 'Ethereum & réseaux EVM 0xd8dA…6045 : pas de réponse du réseau' }) });
     t.api.openWalletSheet(null, { name: 'Ledger' });
     fill(t, '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', 'evm');
     await t.api.submitWalletSheet();
     expect(t.S.accounts).toEqual([]);
     expect(t.el('wal-err').textContent).toContain('Lecture impossible');
-    expect(t.el('wal-submit').textContent).toBe('Créer le compte et lire les soldes');
+    expect(t.el('wal-submit').textContent).toBe("Lire l'adresse");
+    const t2 = setup({ accounts: [], sync: () => ({ ok: true, byNet }) });
+    t2.api.openWalletSheet(null, { name: 'L' }); fill(t2, 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'btc');
+    const p = t2.api.submitWalletSheet(); t2.el('wal-sheet').classList.remove('show'); await p;
+    expect(t2.el('wal-preview').classList.contains('hidden')).toBe(true);
+  });
+  it('fiche de création masquée : rendue si on renonce, fermée si le compte est créé', async () => {
+    const t = setup({ accounts: [], sync: () => ({ ok: true, byNet }) });
+    const form = t.el('acc-modal-sheet');
+    t.api.openWalletSheet(null, { name: 'L', parents: [form], back: true });
+    expect(t.el('wal-back').classList.contains('hidden')).toBe(false);
+    t.api.closeWalletSheet();
+    expect(form.classList.contains('show')).toBe(true);
+    form.classList.remove('show');
+    t.api.openWalletSheet(null, { name: 'L', parents: [form] });
+    fill(t, 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'btc');
+    await t.api.submitWalletSheet(); await t.api.submitWalletSheet();
+    expect(form.classList.contains('show')).toBe(false);
+    expect(t.calls.closeAcc).toBe(1);
+  });
+  it('« ‹ Autre source » : retour au choix de la source avec la fiche et le remplacement', () => {
+    const t = setup({ accounts: [] }), form = t.el('acc-modal-sheet');
+    t.api.openWalletSheet(null, { name: 'L', parents: [form], replaceId: 'old', back: true });
+    t.el('wal-back').handlers.click();
+    expect(t.calls.ls).toEqual({ parents: [form], replaceId: 'old' });
+    expect(t.el('wal-sheet').classList.contains('show')).toBe(false);
+    expect(form.classList.contains('show')).toBe(false);
+  });
+  it('remplacement : nouveau compte placé après l\'ancien, qui passe en observateur', async () => {
+    const old = { id: 'old', name: 'Ledger (manuel)', type: 'Crypto / Exchange', holdings: [] };
+    const t = setup({ accounts: [old, { id: 'z', name: 'Z', holdings: [] }], sync: () => ({ ok: true, byNet }) });
+    t.api.openWalletSheet(null, { name: 'Ledger (auto)', replaceId: 'old' });
+    fill(t, 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'btc');
+    await t.api.submitWalletSheet(); await t.api.submitWalletSheet();
+    expect(t.S.accounts.map(a => a.name)).toEqual(['Ledger (manuel)', 'Ledger (auto)', 'Z']);
+    expect(old.observer).toBe(true);
   });
   it('ensuite, ajouter une adresse à un compte existant redevient le mode normal', () => {
     const t = setup();
@@ -129,6 +185,10 @@ describe('créer un compte à partir d\'une adresse (« Mise à jour automatique
     t.api.openWalletSheet('w');
     expect(t.el('wal-name-row').classList.contains('hidden')).toBe(true);
     expect(t.el('wal-submit').textContent).toBe('Ajouter et lire les soldes');
+  });
+  it('compte relié à une plateforme (Kraken…) : pas de carte d\'adresse', () => {
+    const t = setup();
+    expect(t.api.walletCardHTML({ type: 'Crypto / Exchange', sync: { provider: 'kraken' }, holdings: [] })).toBe('');
   });
 });
 

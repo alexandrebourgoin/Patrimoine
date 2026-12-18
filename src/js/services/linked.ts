@@ -1,5 +1,5 @@
 // Comptes liés à un service (API) : registre des services, clés sur l'appareil, appels par le proxy des cours, synchro.
-// Un service s'inscrit dans LINKED_SERVICES (ex. js/services/etoro.ts). Écran et fenêtres : js/screens/linked.js.
+// Un service s'inscrit dans LINKED_SERVICES (ex. js/services/etoro.ts). Écran et fenêtres : js/screens/linked.ts.
 // Appels : proxy des cours (PROXY_URL, proxy-worker.js), route ?api=<service>&call=<appel>, seuls les appels déclarés
 // dans le proxy passent. Synchro : par le rafraîchissement des cours (fetchLivePrices, js/services/prices.ts).
 // Les clés ne sont JAMAIS dans les données de l'app : stockage à part (LINKED_KEYS_STORE), hors du préfixe « patrimoine- »,
@@ -14,17 +14,28 @@ const LINKED_SYNC_EVERY_MS = 3600 * 1000;    // au démarrage : synchro si la de
 //   keysFrom(saisie) → objet de clés rangé sur l'appareil, keysReady(clés) → bool,
 //   sync(acc, { keys, quiet }) → true si réussi (sinon acc.sync.error renseigné), errorText(status) (optionnel)
 type LinkedKeys = Record<string, string>;
+// Champ d'identification d'un service (plusieurs pour Kraken) ; sans « fields », une seule clé (keyLabel)
+interface LinkedField { id: string; label: string; placeholder: string; type: 'text' | 'password' }
+// Saisie transmise à keysFrom : le texte collé (une seule clé) ou les valeurs des champs par identifiant
+type LinkedKeyInput = string | Record<string, string>;
 interface LinkedSyncOptions { keys?: LinkedKeys | null; quiet?: boolean }
 interface LinkedService {
   label: string;
   sub: string;
   bank: string;
   currency: string;
-  keyLabel: string;
-  keyPlaceholder: string;
-  help: string;
-  keysFrom(input: string): LinkedKeys;
+  keyLabel?: string;          // une seule clé (eToro) : libellé et exemple du champ
+  keyPlaceholder?: string;
+  help?: string;
+  logo?: string;               // lettres affichées dans le choix de la source
+  accType?: string;            // type de compte imposé à la création (Kraken : « Crypto / Exchange »)
+  fields?: LinkedField[];      // plusieurs champs (Kraken : clé API + clé privée)
+  steps?: string[];            // étapes pour trouver la clé (HTML de l'application)
+  privacy?: string;            // où va la clé (HTML de l'application)
+  keysFrom(input: LinkedKeyInput): LinkedKeys;
   keysReady(keys: LinkedKeys | null): boolean;
+  keysProblem?(keys: LinkedKeys | null): string;
+  maskKey?(keys: LinkedKeys | null): string | undefined;
   sync(account: AppAccount, options?: LinkedSyncOptions): Promise<boolean>;
   errorText?(status: number): string;
 }
@@ -94,6 +105,48 @@ async function linkedGet<T>(id: string, call: string, params: string, headers: H
   } catch (e) { const err = new Error(linkedErrorText(id, 0)); throw Object.assign(err, { status: 0 }); }
   if (!r.ok) { const err = new Error(linkedErrorText(id, r.status, r.headers.get('Retry-After'))); throw Object.assign(err, { status: r.status }); }
   return r.json();
+}
+
+// POST <PROXY_URL>?api=<id>&call=<appel> : corps texte (ex. Kraken : « nonce=… », signé sur l'appareil)
+async function linkedPost<T>(id: string, call: string, body: string, headers: Record<string, string>): Promise<T> {
+  let r;
+  try {
+    r = await fetch(`${PROXY_URL}?api=${encodeURIComponent(id)}&call=${encodeURIComponent(call)}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers }, body });
+  } catch (e) { const err = new Error(linkedErrorText(id, 0)); throw Object.assign(err, { status: 0 }); }
+  if (!r.ok) { const err = new Error(linkedErrorText(id, r.status, r.headers.get('Retry-After'))); throw Object.assign(err, { status: r.status }); }
+  return r.json();
+}
+
+// ── Positions lues en quantités (Kraken…) ──
+// Aligne les positions d'un compte lié sur des quantités lues : la position garde son historique ; une hausse ou une baisse
+// de quantité devient un mouvement daté du jour au cours du jour (prix de revient conservé d'une lecture à l'autre) ;
+// un actif disparu est vendu. assets = [{ key, ticker, name, type, currency, qty, price }]. Fonction pure sur acc.
+interface LinkedQtyAsset { key: string; ticker: string; name: string; type: string; currency: string; qty: number; price: number }
+function linkedApplyQty(acc: AppAccount, assets: readonly LinkedQtyAsset[], today: string, provider: string, recalc: (h: AppHolding) => void = () => {}) {
+  const seen = new Set<string>();
+  acc.holdings = acc.holdings || [];
+  const held = (h: AppHolding) => (h.transactions || []).reduce((s, t) => s + (t.type === 'BUY' ? +t.qty : t.type === 'SELL' ? -t.qty : 0), 0);
+  assets.forEach(a => {
+    seen.add(a.key);
+    let h = acc.holdings.find(x => x.linkKey === a.key);
+    if (!h) {
+      if (!(a.qty > 0)) return;
+      const fresh: UnvaluedHolding = { id: provider + '-' + a.key.replace(/[^a-z0-9]+/gi, '-'), ticker: a.ticker, name: a.name || a.ticker, type: a.type || 'Crypto',
+        sector: a.type === 'Crypto' ? 'Crypto' : 'Autre', country: '—', currency: a.currency || 'USD', currentPrice: a.price || 0, sync: provider, linkKey: a.key, transactions: [] };
+      h = fresh as AppHolding;   // totaux (quantité, valeur…) calculés par recalc juste après
+      acc.holdings.push(h);
+    }
+    h.name = a.name || h.name;
+    if (a.price > 0) { h.currentPrice = a.price; h.quoteAt = null; }
+    const diff = a.qty - held(h);
+    if (Math.abs(diff) > Math.max(1e-9, Math.abs(a.qty) * 1e-9)) h.transactions.push({ date: today, type: diff > 0 ? 'BUY' : 'SELL', qty: +Math.abs(diff).toFixed(10), price: h.currentPrice || 0 });
+    recalc(h);
+  });
+  acc.holdings.forEach(h => {
+    if (!h.linkKey || seen.has(h.linkKey)) return;
+    const q = held(h);
+    if (q > 1e-12) { h.transactions.push({ date: today, type: 'SELL', qty: +q.toFixed(10), price: h.currentPrice || 0 }); recalc(h); }
+  });
 }
 
 // ── Synchro ──

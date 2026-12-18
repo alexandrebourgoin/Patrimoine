@@ -184,9 +184,11 @@ async function etoroSync(acc: AppAccount, { keys, quiet }: LinkedSyncOptions = {
 }
 // Inscription dans le registre des services liés (js/services/linked.ts), sous garde
 if (typeof LINKED_SERVICES !== 'undefined') LINKED_SERVICES.etoro = {
-  label: 'eToro', sub: 'Solde, positions, copies de traders', bank: 'eToro', currency: 'USD',
-  keyLabel: 'Clé utilisateur eToro', keyPlaceholder: 'Colle la clé (affichée une seule fois)',
-  help: "Sur etoro.com : Paramètres → Trading → Gestion des clés API → « Créer une clé API », environnement <b>Réel</b>, permission <b>Lecture</b>. Copie la clé utilisateur tout de suite : eToro ne l'affiche qu'une fois.",
+  label: 'eToro', sub: 'Solde, positions, copies de traders', bank: 'eToro', currency: 'USD', logo: 'eT',
+  steps: ['Sur etoro.com : <b>Paramètres › Trading › Clés API</b>', 'Créez une clé <b>Réel</b> avec la permission <b>Lecture</b> seulement', 'Copiez la <b>clé utilisateur</b> tout de suite : eToro ne l\'affiche qu\'une fois'],
+  privacy: 'Lecture seule : aucun ordre possible. La clé reste sur cet appareil ; le proxy des cours la transmet à eToro sans la garder.',
+  keyLabel: 'Clé utilisateur eToro', keyPlaceholder: 'Collez la clé (affichée une seule fois)',
+  help: "Sur etoro.com : Paramètres → Trading → Gestion des clés API → « Créer une clé API », environnement <b>Réel</b>, permission <b>Lecture</b>. Copiez la clé utilisateur tout de suite : eToro ne l'affiche qu'une fois.",
   keysFrom: input => ({ apiKey: ETORO_PUBLIC_KEY, userKey: String(input || '').trim() }),
   keysReady: k => !!(k && k.userKey),
   sync: (acc, o) => etoroSync(acc, o),

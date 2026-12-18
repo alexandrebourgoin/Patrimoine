@@ -47,6 +47,7 @@ interface AppHolding extends HistoricalHolding, WealthHolding {
   yahooSymbol?: string;
   wallet?: { key: string; chain: string; contract: string | null };
   sync?: string;
+  linkKey?: string;   // position d'un compte relié lue en quantités (Kraken) : clé de l'actif chez le service
   priceAt?: number;
   manualPrice?: boolean;
   manualAt?: number;
@@ -70,7 +71,7 @@ interface AppAccount extends WealthAccount {
   cashflows?: AppCashFlow[];
   cashAdjust?: CashAdjustment[];
   startDate?: string;
-  sync?: { provider: string; lastSync?: number; error?: string; equityUSD?: number };
+  sync?: { provider: string; lastSync?: number; error?: string; warning?: string; equityUSD?: number };
   wallets?: WalletAddress[];
   walletSync?: { at?: number; partial?: string; error?: string; errorAt?: number };
   benchmark?: string;
